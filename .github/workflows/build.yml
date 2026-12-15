@@ -1,34 +1,13 @@
 name: build
 on:
-  push:
   workflow_dispatch:
+  push:
 jobs:
-  desktop:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-22.04, windows-latest]
-    runs-on: ${{ matrix.os }}
+  android:
+    runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: gabify
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev patchelf
-      - run: cargo install tauri-cli --version "^2" --locked
-      - run: cargo tauri build
-      - uses: actions/upload-artifact@v4
-        with:
-          name: gabify-${{ runner.os }}
-          path: |
-            src-tauri/target/release/bundle/**/*.AppImage
-            src-tauri/target/release/bundle/**/*.deb
-            src-tauri/target/release/bundle/**/*.exe
-            src-tauri/target/release/bundle/**/*.msi
-  android:
-    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -38,8 +17,10 @@ jobs:
       - run: echo "NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
       - run: cargo install tauri-cli --version "^2" --locked
       - run: cargo tauri android init
-      # il server audio locale usa http su 127.0.0.1
-      - run: sed -i 's/manifestPlaceholders\["usesCleartextTraffic"\] = "false"/manifestPlaceholders["usesCleartextTraffic"] = "true"/' src-tauri/gen/android/app/build.gradle.kts
+      - run: |
+          f=$(find . -path '*gen/android/app/build.gradle.kts' | head -1)
+          echo "gradle: $f"
+          [ -n "$f" ] && sed -i 's/manifestPlaceholders\["usesCleartextTraffic"\] = "false"/manifestPlaceholders["usesCleartextTraffic"] = "true"/' "$f" || true
       - run: cargo tauri android build --debug --apk --target aarch64
       - uses: actions/upload-artifact@v4
         with:
