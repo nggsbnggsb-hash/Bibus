@@ -4,6 +4,12 @@ on:
   push:
 jobs:
   android:
+    runs-on: ubuntu-latestname: build
+on:
+  workflow_dispatch:
+  push:
+jobs:
+  android:
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -15,6 +21,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with: { targets: aarch64-linux-android }
       - run: echo "NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
+      - run: sudo apt-get install -y libclang-dev
       - run: cargo install tauri-cli --version "^2" --locked
       - run: cargo tauri android init
       - run: |
@@ -22,6 +29,33 @@ jobs:
           echo "gradle: $f"
           [ -n "$f" ] && sed -i 's/manifestPlaceholders\["usesCleartextTraffic"\] = "false"/manifestPlaceholders["usesCleartextTraffic"] = "true"/' "$f" || true
       - run: cargo tauri android build --debug --apk --target aarch64
+        env:
+          BINDGEN_EXTRA_CLANG_ARGS_aarch64_linux_android: --sysroot=${{ env.NDK_HOME }}/toolchains/llvm/prebuilt/linux-x86_64/sysroot
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gabify-android
+          path: gabify/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+
+    defaults:
+      run:
+        working-directory: gabify
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: aarch64-linux-android }
+      - run: echo "NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
+      - run: sudo apt-get install -y libclang-dev
+      - run: cargo install tauri-cli --version "^2" --locked
+      - run: cargo tauri android init
+      - run: |
+          f=$(find . -path '*gen/android/app/build.gradle.kts' | head -1)
+          echo "gradle: $f"
+          [ -n "$f" ] && sed -i 's/manifestPlaceholders\["usesCleartextTraffic"\] = "false"/manifestPlaceholders["usesCleartextTraffic"] = "true"/' "$f" || true
+      - run: cargo tauri android build --debug --apk --target aarch64
+        env:
+          BINDGEN_EXTRA_CLANG_ARGS_aarch64_linux_android: --sysroot=${{ env.NDK_HOME }}/toolchains/llvm/prebuilt/linux-x86_64/sysroot
       - uses: actions/upload-artifact@v4
         with:
           name: gabify-android
