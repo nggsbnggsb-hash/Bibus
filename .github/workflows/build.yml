@@ -39,12 +39,20 @@ jobs:
             exit 1
           fi
           echo "NDK_HOME=$ndk" >> "$GITHUB_ENV"
-          echo "BINDGEN_EXTRA_CLANG_ARGS_aarch64_linux_android=--sysroot=$sysroot" >> "$GITHUB_ENV"
+          target=aarch64-linux-android24
+          echo "BINDGEN_EXTRA_CLANG_ARGS_aarch64_linux_android=--target=$target --sysroot=$sysroot" >> "$GITHUB_ENV"
 
       - name: Installa libclang e Tauri CLI 2
         run: |
           sudo apt-get update
-          sudo apt-get install -y libclang-dev
+          sudo apt-get install -y clang libclang-dev
+          read -r -a flags <<< "$BINDGEN_EXTRA_CLANG_ARGS_aarch64_linux_android"
+          clang "${flags[@]}" -fsyntax-only -x c - <<'EOF'
+          #include <sys/cdefs.h>
+          #if __ANDROID_API__ != 24
+          #error Target Android API 24 non configurato
+          #endif
+          EOF
           cargo install tauri-cli --version '^2' --locked
 
       - name: Inizializza il progetto Android
