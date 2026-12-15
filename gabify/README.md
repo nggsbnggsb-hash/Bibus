@@ -1,0 +1,36 @@
+# Gabify
+
+Music player in Rust (Tauri 2): file locali + YouTube Music, completamente personalizzabile.
+
+## Avvio su Arch Linux
+    sudo pacman -S --needed rustup webkit2gtk-4.1 base-devel gst-plugins-base gst-plugins-good gst-libav yt-dlp
+    rustup default stable
+    cd gabify/src-tauri
+    cargo run --release
+
+## Avvio su Windows
+Installa Rust (rustup.rs, con i Build Tools di Visual Studio) e `winget install yt-dlp`, poi `cargo run --release` in `src-tauri`.
+
+## Android (e installer pronti)
+Carica la cartella su un repository GitHub: l'azione `build` produce AppImage/deb, installer Windows e APK (debug, arm64),
+scaricabili dalla pagina della run. Su Android funzionano YouTube Music e i brani scaricati; gli altri file del telefono non ancora.
+
+## Qualità audio
+- File locali: inviati senza ricodifica (FLAC, WAV, AIFF, ALAC/M4A, MP3, Opus, OGG; i formati riproducibili dipendono dalla webview).
+  L'uscita passa dal mixer di sistema, che può ricampionare: non è bit-perfect esclusivo.
+- YouTube Music: è lossy. Al massimo circa 160 kbps Opus, 256 kbps AAC con account Premium (campo cookies.txt, solo desktop).
+- L'equalizzatore elabora l'audio; spento (e dopo un riavvio) non tocca nulla.
+
+## Download
+Il pulsante ↓ salva il brano in `Musica/Gabify` (su Android nella cartella privata dell'app) senza ricodificarlo,
+con tag e copertina. Con `ffmpeg` installato si ottiene `.opus`, altrimenti `.m4a`.
+
+## Personalizzazione
+Temi, colori, font, dimensioni, posizione di menu e player, lista/griglia, scorciatoie, CSS libero, esporta/importa.
+Tutto finisce in `settings.json` (il percorso è indicato in fondo a Personalizza).
+
+## Limiti noti
+- YouTube cambia spesso: se la riproduzione smette di funzionare aggiorna `yt-dlp`. Per l'audio si provano in ordine: client visionOS (come Metrolist), `yt-dlp` (solo desktop), `rustypipe`.
+- Niente riproduzione in background garantita su Android, testi o login YouTube.
+- Usare YouTube Music fuori dalle app ufficiali va contro i suoi termini di servizio: solo uso personale.
+- `rustypipe` è GPL-3.0: se distribuisci l'app, usa la stessa licenza.

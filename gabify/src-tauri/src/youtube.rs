@@ -1,0 +1,165 @@
+//! YouTube Music: ricerca con rustypipe; stream con client visionOS, yt-dlp o rustypipe.
+use crate::{visionos, Track};
+use rustypipe::{
+    client::RustyPipe,
+    model::{AudioCodec, TrackItem},
+};
+
+fn to_track(t: TrackItem) -> Track {
+    Track {
+        source: "youtube".into(),
+        title: t.name,
+        artist: t.artists.iter().map(|a| a.name.clone()).collect::<Vec<_>>().join(", "),
+        album: t.album.map(|a| a.name).unwrap_or_default(),
+        duration: t.duration.unwrap_or(0),
+        cover: t.cover.iter().max_by_key(|c| c.width).map(|c| c.url.clone()).unwrap_or_default(),
+        quality: "YouTube Music".into(),
+        id: t.id,
+    }
+}
+
+pub async fn search(rp: &RustyPipe, query: &str) -> Result<Vec<Track>, String> {
+    let r = rp.query().music_search_tracks(query).await.map_err(|e| e.to_string())?;
+    Ok(r.items.items.into_iter().map(to_track).collect())
+}
+
+/// Brani simili (la "radio" di YouTube Music).
+pub async fn radio(rp: &RustyPipe, id: &str) -> Result<Vec<Track>, String> {
+    let r = rp.query().music_radio_track(id).await.map_err(|e| e.to_string())?;
+    Ok(r.items.into_iter().map(to_track).collect())
+}
+
+pub fn valid_id(id: &str) -> bool {
+    id.len() == 11 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+
+#[derive(Clone)]
+pub struct Stream {
+    pub url: String,
+    pub headers: Vec<(String, String)>,
+    pub label: String,
+    /// Errori dei metodi provati prima di questo.
+    pub note: String,
+    pub source: &'static str,
+}
+
+#[cfg(desktop)]
+async fn via_ytdlp(id: &str, format: &str, cookies: &str) -> Result<Stream, String> {
+    let mut cmd = tokio::process::Command::new("yt-dlp");
+    cmd.args(["-J", "--no-playlist", "--no-warnings", "-f", format]);
+    if !cookies.is_empty() {
+        cmd.args(["--cookies", cookies]);
+    }
+    cmd.arg(format!("https://music.youtube.com/watch?v={id}"));
+    cmd.kill_on_drop(true);
+    #[cfg(windows)]
+    cmd.creation_flags(0x0800_0000); // niente finestra di console
+    let out = tokio::time::timeout(std::time::Duration::from_secs(45), cmd.output())
+        .await
+        .map_err(|_| "yt-dlp: tempo scaduto".to_string())?
+        .map_err(|e| format!("yt-dlp non avviabile: {e}"))?;
+    if !out.status.success() {
+        return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
+    }
+    let j: serde_json::Value = serde_json::from_slice(&out.stdout).map_err(|e| e.to_string())?;
+    let url = j["url"].as_str().ok_or("yt-dlp: nessun URL")?.to_string();
+    let headers = j["http_headers"]
+        .as_object()
+        .map(|m| m.iter().filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_string()))).collect())
+        .unwrap_or_default();
+    let codec = j["acodec"].as_str().unwrap_or("?").split('.').next().unwrap_or("?");
+    let label = format!("{} {:.0}kbps", codec.to_uppercase(), j["abr"].as_f64().unwrap_or(0.0));
+    Ok(Stream { url, headers, label, note: String::new(), source: "" })
+}
+
+async fn via_rustypipe(rp: &RustyPipe, id: &str, prefer_opus: bool) -> Result<Stream, String> {
+    let p = rp.query().player(id).await.map_err(|e| e.to_string())?;
+    let best = p
+        .audio_streams
+        .iter()
+        .max_by_key(|s| (prefer_opus && s.codec == AudioCodec::Opus, s.average_bitrate))
+        .ok_or("nessuno stream audio")?;
+    let codec = match best.codec {
+        AudioCodec::Opus => "OPUS",
+        AudioCodec::Mp4a => "AAC",
+        _ => "AUDIO",
+    };
+    Ok(Stream {
+        url: best.url.clone(),
+        source: "",
+        note: String::new(),
+        headers: vec![],
+        label: format!("{codec} {}kbps", best.average_bitrate / 1000),
+    })
+}
+
+/// Controlla che il server audio consegni davvero i byte, anche oltre il primo MiB:
+/// alcuni URL rispondono all'inizio e poi danno 403.
+async fn verify(http: &reqwest::Client, s: &Stream) -> Result<(), String> {
+    for range in ["bytes=0-1", "bytes=1100000-1100001"] {
+        let mut req = http.get(&s.url).header("range", range);
+        for (k, v) in &s.headers {
+            if !k.eq_ignore_ascii_case("accept-encoding") {
+                req = req.header(k, v);
+            }
+        }
+        let status = req.send().await.map_err(|e| e.without_url().to_string())?.status();
+        // 416: il brano è più corto di così
+        if status != 206 && status != 416 {
+            return Err(format!("il server audio risponde {status}"));
+        }
+    }
+    Ok(())
+}
+
+/// Prova più metodi in ordine e restituisce il primo che funziona davvero.
+/// `quality`: "max" (bitrate più alto), "opus", "aac", "low".
+pub async fn resolve(
+    rp: &RustyPipe,
+    http: &reqwest::Client,
+    id: &str,
+    quality: &str,
+    cookies: &str,
+) -> Result<Stream, String> {
+    if !valid_id(id) {
+        return Err("ID non valido".into());
+    }
+    // Con i cookie (Premium, 256 kbps) va prima yt-dlp; il client visionOS è anonimo.
+    let order: &[&str] = if cookies.is_empty() {
+        &["visionos", "yt-dlp", "rustypipe"]
+    } else {
+        &["yt-dlp", "visionos", "rustypipe"]
+    };
+    let mut errors = Vec::new();
+    for &method in order {
+        let found = match method {
+            "visionos" => visionos::resolve(http, id, quality).await,
+            #[cfg(desktop)]
+            "yt-dlp" => {
+                let format = match quality {
+                    // solo flussi HTTP diretti: gli HLS non passano dal proxy
+                    "opus" => "bestaudio[acodec=opus][protocol^=http]/bestaudio[protocol^=http]",
+                    "aac" => "bestaudio[ext=m4a][protocol^=http]/bestaudio[protocol^=http]",
+                    "low" => "worstaudio[protocol^=http]",
+                    _ => "bestaudio[protocol^=http]",
+                };
+                via_ytdlp(id, format, cookies).await
+            }
+            "rustypipe" => via_rustypipe(rp, id, quality != "aac").await,
+            _ => continue,
+        };
+        let checked = match found {
+            Ok(s) => verify(http, &s).await.map(|_| s),
+            Err(e) => Err(e),
+        };
+        match checked {
+            Ok(mut s) => {
+                s.source = method;
+                s.note = errors.join("\n");
+                return Ok(s);
+            }
+            Err(e) => errors.push(format!("{method}: {}", e.chars().take(200).collect::<String>())),
+        }
+    }
+    Err(errors.join("\n"))
+}
