@@ -9,6 +9,9 @@ jobs:
       matrix:
         os: [ubuntu-22.04, windows-latest]
     runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: gabify
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -41,4 +44,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: gabify-android
-          path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          path: gabify/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
