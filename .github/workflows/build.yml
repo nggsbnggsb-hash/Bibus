@@ -58,6 +58,9 @@ jobs:
       - name: Inizializza il progetto Android
         run: cargo tauri android init --ci
 
+      - name: Aggiungi notifica multimediale e isola HyperOS
+        run: python3 android/inject.py
+
       - name: Consenti lo streaming HTTP locale di Gabify nella build di debug
         run: |
           gradle=src-tauri/gen/android/app/build.gradle.kts
