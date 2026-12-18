@@ -12,12 +12,12 @@
 <div id="app">
   <nav id="nav">
     <b class="logo">Gabify</b>
-    <button data-view="library">Libreria</button>
-    <button data-view="search">Cerca</button>
-    <button data-view="favorites">Preferiti</button>
-    <button data-view="playlists">Playlist</button>
-    <button data-view="queue">Coda</button>
-    <button data-view="settings">Personalizza</button>
+    <button data-view="library"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v14M9 5v14M14 6l4 13 2-.5L16 5.5z"/></svg><span>Libreria</span></button>
+    <button data-view="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg><span>Cerca</span></button>
+    <button data-view="favorites"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.600-7 10-7 10z"/></svg><span>Preferiti</span></button>
+    <button data-view="playlists"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h12M4 12h12M4 17h7M18 14v6M15 17h6"/></svg><span>Playlist</span></button>
+    <button data-view="queue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h7M17 14l4 3-4 3z"/></svg><span>Coda</span></button>
+    <button data-view="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h9M18 7h1M5 17h1M10 17h9"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span>Personalizza</span></button>
   </nav>
   <main>
     <header>
@@ -28,6 +28,7 @@
     <section id="content"></section>
   </main>
   <footer id="player">
+    <button id="collapse" aria-label="Chiudi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
     <div class="now">
       <img id="art" alt="">
       <div><div id="nowTitle">Niente in riproduzione</div><div id="nowArtist" class="dim"></div><span id="badge"></span></div>
@@ -42,9 +43,11 @@
       </div>
       <div class="seek"><span id="cur">0:00</span><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Posizione"><span id="dur">0:00</span></div>
     </div>
+    <i id="mini"></i>
     <div class="right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6"/></svg><input id="volume" type="range" min="0" max="1" step="0.01" aria-label="Volume"></div>
   </footer>
 </div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="lg" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.012 0.02" numOctaves="2" seed="4" result="n"/><feGaussianBlur in="n" stdDeviation="2" result="b"/><feDisplacementMap in="SourceGraphic" in2="b" scale="26" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
 <div id="toast" role="status"></div>
 <audio id="audio" crossorigin="anonymous" preload="auto"></audio>
 <script src="app.js"></script>

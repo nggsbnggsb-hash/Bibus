@@ -7,7 +7,7 @@ const DEFAULT_UI = {
   theme: 'viola', colors: { bg: '#0f0f14', surface: '#1a1a23', text: '#f2f2f7', accent: '#8b5cf6' },
   radius: 12, font: 'system-ui, sans-serif', size: 14, cover: 44, blur: 40,
   nav: 'left', player: 'bottom', layout: 'list', showAlbum: true, showQuality: true, showArt: true,
-  volume: 0.8, shuffle: false, repeat: 'off', autoRadio: true, eqOn: false, eq: Array(10).fill(0), css: '',
+  volume: 0.8, glass: true, glassBlur: 24, refract: false, island: true, shuffle: false, repeat: 'off', autoRadio: true, eqOn: false, eq: Array(10).fill(0), css: '',
   keys: { play: 'Space', next: 'KeyN', prev: 'KeyP', forward: 'ArrowRight', back: 'ArrowLeft', louder: 'ArrowUp', quieter: 'ArrowDown', search: 'KeyF' },
 };
 const THEMES = {
@@ -21,6 +21,9 @@ const KEY_NAMES = { play: 'Play/Pausa', next: 'Successivo', prev: 'Precedente', 
 const FREQS = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
 const PRESETS = { Piatto: Array(10).fill(0), Bassi: [7, 6, 4, 2, 0, 0, 0, 0, 0, 0], Voce: [-2, -1, 0, 1, 3, 4, 3, 1, 0, -1], Brillante: [0, 0, 0, 0, 0, 1, 2, 4, 5, 6] };
 
+const PHONE = /Android/i.test(navigator.userAgent) || location.hash === '#phone';
+document.documentElement.classList.toggle('phone', PHONE);
+const native = PHONE ? window.GabifyNative : null;
 let boot, settings, ui;
 let library = [], results = [], queue = [], index = -1, view = 'library', openList = null;
 let playToken = 0, retried = false, seeking = false, audioCtx, preamp, filters, toastTimer, saveTimer;
@@ -70,6 +73,10 @@ function applyUi() {
   $('repeat').classList.toggle('on', ui.repeat !== 'off');
   $('repeat').dataset.one = ui.repeat === 'one' ? '1' : '';
   $('volume').value = audio.volume = ui.volume;
+  const r = document.documentElement;
+  r.classList.toggle('glass', ui.glass !== false);
+  r.classList.toggle('refract', !!ui.refract);
+  r.style.setProperty('--gb', (ui.glassBlur || 24) + 'px');
 }
 
 /* ---------- equalizzatore: la catena WebAudio nasce solo se attivato ---------- */
@@ -140,6 +147,35 @@ function playList(list, i) {
   retried = false;
   play(i);
 }
+let syncTimer;
+function syncNative() {
+  if (!native) return;
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(() => {
+    const t = queue[index];
+    if (!t) return;
+    try {
+      native.update(JSON.stringify({
+        title: t.title, artist: t.artist, album: t.album || '', art: artUrl(t) || '',
+        duration: Number.isFinite(audio.duration) ? audio.duration : t.duration || 0,
+        position: audio.currentTime || 0, playing: !audio.paused, island: ui.island !== false, accent: ui.colors.accent,
+      }));
+    } catch {}
+  }, 150);
+}
+window.gabifyAction = a => {
+  if (a === 'play') { if (audio.paused) toggle(); }
+  else if (a === 'pause') { if (!audio.paused) toggle(); }
+  else if (a === 'toggle') toggle();
+  else if (a === 'next') next();
+  else if (a === 'prev') prev();
+  else if (a === 'collapse') setFull(false);
+  else if (a.startsWith('seek:')) { const v = parseFloat(a.slice(5)); if (Number.isFinite(v)) audio.currentTime = v; }
+};
+function setFull(on) {
+  $('player').classList.toggle('full', on);
+  try { native?.setExpanded(on); } catch {}
+}
 function showNow(t, quality) {
   $('nowTitle').textContent = t.title;
   $('nowArtist').textContent = t.artist;
@@ -147,6 +183,7 @@ function showNow(t, quality) {
   const art = artUrl(t);
   if (art) $('art').src = art; else $('art').removeAttribute('src');
   $('backdrop').style.backgroundImage = art ? `url("${art.replaceAll('"', '%22')}")` : '';
+  syncNative();
   if ('mediaSession' in navigator) {
     navigator.mediaSession.metadata = new MediaMetadata({ title: t.title, artist: t.artist, album: t.album, artwork: art ? [{ src: art }] : [] });
   }
@@ -184,11 +221,13 @@ function seekBy(s) { if (Number.isFinite(audio.duration)) audio.currentTime = Ma
 function setVolume(v) { ui.volume = Math.min(1, Math.max(0, v)); $('volume').value = audio.volume = ui.volume; save(); }
 
 audio.addEventListener('ended', () => next(true));
-audio.addEventListener('play', () => ($('play').textContent = '⏸'));
-audio.addEventListener('pause', () => ($('play').textContent = '▶'));
+audio.addEventListener('play', () => { $('play').textContent = '⏸'; $('play').dataset.s = 'playing'; syncNative(); });
+audio.addEventListener('pause', () => { $('play').textContent = '▶'; $('play').dataset.s = 'paused'; syncNative(); });
+for (const ev of ['seeked', 'loadedmetadata']) audio.addEventListener(ev, syncNative);
 audio.addEventListener('timeupdate', () => {
   $('cur').textContent = time(audio.currentTime);
   $('dur').textContent = time(audio.duration || queue[index]?.duration);
+  $('mini').style.setProperty('--p', (audio.duration ? (audio.currentTime / audio.duration) * 100 : 0) + '%');
   if (!seeking) $('seek').value = audio.duration ? (audio.currentTime / audio.duration) * 1000 : 0;
 });
 audio.addEventListener('error', async () => {
@@ -326,6 +365,14 @@ async function addFolder() {
 }
 
 /* ---------- impostazioni ---------- */
+function islandStatus() {
+  if (!native) return 'Funzioni native non disponibili.';
+  try {
+    const s = JSON.parse(native.status());
+    return s.allowed ? 'Isola: il sistema la permette per Gabify.'
+      : `Isola: bloccata dal sistema per questa app (protocollo ${s.protocol}). Resta la notifica multimediale; con Hyper Bridge puoi trasformarla in isola.`;
+  } catch { return 'Stato isola non leggibile.'; }
+}
 function renderSettings() {
   $('title').textContent = 'Personalizza';
   $('query').hidden = true;
@@ -395,6 +442,12 @@ function renderSettings() {
       };
       return line(label, b);
     })),
+    ...(PHONE ? [box('Telefono: vetro liquido e isola',
+      check('Effetto vetro liquido', 'glass'),
+      slider('Intensità sfocatura', 'glassBlur', 6, 50),
+      check('Rifrazione (sperimentale)', 'refract'),
+      check('Isola dinamica HyperOS', 'island'),
+      h('p', { className: 'dim', textContent: islandStatus() }))] : []),
     box('CSS personalizzato (cambia qualsiasi cosa)', css),
     box('Cartelle musicali', folders),
     box('Esporta / importa aspetto',
@@ -438,6 +491,10 @@ $('repeat').onclick = () => { ui.repeat = { off: 'all', all: 'one', one: 'off' }
 $('volume').oninput = e => setVolume(+e.target.value);
 $('seek').oninput = () => (seeking = true);
 $('seek').onchange = e => { seeking = false; if (audio.duration) audio.currentTime = (e.target.value / 1000) * audio.duration; };
+$('collapse').onclick = () => setFull(false);
+$('player').addEventListener('click', e => {
+  if (PHONE && !$('player').classList.contains('full') && queue[index] && !e.target.closest('.controls')) setFull(true);
+});
 $('art').onerror = () => $('art').removeAttribute('src');
 document.addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input:not([type=range]),textarea,select')) return;
