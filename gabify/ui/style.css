@@ -161,3 +161,22 @@ textarea{width:100%;min-height:110px;font-family:monospace}
 .phone.glass #nav button,.phone.glass .row button,.phone.glass #player .controls button{box-shadow:none}
 .phone.glass #player.full #play{box-shadow:inset 0 1.5px 0 rgba(255,255,255,.55),0 10px 30px color-mix(in srgb,var(--accent) 55%,transparent)}
 .phone.glass.refract #nav,.phone.glass.refract #player:not(.full){-webkit-backdrop-filter:blur(calc(var(--gb)/3)) url(#lg) blur(calc(var(--gb)/1.6)) saturate(190%);backdrop-filter:blur(calc(var(--gb)/3)) url(#lg) blur(calc(var(--gb)/1.6)) saturate(190%)}
+
+/* ===== profili artista e tasto like (PC e telefono) ===== */
+.alink{cursor:pointer}
+.alink:hover{text-decoration:underline;color:var(--accent)}
+.hero{grid-column:1/-1;display:flex;gap:18px;align-items:center;padding:6px 8px 18px}
+.avatar{width:112px;height:112px;flex:none;border-radius:50%;object-fit:cover;background:var(--surface)}
+.avatar:not([src]){display:block}
+.heroText{min-width:0;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.heroName{font-size:1.8em;font-weight:700;line-height:1.15}
+.bio{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer;white-space:pre-line}
+.bio.open{-webkit-line-clamp:unset;display:block}
+#like{background:none;border-color:transparent;font-size:1.5em;line-height:1;padding:4px 8px;flex:none}
+#like.liked{color:var(--accent)}
+.phone .hero{flex-direction:column;text-align:center;align-items:center}
+.phone .heroText{align-items:center}
+.phone .avatar{width:132px;height:132px}
+.phone #player:not(.full) #like{display:none}
+.phone #player.full #like{display:grid;place-items:center;width:52px;height:52px;margin:-6px auto 0;border-radius:50%;font-size:1.9em;background:var(--tint);border:1px solid var(--edge);padding:0}
+.phone #player.full #like.liked{background:color-mix(in srgb,var(--accent) 22%,transparent);border-color:var(--accent)}

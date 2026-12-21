@@ -26,6 +26,8 @@ document.documentElement.classList.toggle('phone', PHONE);
 const native = PHONE ? window.GabifyNative : null;
 let boot, settings, ui;
 let library = [], results = [], queue = [], index = -1, view = 'library', openList = null;
+let prevView = 'library', artistName = '', artistInfo = null, artistTracks = [];
+const artistCache = new Map();
 let playToken = 0, retried = false, seeking = false, audioCtx, preamp, filters, toastTimer, saveTimer;
 
 function h(tag, props = {}, ...kids) {
@@ -176,9 +178,24 @@ function setFull(on) {
   $('player').classList.toggle('full', on);
   try { native?.setExpanded(on); } catch {}
 }
+function updateLike() {
+  const t = queue[index];
+  const on = !!t && favorites().some(f => same(f, t));
+  $('like').textContent = on ? '♥' : '♡';
+  $('like').classList.toggle('liked', on);
+  $('like').disabled = !t;
+}
+function toggleLike() {
+  const t = queue[index];
+  if (!t) return;
+  const on = favorites().some(f => same(f, t));
+  settings.playlists.Preferiti = on ? favorites().filter(f => !same(f, t)) : [...favorites(), t];
+  save(); render(); updateLike();
+}
 function showNow(t, quality) {
   $('nowTitle').textContent = t.title;
-  $('nowArtist').textContent = t.artist;
+  $('nowArtist').replaceChildren(...artistLinks(t.artist));
+  updateLike();
   $('badge').textContent = quality;
   const art = artUrl(t);
   if (art) $('art').src = art; else $('art').removeAttribute('src');
@@ -239,6 +256,49 @@ audio.addEventListener('error', async () => {
   if (token === playToken) toast(`Impossibile riprodurre questo brano (codice ${code}).\n${detail}`, 30000);
 });
 
+/* ---------- artisti ---------- */
+const sameName = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+function artistLinks(text) {
+  const names = String(text || '').split(/,\s*/).filter(Boolean);
+  if (!names.length) return [document.createTextNode('Sconosciuto')];
+  return names.flatMap((n, i) => [
+    i ? document.createTextNode(', ') : null,
+    h('span', { className: 'alink', textContent: n, onclick: e => { e.stopPropagation(); openArtist(n); } }),
+  ]).filter(Boolean);
+}
+async function openArtist(name) {
+  if (view !== 'artist') prevView = view;
+  if ($('player').classList.contains('full')) setFull(false);
+  view = 'artist'; openList = null; artistName = name; artistInfo = null;
+  artistTracks = library.filter(t => String(t.artist).split(/,\s*/).some(n => sameName(n, name)));
+  $('query').value = '';
+  document.querySelectorAll('#nav button').forEach(b => b.classList.remove('on'));
+  $('content').scrollTop = 0;
+  render();
+  try {
+    let info = artistCache.get(name.toLowerCase());
+    if (!info) { info = await invoke('artist', { name }); artistCache.set(name.toLowerCase(), info); }
+    if (view !== 'artist' || artistName !== name) return;
+    artistInfo = info;
+    const local = library.filter(t => String(t.artist).split(/,\s*/).some(n => sameName(n, name)));
+    artistTracks = [...info.tracks, ...local.filter(l => !info.tracks.some(t => same(t, l)))];
+    render();
+  } catch (e) {
+    if (view === 'artist' && artistName === name) { artistInfo = { error: String(e) }; render(); }
+  }
+}
+function hero() {
+  const i = artistInfo;
+  const img = i?.image ? h('img', { className: 'avatar', src: i.image, alt: '' }) : h('div', { className: 'avatar' });
+  img.onerror = () => img.removeAttribute('src');
+  const subs = i?.subscribers ? new Intl.NumberFormat('it-IT', { notation: 'compact' }).format(i.subscribers) + ' iscritti' : '';
+  const bio = h('p', { className: 'bio dim', textContent: !i ? 'Carico il profilo…' : i.error ? 'Profilo online non disponibile (solo i tuoi brani).' : i.description || '' });
+  bio.onclick = () => bio.classList.toggle('open');
+  return h('div', { className: 'hero' }, img,
+    h('div', { className: 'heroText' }, h('div', { className: 'heroName', textContent: i?.name || artistName }), h('div', { className: 'dim', textContent: subs }), bio,
+      artistTracks.length ? h('button', { className: 'primary', textContent: '▶ Riproduci tutto', onclick: () => playList(artistTracks, 0) }) : null));
+}
+
 /* ---------- elenchi ---------- */
 const favorites = () => settings.playlists.Preferiti;
 function baseList() {
@@ -246,6 +306,7 @@ function baseList() {
   if (view === 'search') return results;
   if (view === 'favorites') return favorites();
   if (view === 'queue') return queue;
+  if (view === 'artist') return artistTracks;
   if (view === 'playlists' && openList) return settings.playlists[openList] || [];
   return [];
 }
@@ -277,7 +338,7 @@ function row(t, list, i) {
   const removable = view === 'queue' || (view === 'playlists' && openList);
   return h('div', { className: 'row' + (same(t, queue[index]) ? ' playing' : ''), onclick: () => view === 'queue' ? play(queue.indexOf(t)) : playList(list, i) },
     thumb,
-    h('div', { className: 'meta' }, h('div', { className: 'name', textContent: t.title }), h('div', { className: 'dim', textContent: t.artist || 'Sconosciuto' })),
+    h('div', { className: 'meta' }, h('div', { className: 'name', textContent: t.title }), h('div', { className: 'dim' }, ...artistLinks(t.artist))),
     h('div', { className: 'album dim', textContent: t.album }),
     h('span', { className: 'q', textContent: t.quality }),
     h('span', { className: 'dim', textContent: time(t.duration) }),
@@ -302,13 +363,14 @@ function row(t, list, i) {
 
 function render() {
   if (view === 'settings') return; // non ricostruire mentre si modifica
-  const titles = { library: 'Libreria', search: 'Cerca su YouTube Music', favorites: 'Preferiti', playlists: openList || 'Playlist', queue: 'Coda' };
+  const titles = { artist: artistName, library: 'Libreria', search: 'Cerca su YouTube Music', favorites: 'Preferiti', playlists: openList || 'Playlist', queue: 'Coda' };
   $('title').textContent = titles[view];
   $('query').hidden = false;
   $('query').placeholder = view === 'search' ? 'Titolo o artista, poi Invio' : 'Filtra…';
   const actions = [];
   const content = $('content');
   const scroll = content.scrollTop;
+  if (view === 'artist') actions.push(h('button', { textContent: '← Indietro', onclick: () => go(prevView) }));
   if (view === 'library') actions.push(
     !/Android/.test(navigator.userAgent) && h('button', { textContent: 'Aggiungi cartella', onclick: addFolder }),
     h('button', { textContent: 'Riscansiona', onclick: scan }));
@@ -342,13 +404,14 @@ function render() {
   } else {
     const list = visible();
     content.className = ui.layout === 'grid' ? 'grid' : '';
-    content.replaceChildren(...list.map((t, i) => row(t, list, i)));
+    content.replaceChildren(...(view === 'artist' ? [hero()] : []), ...list.map((t, i) => row(t, list, i)));
   }
-  if (!content.children.length) {
+  if (!content.querySelector('.row')) {
     content.className = '';
     content.append(h('div', { className: 'empty', textContent: view === 'library' ? 'Nessun brano. Aggiungi una cartella con la tua musica.' : view === 'search' ? 'Cerca un brano.' : 'Qui non c’è ancora nulla.' }));
   }
   content.scrollTop = scroll;
+  updateLike();
 }
 
 async function scan() {
@@ -491,9 +554,10 @@ $('repeat').onclick = () => { ui.repeat = { off: 'all', all: 'one', one: 'off' }
 $('volume').oninput = e => setVolume(+e.target.value);
 $('seek').oninput = () => (seeking = true);
 $('seek').onchange = e => { seeking = false; if (audio.duration) audio.currentTime = (e.target.value / 1000) * audio.duration; };
-$('collapse').onclick = () => setFull(false);
+$('collapse').onclick = e => { e.stopPropagation(); setFull(false); };
+$('like').onclick = e => { e.stopPropagation(); toggleLike(); };
 $('player').addEventListener('click', e => {
-  if (PHONE && !$('player').classList.contains('full') && queue[index] && !e.target.closest('.controls')) setFull(true);
+  if (PHONE && !$('player').classList.contains('full') && queue[index] && !e.target.closest('.controls,#like,.alink')) setFull(true);
 });
 $('art').onerror = () => $('art').removeAttribute('src');
 document.addEventListener('keydown', e => {

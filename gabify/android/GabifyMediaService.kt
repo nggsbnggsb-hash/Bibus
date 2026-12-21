@@ -37,6 +37,7 @@ class GabifyMediaService : Service() {
     private var artUrl = ""
     private var foreground = false
     private var islandOk: Boolean? = null
+    private var lastKey = ""
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -124,7 +125,7 @@ class GabifyMediaService : Service() {
             .setContentTitle(title).setContentText(artist)
             .setLargeIcon(art)
             .setContentIntent(open)
-            .setOngoing(playing).setShowWhen(false)
+            .setOngoing(playing).setShowWhen(false).setOnlyAlertOnce(true)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .addAction(Notification.Action.Builder(Icon.createWithResource(this, android.R.drawable.ic_media_previous), "Precedente", prev).build())
             .addAction(Notification.Action.Builder(
@@ -138,6 +139,10 @@ class GabifyMediaService : Service() {
                 try { Color.parseColor(accent); accent } catch (_: Throwable) { "#8B5CF6" })
         }
         val n = b.build()
+        // ripubblico solo se cambia qualcosa di visibile: cosi' l'isola non rifa' l'animazione a ogni aggiornamento
+        val key = "$title|$artist|$playing|${art?.hashCode()}|$islandOk|${st.optBoolean("island", true)}"
+        if (foreground && key == lastKey) return
+        lastKey = key
         if (!foreground) {
             try {
                 if (Build.VERSION.SDK_INT >= 29) startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)

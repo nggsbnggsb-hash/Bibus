@@ -99,6 +99,11 @@ async fn radio(s: State<'_, Shared>, id: String) -> Result<Vec<Track>, String> {
     youtube::radio(&s.rp, &id).await
 }
 
+#[tauri::command]
+async fn artist(s: State<'_, Shared>, name: String) -> Result<youtube::Profile, String> {
+    youtube::artist(&s.rp, &name).await
+}
+
 /// Risolve lo stream e restituisce l'etichetta di qualità.
 #[tauri::command]
 async fn prepare(s: State<'_, Shared>, id: String) -> Result<String, String> {
@@ -190,7 +195,7 @@ pub fn run() {
             app.manage(state);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![boot, save_settings, scan_library, search, radio, prepare, diagnose, download])
+        .invoke_handler(tauri::generate_handler![boot, save_settings, scan_library, search, radio, artist, prepare, diagnose, download])
         .run(tauri::generate_context!())
         .expect("errore nell'avvio di Gabify");
 }

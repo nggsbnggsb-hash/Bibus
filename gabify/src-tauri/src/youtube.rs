@@ -29,6 +29,32 @@ pub async fn radio(rp: &RustyPipe, id: &str) -> Result<Vec<Track>, String> {
     Ok(r.items.into_iter().map(to_track).collect())
 }
 
+#[derive(serde::Serialize)]
+pub struct Profile {
+    pub name: String,
+    pub image: String,
+    pub description: String,
+    pub subscribers: Option<u64>,
+    pub tracks: Vec<Track>,
+}
+
+/// Profilo di un artista: cerca per nome il canale piu' pertinente e ne legge la pagina.
+pub async fn artist(rp: &RustyPipe, name: &str) -> Result<Profile, String> {
+    let found = rp.query().music_search_artists(name).await.map_err(|e| e.to_string())?;
+    let wanted = name.to_lowercase();
+    let items = found.items.items;
+    let hit = items.iter().find(|a| a.name.to_lowercase() == wanted).or(items.first()).ok_or("Artista non trovato")?;
+    let a = rp.query().music_artist(&hit.id, false).await.map_err(|e| e.to_string())?;
+    let image = a.header_image.iter().max_by_key(|c| c.width).or(hit.avatar.iter().max_by_key(|c| c.width));
+    Ok(Profile {
+        name: a.name,
+        image: image.map(|c| c.url.clone()).unwrap_or_default(),
+        description: a.description.unwrap_or_default(),
+        subscribers: a.subscriber_count,
+        tracks: a.tracks.into_iter().map(to_track).collect(),
+    })
+}
+
 pub fn valid_id(id: &str) -> bool {
     id.len() == 11 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
