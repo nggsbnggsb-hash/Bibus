@@ -54,6 +54,19 @@ object BibusMedia {
         @JavascriptInterface
         fun stop() { BibusMediaService.instance?.shutdown() }
 
+        /** Ricorda lo sfondo del tema per il prossimo avvio. */
+        @JavascriptInterface
+        fun background(color: String) {
+            ctx.getSharedPreferences("bibus", android.content.Context.MODE_PRIVATE).edit().putString("bg", color).apply()
+        }
+
+        /** Frequenza attuale dello schermo, mostrata in Personalizza. */
+        @JavascriptInterface
+        fun hertz(): Int = try {
+            @Suppress("DEPRECATION")
+            Math.round(activity!!.windowManager.defaultDisplay.refreshRate)
+        } catch (_: Throwable) { 0 }
+
         @JavascriptInterface
         fun setExpanded(on: Boolean) {
             expanded = on

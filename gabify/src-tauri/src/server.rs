@@ -91,7 +91,8 @@ async fn cover(State(s): State<Shared>, Query(q): Params) -> Result<Response, St
     check(&s, &q)?;
     let path = q.get("p").and_then(|p| allowed(&s, p)).ok_or(StatusCode::NOT_FOUND)?;
     let (mime, data) = library::cover(&path).ok_or(StatusCode::NOT_FOUND)?;
-    Ok(([(header::CONTENT_TYPE, mime)], data).into_response())
+    let keep = "private, max-age=86400".to_string();
+    Ok(([(header::CONTENT_TYPE, mime), (header::CACHE_CONTROL, keep), (header::ACCESS_CONTROL_ALLOW_ORIGIN, "*".to_string())], data).into_response())
 }
 
 /// YouTube rifiuta o rallenta le richieste grandi: si scarica a blocchi.

@@ -92,8 +92,29 @@ pub fn pick(response: &Value, quality: &str) -> Result<Stream, String> {
     })
 }
 
+/// Prepara il visitorData all'avvio, cosi' il primo brano parte prima.
+pub async fn warm(http: &reqwest::Client) {
+    let _ = visitor(http).await;
+}
+
+/// Un visitorData scaduto fa rispondere 400: in quel caso se ne chiede uno nuovo e si riprova.
 pub async fn resolve(http: &reqwest::Client, id: &str, quality: &str) -> Result<Stream, String> {
-    let visitor = visitor(http).await?;
+    let first = visitor(http).await?;
+    let error = match ask(http, id, quality, &first).await {
+        Ok(s) => return Ok(s),
+        Err(e) => e,
+    };
+    {
+        let mut cached = VISITOR.lock().await;
+        if cached.as_deref() == Some(first.as_str()) {
+            *cached = None;
+        }
+    }
+    let second = visitor(http).await?;
+    ask(http, id, quality, &second).await.map_err(|e| if e == error { e } else { format!("{error}; {e}") })
+}
+
+async fn ask(http: &reqwest::Client, id: &str, quality: &str, visitor: &str) -> Result<Stream, String> {
     let body = json!({
         "context": { "client": {
             "clientName": "VISIONOS", "clientVersion": VERSION,
@@ -112,7 +133,7 @@ pub async fn resolve(http: &reqwest::Client, id: &str, quality: &str) -> Result<
         .header("x-goog-api-format-version", "1")
         .header("x-youtube-client-name", "101")
         .header("x-youtube-client-version", VERSION)
-        .header("x-goog-visitor-id", &visitor)
+        .header("x-goog-visitor-id", visitor)
         .header("origin", ORIGIN)
         .header("x-origin", ORIGIN)
         .header("referer", format!("{ORIGIN}/"))
@@ -125,11 +146,7 @@ pub async fn resolve(http: &reqwest::Client, id: &str, quality: &str) -> Result<
         .await
         .map_err(|e| e.without_url().to_string())?;
     let json: Value = serde_json::from_str(&response).map_err(|e| e.to_string())?;
-    let picked = pick(&json, quality);
-    if picked.is_err() {
-        *VISITOR.lock().await = None; // al prossimo giro se ne chiede uno nuovo
-    }
-    picked
+    pick(&json, quality)
 }
 
 #[cfg(test)]

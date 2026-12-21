@@ -1,6 +1,6 @@
 [package]
 name = "bibus"
-version = "0.1.0"
+version = "0.10.0"
 edition = "2021"
 
 [lib]
@@ -28,7 +28,8 @@ walkdir = "2"
 rquickjs-sys = { version = "=0.9.0", features = ["bindgen"] }
 
 [profile.release]
-lto = true
+opt-level = 3
+lto = "fat"
 codegen-units = 1
 panic = "abort"
 strip = true

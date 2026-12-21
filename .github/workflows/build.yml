@@ -64,19 +64,47 @@ jobs:
       - name: Aggiungi notifica multimediale
         run: python3 android/inject.py
 
-      - name: Consenti lo streaming HTTP locale di Bibus nella build di debug
+      - name: Consenti lo streaming HTTP locale di Bibus in chiaro sul telefono
         run: |
           gradle=src-tauri/gen/android/app/build.gradle.kts
           sed -i 's/manifestPlaceholders\["usesCleartextTraffic"\] = "false"/manifestPlaceholders["usesCleartextTraffic"] = "true"/g' "$gradle"
 
-      - name: Compila APK ARM64 di debug
-        run: cargo tauri android build --debug --apk --target aarch64
+      - name: Compila APK ARM64 ottimizzato
+        run: cargo tauri android build --apk --target aarch64
+
+      # BIBUS_FIRMA = password e keystore in base64, separati da un a capo. Senza, la chiave e' provvisoria.
+      - name: Firma l'APK
+        env:
+          FIRMA: ${{ secrets.BIBUS_FIRMA }}
+        run: |
+          set -euo pipefail
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          apk=$(find src-tauri/gen/android/app/build/outputs/apk -name '*-unsigned.apk' | head -n 1)
+          key="$RUNNER_TEMP/bibus.keystore"
+          mkdir -p firmato
+          if [[ -n "$FIRMA" ]]; then
+            read -r -d '' PASS DATA <<< "$FIRMA" || true
+            echo "::add-mask::$PASS"
+            printf '%s' "$DATA" | tr -d '[:space:]' | base64 -d > "$key"
+            out=firmato/Bibus.apk
+          else
+            echo "::warning::Manca il segreto BIBUS_FIRMA: firmo con una chiave provvisoria, questo APK non si potra' aggiornare."
+            PASS=provvisoria
+            keytool -genkeypair -storetype PKCS12 -keystore "$key" -alias bibus -keyalg RSA -keysize 2048 -validity 30 -storepass "$PASS" -dname CN=Bibus-prova
+            out=firmato/Bibus-prova.apk
+          fi
+          export PASS
+          "$tools/zipalign" -p -f 4 "$apk" "$RUNNER_TEMP/allineato.apk"
+          "$tools/apksigner" sign --ks "$key" --ks-key-alias bibus --ks-pass env:PASS --out "$out" "$RUNNER_TEMP/allineato.apk"
+          rm -f "$key"
+          "$tools/apksigner" verify --print-certs "$out" | head -n 3
+          ls -la firmato
 
       - name: Pubblica APK
         uses: actions/upload-artifact@v4
         with:
           name: bibus-android
-          path: gabify/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          path: gabify/firmato/*.apk
           if-no-files-found: error
 
   pc:

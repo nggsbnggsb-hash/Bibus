@@ -7,7 +7,7 @@ const DEFAULT_UI = {
   theme: 'viola', colors: { bg: '#0f0f14', surface: '#1a1a23', text: '#f2f2f7', accent: '#8b5cf6' },
   radius: 16, font: 'system-ui, sans-serif', size: 14, cover: 44, blur: 40,
   nav: 'left', player: 'bottom', layout: 'list', showAlbum: true, showQuality: true, showArt: true,
-  volume: 0.8, glass: true, frost: 3, bend: 75, skin: '', saved: {}, lang: '', buddy: { on: true, name: 'Bibo', vibe: false }, shuffle: false, repeat: 'off', autoRadio: true, eqOn: false, eq: Array(10).fill(0), css: '',
+  volume: 0.8, glass: true, frost: 3, bend: 75, skin: '', saved: {}, lang: '', style: 'glass', dyn: true, buddy: { on: true, name: 'Bibo', vibe: false }, shuffle: false, repeat: 'off', autoRadio: true, eqOn: false, eq: Array(10).fill(0), css: '',
   keys: { play: 'Space', next: 'KeyN', prev: 'KeyP', forward: 'ArrowRight', back: 'ArrowLeft', louder: 'ArrowUp', quieter: 'ArrowDown', search: 'KeyF' },
 };
 const LOOK = { skin: '', radius: 16, font: 'system-ui, sans-serif', blur: 40, glass: true, frost: 3, bend: 75 };
@@ -21,7 +21,7 @@ const THEMES = {
   tramonto: { label: 'Tramonto', look: { colors: { bg: '#1c0f13', surface: '#2d171c', text: '#ffedd5', accent: '#f97316' } } },
 };
 // cosa finisce in un tema salvato: l'aspetto, non volume, tasti o equalizzatore
-const LOOK_KEYS = ['skin', 'colors', 'radius', 'font', 'size', 'cover', 'blur', 'nav', 'player', 'layout', 'showAlbum', 'showQuality', 'showArt', 'css', 'glass', 'frost', 'bend'];
+const LOOK_KEYS = ['style', 'dyn', 'skin', 'colors', 'radius', 'font', 'size', 'cover', 'blur', 'nav', 'player', 'layout', 'showAlbum', 'showQuality', 'showArt', 'css', 'glass', 'frost', 'bend'];
 const KEY_NAMES = { play: 'Play/Pausa', next: 'Successivo', prev: 'Precedente', forward: 'Avanti 10s', back: 'Indietro 10s', louder: 'Volume +', quieter: 'Volume −', search: 'Cerca' };
 const FREQS = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
 const PRESETS = { Piatto: Array(10).fill(0), Bassi: [7, 6, 4, 2, 0, 0, 0, 0, 0, 0], Voce: [-2, -1, 0, 1, 3, 4, 3, 1, 0, -1], Brillante: [0, 0, 0, 0, 0, 1, 2, 4, 5, 6] };
@@ -50,6 +50,8 @@ function toast(msg, ms = 6000) {
 const time = s => Number.isFinite(s) && s > 0 ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '0:00';
 const url = (path, params) => `${boot.base}/${path}?` + new URLSearchParams({ ...params, t: boot.token });
 const artUrl = t => t.source === 'local' ? url('cover', { p: t.id }) : t.cover;
+// YouTube da' miniature da 120 px: la misura sta nell'indirizzo, quindi chiedo quella che serve
+const hd = (u, px) => !u ? u : u.replace(/=w\d+-h\d+[^/]*$/, `=w${px}-h${px}-l90-rj`).replace(/=s\d+[^/]*$/, `=s${px}`).replace(/(i\.ytimg\.com\/vi\/[^/]+\/)[^/?]+\.jpg.*$/, px > 480 ? '$1hq720.jpg' : '$1hqdefault.jpg');
 const same = (a, b) => a && b && a.id === b.id && a.source === b.source;
 
 function save() {
@@ -66,19 +68,42 @@ function luma(hex) {
   const [r, g, b] = [1, 3, 5].map(i => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2);
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
+/* colori: quelli del tema, oppure la tavolozza Material ricavata dall'accento o dalla copertina */
+let seed = null;
+const material = () => ui.style === 'material';
+function paint() {
+  const root = document.documentElement, st = root.style, dark = luma(ui.colors.bg) < 0.3;
+  const c = material() ? Material.palette((ui.dyn && seed) || ui.colors.accent, dark, ui.colors.bg === '#000000')
+    : { ...ui.colors, on: luma(ui.colors.accent) > 0.45 ? '#0a0d14' : '#ffffff' };
+  for (const [k, v] of Object.entries(c)) st.setProperty((k in ui.colors || k === 'on' ? '--' : '--m-') + k, v);
+  st.background = c.bg; st.colorScheme = dark ? 'dark' : 'light';
+  try { native?.background?.(c.bg); } catch {}
+  const skin = material() ? '' : ui.skin, tall = innerHeight > innerWidth ? 'tall' : 'wide';
+  const fonts = { aero: ['hind-latin-400', 'hind-latin-600'], chrome: ['saira-latin-400', 'saira-latin-600', 'unbounded-latin-800'] }[skin] || [];
+  try { localStorage.bibusBoot = JSON.stringify({ bg: c.bg, preload: [...(skin ? [['image', `skins/${skin}-${tall}.webp`]] : []), ...fonts.map(f => ['font', `fonts/${f}-normal.woff2`])] }); } catch {}
+}
+async function tint() {
+  if (!material() || !ui.dyn) return;
+  const t = queue[index], c = await Material.fromCover(t && hd(artUrl(t), 226));
+  if (t !== queue[index] || c === seed) return;
+  seed = c; paint();
+}
 function applyTheme(key, look) {
-  const swap = () => { Object.assign(ui, structuredClone({ ...LOOK, ...look }), { theme: key }); applyUi(); save(); if (view !== 'settings') return; const y = $('content').scrollTop; renderSettings(); $('content').scrollTop = y; };
+  const swap = () => { Object.assign(ui, structuredClone({ ...LOOK, ...look }), { theme: key }); if (look.skin && !look.style) ui.style = 'glass'; applyUi(); save(); if (view !== 'settings') return; const y = $('content').scrollTop; renderSettings(); $('content').scrollTop = y; };
   if (document.startViewTransition && !calm()) document.startViewTransition(swap); else swap();
 }
 /* riempimento dei cursori e goccia di vetro che scorre tra le voci del menu */
-const fill = el => el.style.setProperty('--v', ((el.value - el.min) / (el.max - el.min)) * 100 + '%');
+const fill = el => { const v = ((el.value - el.min) / (el.max - el.min)) * 100 + '%'; el.style.setProperty('--v', v); if (el.id === 'seek') $('wave').style.setProperty('--v', v); };
 let dropAt = null;
 function moveDrop(animate = true) {
   const b = document.querySelector('#nav [data-view].on'), d = $('drop');
   d.hidden = !b;
   if (!b) { dropAt = null; return; }
-  const to = { x: b.offsetLeft, y: b.offsetTop }, from = dropAt;
-  d.style.width = b.offsetWidth + 'px'; d.style.height = b.offsetHeight + 'px';
+  // in Material sul telefono l'indicatore sta solo dietro l'icona
+  const pill = material() && PHONE, w = pill ? Math.min(60, b.offsetWidth) : b.offsetWidth, hgt = pill ? 32 : b.offsetHeight;
+  const to = { x: b.offsetLeft + (b.offsetWidth - w) / 2, y: b.offsetTop + (pill ? b.firstElementChild.offsetTop + b.firstElementChild.clientHeight / 2 - 16 : 0) }, from = dropAt;
+  if (pill) to.y = b.offsetTop + 8;
+  d.style.width = w + 'px'; d.style.height = hgt + 'px';
   d.style.transform = `translate(${to.x}px,${to.y}px)`;
   dropAt = to;
   if (!animate || !from || (from.x === to.x && from.y === to.y) || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
@@ -97,13 +122,12 @@ function applyLang() {
 function applyUi() {
   applyLang();
   const root = document.documentElement.style;
-  for (const [k, v] of Object.entries(ui.colors)) root.setProperty('--' + k, v);
+  paint();
   root.setProperty('--radius', ui.radius + 'px');
   root.setProperty('--font', ui.font);
   root.setProperty('--size', ui.size + 'px');
   root.setProperty('--cover', ui.cover + 'px');
   root.setProperty('--blur', ui.blur + 'px');
-  root.setProperty('--on', luma(ui.colors.accent) > 0.45 ? '#0a0d14' : '#ffffff');
   document.body.dataset.nav = ui.nav;
   document.body.dataset.player = ui.player;
   document.body.classList.toggle('no-album', !ui.showAlbum);
@@ -116,9 +140,12 @@ function applyUi() {
   $('repeat').dataset.one = ui.repeat === 'one' ? '1' : '';
   $('volume').value = audio.volume = ui.volume;
   const r = document.documentElement;
-  r.classList.toggle('glass', !!ui.glass);
-  r.dataset.skin = ui.skin || '';
-  Glass.set({ on: !!ui.glass, frost: ui.frost, bend: ui.bend, scene: !!ui.skin });
+  const glassy = !!ui.glass && !material();
+  r.classList.toggle('material', material());
+  r.classList.toggle('glass', glassy);
+  r.dataset.skin = material() ? '' : ui.skin || '';
+  Glass.set({ on: glassy, frost: ui.frost, bend: ui.bend, scene: !!ui.skin });
+  tint();
   fill($('volume'));
   requestAnimationFrame(() => moveDrop(false));
   Buddy.apply();
@@ -176,7 +203,7 @@ async function play(i, resumeAt = 0) {
   render();
   try {
     let quality = t.quality;
-    if (t.source === 'youtube') quality = await invoke('prepare', { id: t.id });
+    if (t.source === 'youtube') quality = await invoke('prepare', { id: t.id, again: retried });
     if (token !== playToken) return;
     $('badge').textContent = quality;
     audio.src = t.source === 'local' ? url('file', { p: t.id }) : url('yt', { id: t.id, n: token });
@@ -201,7 +228,7 @@ function syncNative() {
     if (!t) return;
     try {
       native.update(JSON.stringify({
-        title: t.title, artist: t.artist, album: t.album || '', art: artUrl(t) || '',
+        title: t.title, artist: t.artist, album: t.album || '', art: hd(artUrl(t), 544) || '',
         duration: Number.isFinite(audio.duration) ? audio.duration : t.duration || 0,
         position: audio.currentTime || 0, playing: !audio.paused, lang, accent: ui.colors.accent,
       }));
@@ -220,42 +247,58 @@ window.bibusAction = a => {
 /* Il mini player diventa il player grande: la lastra si allarga dalla sua posizione, copertina e titolo volano al loro posto. */
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 const SPRING = 'cubic-bezier(.22,1.12,.36,1)', OUT = 'cubic-bezier(.4,0,.2,1)';
-let sheet = [];
-function setFull(on) {
-  const p = $('player');
-  if (p.classList.contains('full') === on && !sheet.length) return;
-  try { native?.setExpanded(on); } catch {}
-  sheet.forEach(a => a.cancel()); sheet = [];
-  const text = document.querySelector('.now>div'), box = el => el.getBoundingClientRect();
-  const words = () => { const r = document.createRange(); r.selectNodeContents($('nowTitle')); return r.getBoundingClientRect(); };
-  const read = () => ({ p: box(p), art: box($('art')), text: box(text), title: words() });
-  p.classList.remove('full'); const mini = read();
-  p.classList.add('full'); const full = read();
-  if (calm()) { p.classList.toggle('full', on); Glass.refresh(); return; }
-  const r = getComputedStyle(document.querySelector('#nav')).borderTopLeftRadius;
-  const small = `inset(${mini.p.top}px ${innerWidth - mini.p.right}px ${innerHeight - mini.p.bottom}px ${mini.p.left}px round ${r})`, big = 'inset(0px 0px 0px 0px round 0px)';
-  const from = (a, b) => `translate(${a.left - b.left}px,${a.top - b.top}px) scale(${a.width / b.width || 1})`;
-  const ms = on ? 460 : 320, run = (el, frames, o = {}) => {
-    if (!on) frames = frames.slice().reverse();
-    const a = el.animate(frames, { duration: ms, easing: on ? SPRING : OUT, fill: 'both', ...o }); sheet.push(a); return a;
-  };
-  const main = run(p, [{ clipPath: small }, { clipPath: big }], { easing: on ? 'cubic-bezier(.2,.85,.25,1)' : OUT });
-  if ($('art').hasAttribute('src')) run($('art'), [{ transform: from(mini.art, full.art), transformOrigin: '0 0' }, { transform: 'none', transformOrigin: '0 0' }]);
-  // il titolo cambia corpo e allineamento: lo faccio partire dal centro di quello piccolo
-  const mt = mini.title, ft = full.title;
-  run(text, [{ transform: `translate(${mt.left + mt.width / 2 - ft.left - ft.width / 2}px,${mt.top + mt.height / 2 - ft.top - ft.height / 2}px) scale(${Math.min(1, mt.height / ft.height)})`, opacity: .6 }, { transform: 'none', opacity: 1 }])
-    .effect.target.style.transformOrigin = `${ft.left + ft.width / 2 - full.text.left}px ${ft.top + ft.height / 2 - full.text.top}px`;
-  [$('collapse'), $('like'), document.querySelector('.seek'), document.querySelector('.controls')].forEach((el, i) =>
-    run(el, [{ opacity: 0, transform: 'translateY(26px) scale(.94)' }, { opacity: 1, transform: 'none' }], on ? { delay: 90 + i * 35, duration: 380 } : { duration: 150 }));
-  main.onfinish = () => {
-    if (!sheet.includes(main)) return;
-    if (!on) p.classList.remove('full');
-    const old = sheet; sheet = [];
-    // le ultime voci entrano un attimo dopo la lastra
-    setTimeout(() => old.forEach(a => a.cancel()), on ? 260 : 0);
-    Glass.refresh();
-  };
+let sheet = [], moving = 0;
+const box = el => el.getBoundingClientRect();
+function places() {
+  const r = document.createRange(); r.selectNodeContents($('nowTitle'));
+  return { p: box($('player')), art: box($('art')), text: box(document.querySelector('.now>div')), title: r.getBoundingClientRect(), r: parseFloat(getComputedStyle($('player')).borderTopLeftRadius) || 0, ar: parseFloat(getComputedStyle($('art')).borderTopLeftRadius) || 0 };
 }
+const pill = m => `inset(${m.p.top}px ${innerWidth - m.p.right}px ${innerHeight - m.p.bottom}px ${m.p.left}px round ${m.r}px)`, WHOLE = 'inset(0px 0px 0px 0px round 0px)';
+const mid = (a, b, t) => `translate(${a.left + a.width / 2 - b.left - b.width / 2}px,${a.top + a.height / 2 - b.top - b.height / 2}px) scale(${t})`;
+const extras = () => [$('collapse'), $('like'), document.querySelector('.seek'), document.querySelector('.controls')];
+function setFull(on) {
+  const p = $('player'), text = document.querySelector('.now>div'), cover = $('sheet');
+  if (on === fullOn) return;
+  fullOn = on;
+  try { native?.setExpanded(on); } catch {}
+  const id = ++moving;
+  sheet.forEach(a => a.cancel()); sheet = []; cover.hidden = true; p.classList.remove('landing');
+  const run = (el, frames, o) => { const a = el.animate(frames, { fill: 'both', ...o }); sheet.push(a); return a; };
+  const done = () => { if (id !== moving) return; const old = sheet; sheet = []; cover.hidden = true; p.classList.remove('landing'); old.forEach(a => a.cancel()); Glass.refresh(); };
+  if (calm()) { p.classList.toggle('full', on); return Glass.refresh(); }
+  if (on) {
+    p.classList.remove('full'); const m = places();
+    p.classList.add('full'); const f = places();
+    run(p, [{ clipPath: pill(m) }, { clipPath: WHOLE }], { duration: 460, easing: 'cubic-bezier(.2,.85,.25,1)' });
+    if ($('art').hasAttribute('src')) run($('art'), [{ transformOrigin: '0 0', transform: `translate(${m.art.left - f.art.left}px,${m.art.top - f.art.top}px) scale(${m.art.width / f.art.width})` }, { transformOrigin: '0 0', transform: 'none' }], { duration: 460, easing: SPRING });
+    text.style.transformOrigin = `${f.title.left + f.title.width / 2 - f.text.left}px ${f.title.top + f.title.height / 2 - f.text.top}px`;
+    run(text, [{ transform: mid(m.title, f.title, Math.min(1, m.title.height / f.title.height)), opacity: .6 }, { transform: 'none', opacity: 1 }], { duration: 460, easing: SPRING });
+    extras().forEach((el, i) => run(el, [{ opacity: 0, transform: 'translateY(26px) scale(.94)' }, { opacity: 1, transform: 'none' }], { delay: 90 + i * 35, duration: 380, easing: SPRING }));
+    Promise.all(sheet.map(a => a.finished)).then(done, () => {});
+    return;
+  }
+  /* Chiusura in due tempi: svaniscono i comandi grandi, poi il mini player e' gia' al suo posto e ci atterrano copertina e titolo,
+     mentre la lastra si ritira dietro. Cosi' alla fine non c'e' nessuno scambio visibile. */
+  const f = places(), look = getComputedStyle(p);
+  cover.style.backgroundColor = look.backgroundColor; cover.style.backgroundImage = look.backgroundImage;
+  cover.style.backdropFilter = cover.style.webkitBackdropFilter = look.backdropFilter || look.webkitBackdropFilter || '';
+  Promise.all(extras().map(el => run(el, [{ opacity: 1 }, { opacity: 0 }], { duration: 80, easing: 'linear' }).finished)).then(() => {
+    if (id !== moving) return;
+    p.classList.remove('full'); p.classList.add('landing'); cover.hidden = false;
+    sheet.forEach(a => a.cancel()); sheet = [];
+    const m = places(), T = 380, E = 'cubic-bezier(.3,.9,.25,1)', k = f.art.width / (m.art.width || 1);
+    run(cover, [{ clipPath: WHOLE.replace(/0px\)$/, '40px)') }, { clipPath: pill(m) }], { duration: T, easing: E });
+    run(cover, [{ opacity: 1 }, { opacity: 1, offset: .3 }, { opacity: 0 }], { duration: T, easing: 'linear' });
+    if ($('art').hasAttribute('src')) run($('art'), [{ transformOrigin: '0 0', transform: `translate(${f.art.left - m.art.left}px,${f.art.top - m.art.top}px) scale(${k})`, borderRadius: f.ar / k + 'px' }, { transformOrigin: '0 0', transform: 'none', borderRadius: m.ar + 'px' }], { duration: T, easing: E });
+    text.style.transformOrigin = `${m.title.left + m.title.width / 2 - m.text.left}px ${m.title.top + m.title.height / 2 - m.text.top}px`;
+    run(text, [{ transform: mid(f.title, m.title, Math.min(1.6, f.title.height / m.title.height)) }, { transform: 'none' }], { duration: T, easing: E });
+    // il bordo di vetro si accende solo quando la lastra e' quasi arrivata
+    for (const pseudoElement of ['::before', '::after']) run(p, [{ opacity: 0 }, { opacity: 0, offset: .4 }, { opacity: 1 }], { duration: T, pseudoElement });
+    for (const el of [document.querySelector('.controls'), $('mini')]) run(el, [{ opacity: 0 }, { opacity: 0, offset: .35 }, { opacity: 1 }], { duration: T, easing: 'linear' });
+    Promise.all(sheet.map(a => a.finished)).then(done, () => {});
+  }, () => {});
+}
+let fullOn = false;
 function updateLike() {
   const t = queue[index];
   const on = !!t && favorites().some(f => same(f, t));
@@ -272,6 +315,17 @@ function toggleLike() {
   if (!on) pop($('like'));
 }
 function pop(el) { if (!calm()) el.animate([{ scale: 1 }, { scale: 1.35, offset: .35 }, { scale: .9, offset: .65 }, { scale: 1 }], { duration: 380, easing: 'ease-out' }); }
+// subito la miniatura, poi la versione grande appena e' pronta
+let artJob = 0;
+async function setArt(art) {
+  const job = ++artJob, el = $('art');
+  if (!art) return el.removeAttribute('src');
+  if (el.dataset.of !== art) { el.src = hd(art, 226); el.dataset.of = art; }
+  const big = hd(art, 1080);
+  if (big === el.src) return;
+  const i = new Image(); i.src = big;
+  try { await i.decode(); if (job === artJob && i.naturalWidth > 200) el.src = big; } catch {}
+}
 function showNow(t, quality) {
   const changed = $('nowTitle').textContent !== t.title;
   $('nowTitle').textContent = t.title;
@@ -279,7 +333,8 @@ function showNow(t, quality) {
   updateLike();
   $('badge').textContent = quality;
   const art = artUrl(t);
-  if (art) $('art').src = art; else $('art').removeAttribute('src');
+  setArt(art);
+  tint();
   $('backdrop').style.backgroundImage = art ? `url("${art.replaceAll('"', '%22')}")` : '';
   if (changed && !calm()) {
     $('art').animate([{ opacity: 0, scale: .9 }, { opacity: 1, scale: 1 }], { duration: 340, easing: SPRING });
@@ -288,7 +343,7 @@ function showNow(t, quality) {
   syncNative();
   Buddy.track();
   if ('mediaSession' in navigator) {
-    navigator.mediaSession.metadata = new MediaMetadata({ title: t.title, artist: t.artist, album: t.album, artwork: art ? [{ src: art }] : [] });
+    navigator.mediaSession.metadata = new MediaMetadata({ title: t.title, artist: t.artist, album: t.album, artwork: art ? [{ src: hd(art, 544) }] : [] });
   }
 }
 async function next(auto = false) {
@@ -327,10 +382,19 @@ audio.addEventListener('ended', () => next(true));
 audio.addEventListener('play', () => { $('play').textContent = '⏸'; $('play').dataset.s = 'playing'; document.body.classList.add('sounding'); syncNative(); Buddy.track(); });
 audio.addEventListener('pause', () => { $('play').textContent = '▶'; $('play').dataset.s = 'paused'; document.body.classList.remove('sounding'); syncNative(); Buddy.track(); });
 for (const ev of ['seeked', 'loadedmetadata']) audio.addEventListener(ev, syncNative);
+// dopo qualche secondo d'ascolto preparo il brano successivo: al cambio parte subito
+let ahead = '';
+function prefetch() {
+  const n = queue[index + 1];
+  if (audio.currentTime < 6 || ui.shuffle || ui.repeat === 'one' || !n || n.source !== 'youtube' || ahead === n.id || downloaded(n)) return;
+  ahead = n.id;
+  invoke('prepare', { id: n.id }).catch(() => {});
+}
 audio.addEventListener('timeupdate', () => {
+  prefetch();
   $('cur').textContent = time(audio.currentTime);
   $('dur').textContent = time(audio.duration || queue[index]?.duration);
-  $('mini').style.setProperty('--p', (audio.duration ? (audio.currentTime / audio.duration) * 100 : 0) + '%');
+  $('player').style.setProperty('--p', (audio.duration ? (audio.currentTime / audio.duration) * 100 : 0) + '%');
   if (!seeking) $('seek').value = audio.duration ? (audio.currentTime / audio.duration) * 1000 : 0;
   fill($('seek'));
 });
@@ -379,7 +443,7 @@ async function openArtist(name) {
 const subsText = n => L('{0} iscritti', new Intl.NumberFormat(lang, { notation: 'compact' }).format(n));
 function artistStrip() {
   return h('div', { className: 'strip' }, ...artistHits.map(a => {
-    const img = a.image ? h('img', { className: 'avatar', src: a.image, alt: '' }) : h('div', { className: 'avatar' });
+    const img = a.image ? h('img', { className: 'avatar', src: hd(a.image, 300), alt: '' }) : h('div', { className: 'avatar' });
     img.onerror = () => img.removeAttribute('src');
     return h('div', { className: 'acard', onclick: () => openArtist(a.name) }, img,
       h('div', { className: 'aname', textContent: a.name }),
@@ -388,7 +452,7 @@ function artistStrip() {
 }
 function hero() {
   const i = artistInfo;
-  const img = i?.image ? h('img', { className: 'avatar', src: i.image, alt: '' }) : h('div', { className: 'avatar' });
+  const img = i?.image ? h('img', { className: 'avatar', src: hd(i.image, 800), alt: '' }) : h('div', { className: 'avatar' });
   img.onerror = () => img.removeAttribute('src');
   const subs = i?.subscribers ? subsText(i.subscribers) : '';
   const bio = h('p', { className: 'bio dim', textContent: !i ? L('Carico il profilo…') : i.error ? L('Profilo online non disponibile (solo i tuoi brani).') : i.description || '' });
@@ -438,8 +502,8 @@ function addToPlaylist(track) {
 }
 function row(t, list, i) {
   const liked = favorites().some(f => same(f, t));
-  const art = artUrl(t);
-  const thumb = art ? h('img', { className: 'thumb', loading: 'lazy', src: art, alt: '' }) : h('div', { className: 'thumb' });
+  const art = hd(artUrl(t), ui.layout === 'grid' ? 544 : 226);
+  const thumb = art ? h('img', { className: 'thumb', loading: 'lazy', decoding: 'async', src: art, alt: '' }) : h('div', { className: 'thumb' });
   thumb.onerror = () => thumb.removeAttribute('src');
   const removable = view === 'queue' || (view === 'playlists' && openList);
   return h('div', { className: 'row' + (same(t, queue[index]) ? ' playing' : ''), onclick: () => view === 'queue' ? play(queue.indexOf(t)) : playList(list, i) },
@@ -606,20 +670,27 @@ function renderSettings() {
 
   const later = f => v => { f(v); setTimeout(renderSettings); };
   const buddyInput = (key, type, extra) => input(type, ui.buddy[key], v => (ui.buddy[key] = type === 'text' ? v.trim() || 'Bibo' : v), extra);
-  content.replaceChildren(
+  content.replaceChildren(...[
     box(L('Lingua'), select(lang, [['it', 'Italiano'], ['en', 'English']], later(v => (ui.lang = v)))),
     box(L('Mascotte'),
       line(L('Mostra la mascotte'), buddyInput('on', 'checkbox')),
       line(L('Nome'), buddyInput('name', 'text', { maxLength: 16 })),
       line(L('Vibing: segue l’umore della musica'), buddyInput('vibe', 'checkbox')),
       h('p', { className: 'dim', textContent: L('Con Vibing la mascotte ascolta lo spettro del brano e ne indovina l’umore. È una stima, non sempre ci prende.') })),
+    box(L('Stile'),
+      h('div', { className: 'styles' }, ...[['glass', L('Vetro liquido'), L('Pannelli di vetro che piegano ciò che ci passa sotto')], ['material', 'Material Design', L('Superfici piene e colori presi dalla copertina')]].map(([k, n, d]) => {
+        const b = h('button', { className: 'scard ' + k + (ui.style === k ? ' chosen' : ''), onclick: () => { const swap = () => { ui.style = k; change(); renderSettings(); }; document.startViewTransition && !calm() ? document.startViewTransition(swap) : swap(); } },
+          h('span', { className: 'mock' }, h('i'), h('i'), h('i')), h('b', { textContent: n }), h('span', { className: 'dim small', textContent: d }));
+        b.setAttribute('aria-pressed', ui.style === k); return b;
+      })),
+      material() && check(L('Colori dalla copertina'), 'dyn')),
     box(L('Temi'),
       h('div', { className: 'themes' }, ...Object.entries(THEMES).map(([k, t]) => card(k, L(t.label), t.look))),
       !!Object.keys(ui.saved).length && h('h2', { textContent: L('I tuoi temi') }),
       !!Object.keys(ui.saved).length && h('div', { className: 'themes' }, ...Object.entries(ui.saved).map(([n, look]) => card('mio:' + n, n, look, true))),
       h('div', { className: 'line' }, themeName, h('button', { className: 'primary', textContent: L('Salva tema'), onclick: saveTheme })),
       h('p', { className: 'dim', textContent: L('Salva colori, font, forme, vetro e CSS come li vedi ora.') })),
-    box(L('Vetro liquido'),
+    !material() && box(L('Vetro liquido'),
       check(L('Attivo'), 'glass'),
       slider(L('Rifrazione ai bordi'), 'bend', 0, 100),
       slider(L('Opacità del vetro'), 'frost', 0, 30)),
@@ -668,8 +739,9 @@ function renderSettings() {
         h('button', { textContent: L('Ripristina predefiniti'), onclick: () => { ui = settings.ui = mergeUi({ saved: ui.saved, lang: ui.lang, buddy: ui.buddy }); change(); renderSettings(); } })),
       backup,
       h('p', { className: 'dim', textContent: L('File di configurazione: {0}', boot.config_path) })),
+    PHONE && native?.hertz && h('p', { className: 'dim small', textContent: L('Schermo a {0} Hz', native.hertz()) }),
     motto(),
-  );
+  ].filter(Boolean));
 }
 
 /* ---------- eventi ---------- */
@@ -686,8 +758,8 @@ function go(v) {
 // cambio di sezione: il contenuto si assesta, senza far aspettare
 function enter() {
   if (calm()) return;
-  const a = $('content').animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: OUT });
-  a.onfinish = Glass.refresh;
+  [...$('content').children].slice(0, 14).forEach((el, i) => el.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 200, delay: i * 14, easing: OUT, fill: 'backwards' }));
+  setTimeout(Glass.refresh, 420);
   $('title').animate([{ opacity: 0, transform: 'translateX(-8px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: OUT });
 }
 document.querySelectorAll('#nav [data-view]').forEach(b => (b.onclick = () => go(b.dataset.view)));
@@ -719,7 +791,7 @@ $('like').onclick = e => { e.stopPropagation(); toggleLike(); };
 $('player').addEventListener('click', e => {
   if (PHONE && !$('player').classList.contains('full') && queue[index] && !e.target.closest('.controls,#like,.alink')) setFull(true);
 });
-$('art').onerror = () => $('art').removeAttribute('src');
+$('art').onerror = () => { $('art').removeAttribute('src'); delete $('art').dataset.of; };
 document.addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input:not([type=range]),textarea,select')) return;
   const action = Object.keys(ui.keys).find(k => ui.keys[k] === e.code);
@@ -743,6 +815,11 @@ const start = async () => {
   if (!Array.isArray(settings.playlists.Preferiti)) settings.playlists.Preferiti = [];
   applyUi();
   go('library');
-  await scan();
+  scan();
+  // si mostra solo quando font, sfondo e colori ci sono tutti
+  const scene = /url\("?([^")]+)/.exec(getComputedStyle($('scene')).backgroundImage)?.[1], ready = [document.fonts?.ready];
+  if (scene) { const i = new Image(); i.src = scene; ready.push(i.decode().catch(() => {})); }
+  await Promise.race([Promise.all(ready), new Promise(r => setTimeout(r, 1500))]);
+  requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove('booting')));
 };
-addEventListener('DOMContentLoaded', () => start().catch(toast));
+addEventListener('DOMContentLoaded', () => start().catch(e => { document.documentElement.classList.remove('booting'); toast(e); }));

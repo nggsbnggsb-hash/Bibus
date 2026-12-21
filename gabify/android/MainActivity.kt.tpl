@@ -1,14 +1,24 @@
 package __PACKAGE__
 
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.os.Build
 import android.os.Bundle
 import android.webkit.WebView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 
 class MainActivity : TauriActivity() {
+  /** Colore di sfondo dell'ultimo tema usato: cosi' l'avvio non lampeggia. */
+  private fun background(): Int = try {
+    Color.parseColor(getSharedPreferences("bibus", MODE_PRIVATE).getString("bg", null) ?: "#0b0b10")
+  } catch (_: Throwable) { Color.BLACK }
+
   override fun onCreate(savedInstanceState: Bundle?) {
+    window.setBackgroundDrawable(ColorDrawable(background()))
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
+    fastestDisplay()
     // il tasto indietro chiude il player a schermo intero (solo quando e' aperto)
     val back = object : OnBackPressedCallback(false) {
       override fun handleOnBackPressed() { BibusMedia.sendAction("collapse") }
@@ -17,8 +27,30 @@ class MainActivity : TauriActivity() {
     BibusMedia.onExpanded = { back.isEnabled = it }
   }
 
+  /** Chiede la frequenza piu' alta dello schermo (90, 120, 144 Hz) alla risoluzione attuale. */
+  private fun fastestDisplay() {
+    try {
+      @Suppress("DEPRECATION")
+      val d = (if (Build.VERSION.SDK_INT >= 30) display else windowManager.defaultDisplay) ?: return
+      val now = d.mode
+      val best = d.supportedModes
+        .filter { it.physicalWidth == now.physicalWidth && it.physicalHeight == now.physicalHeight }
+        .maxByOrNull { it.refreshRate } ?: return
+      val a = window.attributes
+      a.preferredDisplayModeId = best.modeId
+      a.preferredRefreshRate = best.refreshRate
+      window.attributes = a
+    } catch (_: Throwable) {}
+  }
+
+  override fun onResume() {
+    super.onResume()
+    fastestDisplay()
+  }
+
   override fun onWebViewCreate(webView: WebView) {
     super.onWebViewCreate(webView)
+    webView.setBackgroundColor(background())
     BibusMedia.attach(this, webView)
   }
 }

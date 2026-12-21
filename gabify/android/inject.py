@@ -29,3 +29,18 @@ if "BibusMediaService" not in x:
 mf.write_text(x)
 assert "BibusMediaService" in x and "FOREGROUND_SERVICE_MEDIA_PLAYBACK" in x
 print("manifest ok")
+
+# sfondo scuro fin dal primo fotogramma, prima che parta la pagina
+for theme in gen.glob("res/values*/themes.xml"):
+    t = theme.read_text()
+    if "android:windowBackground" not in t:
+        t = re.sub(r"(<style [^>]*>)", r'\1\n        <item name="android:windowBackground">@color/bibus_bg</item>', t, count=1)
+        theme.write_text(t)
+(gen / "res/values/bibus.xml").write_text('<?xml version="1.0" encoding="utf-8"?>\n<resources><color name="bibus_bg">#0b0b10</color></resources>\n')
+
+# la build release riduce il codice Java/Kotlin: i metodi chiamati dalla pagina vanno tenuti
+rules = gen.parent.parent / "proguard-rules.pro"
+text = rules.read_text() if rules.exists() else ""
+if "BibusMedia" not in text:
+    rules.write_text(text + f"\n-keep class {pkg}.BibusMedia** {{ *; }}\n-keepclassmembers class * {{ @android.webkit.JavascriptInterface <methods>; }}\n")
+print("temi e regole ok")

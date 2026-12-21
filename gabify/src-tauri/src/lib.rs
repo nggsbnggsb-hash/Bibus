@@ -45,6 +45,8 @@ pub struct App {
     rp: RustyPipe,
     http: reqwest::Client,
     streams: Mutex<HashMap<String, youtube::Stream>>,
+    /// quando e con quale qualita' e' stato risolto ogni flusso: gli URL valgono alcune ore
+    fresh: Mutex<HashMap<String, (std::time::Instant, String)>>,
     report: Mutex<String>,
     downloads: PathBuf,
 }
@@ -111,13 +113,21 @@ async fn artist(s: State<'_, Shared>, name: String) -> Result<youtube::Profile, 
 
 /// Risolve lo stream e restituisce l'etichetta di qualità.
 #[tauri::command]
-async fn prepare(s: State<'_, Shared>, id: String) -> Result<String, String> {
+async fn prepare(s: State<'_, Shared>, id: String, again: Option<bool>) -> Result<String, String> {
     let (quality, cookies) = {
         let c = s.settings.lock().unwrap();
         (c.quality.clone(), c.cookies.clone())
     };
+    let key = format!("{quality}|{cookies}");
+    if again != Some(true) {
+        let recent = s.fresh.lock().unwrap().get(&id).is_some_and(|(at, k)| at.elapsed().as_secs() < 3 * 3600 && *k == key);
+        if let Some(st) = s.streams.lock().unwrap().get(&id).filter(|_| recent) {
+            return Ok(st.label.clone()); // gia' pronto: parte subito
+        }
+    }
     let stream = youtube::resolve(&s.rp, &s.http, &id, &quality, &cookies).await?;
     let label = stream.label.clone();
+    s.fresh.lock().unwrap().insert(id.clone(), (std::time::Instant::now(), key));
     s.report.lock().unwrap().clear();
     s.streams.lock().unwrap().insert(id, stream);
     Ok(label)
@@ -197,10 +207,13 @@ pub fn run() {
                 rp: RustyPipe::builder().storage_dir(cache).build()?,
                 http: reqwest::Client::builder().connect_timeout(std::time::Duration::from_secs(10)).build()?,
                 streams: Mutex::new(HashMap::new()),
+                fresh: Mutex::default(),
                 report: Mutex::default(),
                 downloads,
             });
             tauri::async_runtime::spawn(server::serve(state.clone(), listener));
+            let warm = state.http.clone();
+            tauri::async_runtime::spawn(async move { visionos::warm(&warm).await });
             app.manage(state);
             Ok(())
         })

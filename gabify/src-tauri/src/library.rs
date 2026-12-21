@@ -21,7 +21,10 @@ pub fn read_track(path: &Path) -> Track {
         ..Default::default()
     };
     let mut quality = ext.to_uppercase();
-    if let Ok(f) = lofty::read_from_path(path) {
+    // per l'elenco le copertine non servono: saltarle evita di leggere megabyte per file
+    let options = lofty::config::ParseOptions::new().read_cover_art(false);
+    let file = lofty::probe::Probe::open(path).and_then(|p| p.options(options).guess_file_type().map_err(Into::into)).and_then(|p| p.read());
+    if let Ok(f) = file {
         if let Some(tag) = f.primary_tag().or_else(|| f.first_tag()) {
             if let Some(v) = tag.title() { t.title = v.into_owned(); }
             if let Some(v) = tag.artist() { t.artist = v.into_owned(); }
@@ -50,13 +53,22 @@ pub fn cover(path: &Path) -> Option<(String, Vec<u8>)> {
 }
 
 pub fn scan(dirs: &[PathBuf]) -> Vec<Track> {
-    let mut out: Vec<Track> = dirs
+    let files: Vec<PathBuf> = dirs
         .iter()
         .flat_map(|d| walkdir::WalkDir::new(d).follow_links(true))
         .filter_map(Result::ok)
         .filter(|e| e.file_type().is_file() && is_audio(e.path()))
-        .map(|e| read_track(e.path()))
+        .map(|e| e.into_path())
         .collect();
+    // un thread per core: con librerie grandi la differenza si vede
+    let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
+    let mut out: Vec<Track> = std::thread::scope(|s| {
+        let jobs: Vec<_> = files
+            .chunks(files.len().div_ceil(threads).max(1))
+            .map(|part| s.spawn(move || part.iter().map(|p| read_track(p)).collect::<Vec<_>>()))
+            .collect();
+        jobs.into_iter().flat_map(|j| j.join().unwrap_or_default()).collect()
+    });
     out.sort_by_cached_key(|t| (t.artist.to_lowercase(), t.album.to_lowercase(), t.id.clone()));
     out.dedup_by(|a, b| a.id == b.id);
     out
