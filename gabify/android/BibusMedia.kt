@@ -12,7 +12,7 @@ import android.webkit.WebView
 import org.json.JSONObject
 
 /** Ponte tra la pagina web (JS) e le notifiche/isola di Android. */
-object GabifyMedia {
+object BibusMedia {
     @Volatile var state: JSONObject = JSONObject()
     @Volatile var webView: WebView? = null
     @Volatile var activity: Activity? = null
@@ -23,7 +23,7 @@ object GabifyMedia {
     fun attach(act: Activity, view: WebView) {
         activity = act
         webView = view
-        view.addJavascriptInterface(Bridge(act.applicationContext), "GabifyNative")
+        view.addJavascriptInterface(Bridge(act.applicationContext), "BibusNative")
         if (Build.VERSION.SDK_INT >= 33 &&
             act.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) act.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7)
@@ -32,7 +32,7 @@ object GabifyMedia {
     /** Comando arrivato dalla notifica: lo passo alla pagina. */
     fun sendAction(action: String) {
         val v = webView ?: return
-        val js = "window.gabifyAction && window.gabifyAction(" + JSONObject.quote(action) + ")"
+        val js = "window.bibusAction && window.bibusAction(" + JSONObject.quote(action) + ")"
         main.post { try { v.evaluateJavascript(js, null) } catch (_: Throwable) {} }
     }
 
@@ -41,18 +41,18 @@ object GabifyMedia {
         fun update(json: String) {
             val s = try { JSONObject(json) } catch (_: Throwable) { return }
             state = s
-            val running = GabifyMediaService.instance
+            val running = BibusMediaService.instance
             if (running != null) running.refresh()
             else if (s.optBoolean("playing")) {
                 try {
-                    val i = Intent(ctx, GabifyMediaService::class.java)
+                    val i = Intent(ctx, BibusMediaService::class.java)
                     if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
                 } catch (_: Throwable) {}
             }
         }
 
         @JavascriptInterface
-        fun stop() { GabifyMediaService.instance?.shutdown() }
+        fun stop() { BibusMediaService.instance?.shutdown() }
 
         @JavascriptInterface
         fun setExpanded(on: Boolean) {

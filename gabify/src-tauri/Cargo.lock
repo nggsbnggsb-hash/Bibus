@@ -168,6 +168,25 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5"
 
 [[package]]
+name = "bibus"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "lofty",
+ "reqwest 0.12.28",
+ "rquickjs-sys",
+ "rustypipe",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
+ "tokio",
+ "tokio-util",
+ "walkdir",
+]
+
+[[package]]
 name = "bindgen"
 version = "0.69.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1113,25 +1132,6 @@ dependencies = [
  "memchr",
  "pin-project-lite",
  "slab",
-]
-
-[[package]]
-name = "gabify"
-version = "0.1.0"
-dependencies = [
- "axum",
- "lofty",
- "reqwest 0.12.28",
- "rquickjs-sys",
- "rustypipe",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
- "tauri-plugin-dialog",
- "tokio",
- "tokio-util",
- "walkdir",
 ]
 
 [[package]]

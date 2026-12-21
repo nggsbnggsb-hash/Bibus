@@ -1,12 +1,12 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Gabify",
-  "version": "0.1.0",
-  "identifier": "com.gabibbus.gabify",
+  "productName": "Bibus",
+  "version": "0.9.0",
+  "identifier": "com.gabibbus.bibus",
   "build": { "frontendDist": "../ui" },
   "app": {
     "withGlobalTauri": true,
-    "windows": [{ "title": "Gabify", "width": 1180, "height": 760, "minWidth": 360, "minHeight": 560 }],
+    "windows": [{ "title": "Bibus", "width": 1180, "height": 760, "minWidth": 360, "minHeight": 560 }],
     "security": {
       "dangerousDisableAssetCspModification": ["style-src"],
       "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: http://127.0.0.1:*; media-src http://127.0.0.1:*; connect-src ipc: http://ipc.localhost"

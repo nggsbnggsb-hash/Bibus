@@ -21,10 +21,10 @@ import android.os.Looper
 import java.net.HttpURLConnection
 import java.net.URL
 
-class GabifyMediaService : Service() {
+class BibusMediaService : Service() {
     companion object {
-        @Volatile var instance: GabifyMediaService? = null
-        private const val CHANNEL = "gabify_playback"
+        @Volatile var instance: BibusMediaService? = null
+        private const val CHANNEL = "bibus_playback"
         private const val ID = 4242
         private val ACTIONS = listOf("prev", "toggle", "next")
     }
@@ -37,6 +37,8 @@ class GabifyMediaService : Service() {
     private var foreground = false
     private var lastKey = ""
 
+    private fun tr(it: String, en: String) = if (BibusMedia.state.optString("lang") == "en") en else it
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
@@ -44,17 +46,17 @@ class GabifyMediaService : Service() {
         instance = this
         nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26) {
-            nm.createNotificationChannel(NotificationChannel(CHANNEL, "Riproduzione", NotificationManager.IMPORTANCE_LOW).apply {
+            nm.createNotificationChannel(NotificationChannel(CHANNEL, tr("Riproduzione", "Playback"), NotificationManager.IMPORTANCE_LOW).apply {
                 setShowBadge(false)
             })
         }
-        session = MediaSession(this, "Gabify").apply {
+        session = MediaSession(this, "Bibus").apply {
             setCallback(object : MediaSession.Callback() {
-                override fun onPlay() = GabifyMedia.sendAction("play")
-                override fun onPause() = GabifyMedia.sendAction("pause")
-                override fun onSkipToNext() = GabifyMedia.sendAction("next")
-                override fun onSkipToPrevious() = GabifyMedia.sendAction("prev")
-                override fun onSeekTo(pos: Long) = GabifyMedia.sendAction("seek:" + (pos / 1000.0))
+                override fun onPlay() = BibusMedia.sendAction("play")
+                override fun onPause() = BibusMedia.sendAction("pause")
+                override fun onSkipToNext() = BibusMedia.sendAction("next")
+                override fun onSkipToPrevious() = BibusMedia.sendAction("prev")
+                override fun onSeekTo(pos: Long) = BibusMedia.sendAction("seek:" + (pos / 1000.0))
             })
             isActive = true
         }
@@ -62,13 +64,13 @@ class GabifyMediaService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val a = intent?.action
-        if (a != null && a in ACTIONS) GabifyMedia.sendAction(a)
+        if (a != null && a in ACTIONS) BibusMedia.sendAction(a)
         refresh()
         return START_NOT_STICKY
     }
 
     private fun pi(action: String, code: Int): PendingIntent {
-        val i = Intent(this, GabifyMediaService::class.java).setAction(action)
+        val i = Intent(this, BibusMediaService::class.java).setAction(action)
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0)
         return PendingIntent.getService(this, code, i, flags)
     }
@@ -91,8 +93,8 @@ class GabifyMediaService : Service() {
     }
 
     fun refresh() {
-        val st = GabifyMedia.state
-        val title = st.optString("title").ifEmpty { "Gabify" }
+        val st = BibusMedia.state
+        val title = st.optString("title").ifEmpty { "Bibus" }
         val artist = st.optString("artist")
         val playing = st.optBoolean("playing")
         val pos = (st.optDouble("position", 0.0) * 1000).toLong()
@@ -123,17 +125,17 @@ class GabifyMediaService : Service() {
             .setContentIntent(open)
             .setOngoing(playing).setShowWhen(false).setOnlyAlertOnce(true)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
-            .addAction(Notification.Action.Builder(Icon.createWithResource(this, android.R.drawable.ic_media_previous), "Precedente", prev).build())
+            .addAction(Notification.Action.Builder(Icon.createWithResource(this, android.R.drawable.ic_media_previous), tr("Precedente", "Previous"), prev).build())
             .addAction(Notification.Action.Builder(
                 Icon.createWithResource(this, if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play),
-                if (playing) "Pausa" else "Play", toggle).build())
-            .addAction(Notification.Action.Builder(Icon.createWithResource(this, android.R.drawable.ic_media_next), "Successivo", next).build())
+                if (playing) tr("Pausa", "Pause") else "Play", toggle).build())
+            .addAction(Notification.Action.Builder(Icon.createWithResource(this, android.R.drawable.ic_media_next), tr("Successivo", "Next"), next).build())
             .setStyle(Notification.MediaStyle().setMediaSession(session.sessionToken).setShowActionsInCompactView(0, 1, 2))
         // Niente extra "miui.focus": HyperOS crea da solo l'isola musicale dalla MediaSession,
         // e un layout personalizzato sopra al suo lasciava un riquadro nero.
         val n = b.build()
         // ripubblico solo se cambia qualcosa di visibile: evita aggiornamenti inutili dell'isola
-        val key = "$title|$artist|$playing|${art?.hashCode()}"
+        val key = "${st.optString("lang")}|$title|$artist|$playing|${art?.hashCode()}"
         if (foreground && key == lastKey) return
         lastKey = key
         if (!foreground) {

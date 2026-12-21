@@ -20,10 +20,10 @@ body[data-player=top] #app{grid-template:"player player" auto "nav main" 1fr/190
 body[data-player=top][data-nav=right] #app{grid-template:"player player" auto "main nav" 1fr/1fr 190px}
 body[data-player=top][data-nav=top] #app{grid-template:"player" auto "nav" auto "main" 1fr/1fr}
 #nav{grid-area:nav;display:flex;flex-direction:column;gap:4px;padding:14px;background:color-mix(in srgb,var(--surface) 70%,transparent);overflow:auto}
-#nav .logo{font-size:1.4em;color:var(--accent);padding:4px 12px 14px}
-#nav button{background:none;border-color:transparent;text-align:left;white-space:nowrap}
+#brand .logo{font-size:1.4em;color:var(--accent);padding:4px 12px 14px}
+#nav [data-view]{background:none;border-color:transparent;text-align:left;white-space:nowrap}
 body[data-nav=top] #nav{flex-direction:row;padding:8px}
-body[data-nav=top] #nav .logo{padding:4px 12px}
+body[data-nav=top] #brand .logo{padding:4px 12px}
 main{grid-area:main;display:flex;flex-direction:column;min-width:0;min-height:0}
 header{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:14px 18px}
 h1{font-size:1.5em;margin-right:auto}
@@ -75,7 +75,7 @@ textarea{width:100%;min-height:110px;font-family:monospace}
 @media(max-width:720px){
  #app,body[data-nav] #app,body[data-player][data-nav] #app{grid-template:"main" 1fr "player" auto "nav" auto/1fr}
  #nav{flex-direction:row!important;padding:6px;overflow-x:auto}
- #nav .logo{display:none}
+
  #player{grid-template-columns:1fr;gap:6px;padding:8px 12px}
  .right,.album,.q,.row>span{display:none}
  .row{gap:4px}
@@ -101,13 +101,14 @@ textarea{width:100%;min-height:110px;font-family:monospace}
 .phone button,.phone select{min-height:38px}
 .phone #backdrop{opacity:.5}
 .phone #nav{position:fixed;z-index:10;left:12px;right:12px;bottom:calc(var(--sab) + 10px);flex-direction:row!important;justify-content:space-between;gap:2px;padding:6px;border-radius:30px;overflow:hidden;background:var(--surface)}
-.phone #nav .logo{display:none}
-.phone #nav button{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 0 6px;border:0;border-radius:24px;background:none;text-align:center;font-size:10px;opacity:.72;transition:background .25s,opacity .25s,transform .15s}
-.phone #nav button span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+
+.phone #nav .motto{display:none}
+.phone #nav [data-view]{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 0 6px;border:0;border-radius:24px;background:none;text-align:center;font-size:10px;opacity:.72;transition:background .25s,opacity .25s,transform .15s}
+.phone #nav [data-view] span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .phone #nav svg{display:block;width:22px;height:22px}
-.phone #nav button.on{opacity:1;background:var(--tint)!important;color:var(--text)}
-.phone #nav button.on svg{color:var(--accent)}
-.phone #nav button:active{transform:scale(.92)}
+.phone #nav [data-view].on{opacity:1;background:var(--tint)!important;color:var(--text)}
+.phone #nav [data-view].on svg{color:var(--accent)}
+.phone #nav [data-view]:active{transform:scale(.92)}
 .phone #player{position:fixed;z-index:11;left:12px;right:12px;bottom:calc(var(--sab) + 82px);display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:center;padding:8px 10px;border-radius:26px;overflow:hidden;background:var(--surface)}
 .phone .now{gap:10px;grid-column:1}
 .phone #art{width:46px;height:46px;border-radius:14px}

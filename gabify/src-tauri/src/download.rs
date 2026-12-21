@@ -149,7 +149,7 @@ mod tests {
         if !has("ffmpeg").await {
             return;
         }
-        let dir = std::env::temp_dir().join(format!("gabify-dl-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("bibus-dl-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let part = dir.join(".x.part");
         let made = std::process::Command::new("ffmpeg")

@@ -58,13 +58,13 @@ jobs:
       - name: Inizializza il progetto Android
         run: cargo tauri android init --ci
 
-      - name: Icona di Gabify al posto di quella di Tauri
+      - name: Icona di Bibus al posto di quella di Tauri
         run: cargo tauri icon src-tauri/icons/icon.png
 
       - name: Aggiungi notifica multimediale
         run: python3 android/inject.py
 
-      - name: Consenti lo streaming HTTP locale di Gabify nella build di debug
+      - name: Consenti lo streaming HTTP locale di Bibus nella build di debug
         run: |
           gradle=src-tauri/gen/android/app/build.gradle.kts
           sed -i 's/manifestPlaceholders\["usesCleartextTraffic"\] = "false"/manifestPlaceholders["usesCleartextTraffic"] = "true"/g' "$gradle"
@@ -75,7 +75,7 @@ jobs:
       - name: Pubblica APK
         uses: actions/upload-artifact@v4
         with:
-          name: gabify-android
+          name: bibus-android
           path: gabify/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
           if-no-files-found: error
 
@@ -84,8 +84,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-24.04, nome: gabify-linux, file: gabify }
-          - { os: windows-latest, nome: gabify-windows, file: gabify.exe }
+          - { os: ubuntu-24.04, nome: bibus-linux, file: bibus }
+          - { os: windows-latest, nome: bibus-windows, file: bibus.exe }
     runs-on: ${{ matrix.os }}
     defaults:
       run:

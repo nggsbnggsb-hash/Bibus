@@ -1,0 +1,87 @@
+/* ===== nome con gli occhi ai lati ===== */
+#brand{display:flex;align-items:center;gap:5px;padding:4px 6px;margin-bottom:10px;border:0!important;background:none!important;box-shadow:none!important;border-radius:20px;width:max-content;cursor:pointer;transition:transform .2s}
+#brand:active{transform:scale(.95)}
+#brand:disabled{cursor:default}
+#brand .logo{padding:0 2px}
+#brand.alone .eye{display:none}
+#brand.away .eye{visibility:hidden}
+body[data-nav=top] #brand{margin:0 6px 0 0}
+.phone main header{position:relative}
+.phone #brand{order:1;margin:0;flex:none;min-height:0}
+.phone #brand .logo{font-size:1.12em}
+.phone header h1{flex:1;min-width:0;overflow-wrap:break-word}
+.phone #query{order:2}.phone #actions{order:3}
+[data-skin=aero].phone #brand .logo{color:#fff;text-shadow:0 1px 3px rgba(0,58,110,.8)}
+[data-skin=chrome].phone #brand .logo{font-size:1.05em}
+/* palpebre: un solo poligono, cosi' tra un umore e l'altro si muovono davvero */
+.eye{--a:0%;--b:0%;--c:100%;--w:15px;position:relative;display:block;flex:none;width:var(--w);height:calc(var(--w)*1.18);border-radius:50%;background:#fff;box-shadow:inset 0 0 0 1.200px rgba(10,14,28,.55);clip-path:polygon(0 var(--a),100% var(--b),100% var(--c),0 var(--c));transition:clip-path .32s cubic-bezier(.3,1.3,.5,1);pointer-events:none}
+.eye>i{position:absolute;left:50%;top:50%;width:52%;height:52%;margin:-26% 0 0 -26%;border-radius:50%;background:#10131f;transform:translate(calc(var(--lx,0)*42%),calc(var(--ly,0)*42%)) scale(var(--p,1));transition:transform .22s ease-out}
+.eye>i::after{content:"";position:absolute;left:18%;top:14%;width:34%;height:34%;border-radius:50%;background:#fff}
+[data-mood=happy] .eye{--c:62%}
+[data-mood=hype] .eye{--p:1.28}
+[data-mood=calm] .eye{--a:46%;--b:46%}
+[data-mood=angry] .eye.l{--a:4%;--b:50%}[data-mood=angry] .eye.r{--a:50%;--b:4%}
+[data-mood=sad] .eye.l,[data-mood=care] .eye.l{--a:36%;--b:4%}[data-mood=sad] .eye.r,[data-mood=care] .eye.r{--a:4%;--b:36%}
+[data-mood=care] .eye{--p:1.15}
+[data-mood=oh] .eye{--p:.7}
+
+/* ===== mascotte aperta ===== */
+#buddy{position:fixed;inset:0;z-index:30}
+#buddy[hidden]{display:none}
+.bcard{position:absolute;width:min(330px,calc(100vw - 24px));padding:16px 18px 14px;border-radius:30px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;color:var(--text);background:color-mix(in srgb,var(--surface) 80%,transparent);-webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%);box-shadow:0 24px 60px -10px rgba(0,0,0,.6),inset 0 1.500px 0 rgba(255,255,255,.4),inset 0 0 0 1px color-mix(in srgb,var(--text) 16%,transparent)}
+.bclose{position:absolute;right:10px;top:10px;display:grid;place-items:center;width:36px;height:36px;padding:0;border-radius:50%;background:none;border:0;opacity:.6}
+.stage{height:138px;display:grid;place-items:end center}
+.pet{position:relative;width:132px;height:132px;padding:0;border:0;background:none;border-radius:50%;transform-origin:50% 95%;--tone:var(--accent)}
+.pet svg{width:100%;height:100%;stroke:none;overflow:visible;transform-origin:50% 60%;filter:drop-shadow(0 8px 14px rgba(0,0,0,.35))}
+[data-mood=angry] .pet{--tone:#f0402e}[data-mood=sad] .pet{--tone:#4a86e8}[data-mood=calm] .pet{--tone:#2fb8a6}[data-mood=hype] .pet{--tone:#ff8a1e}[data-mood=care] .pet{--tone:#ef7fa8}
+.pet stop{transition:stop-color .5s}
+.g0{stop-color:color-mix(in srgb,var(--tone) 30%,#fff)}.g1{stop-color:var(--tone)}.g2{stop-color:color-mix(in srgb,var(--tone) 62%,#120a2a)}
+.shine{fill:none;stroke:#fff;stroke-width:5;opacity:.75}.shine.low{stroke-width:3.500;opacity:.4}
+.band{fill:none;stroke:#20232f;stroke-width:6}.cup{fill:#20232f}
+.band,.cup{opacity:0;translate:0 -16px;transition:opacity .3s,translate .35s cubic-bezier(.3,1.4,.5,1)}
+#buddy:has(.vibe input:checked) :is(.band,.cup){opacity:1;translate:0 0}
+.cheek{fill:#ff8fb0;opacity:.55}
+.mouth{fill:none;stroke:#10131f;stroke-width:3.500}
+[data-mood=hype] .mouth{fill:#7d1f38}
+.pet .eye{--w:23px;position:absolute;top:47%}.pet .eye.l{left:29%}.pet .eye.r{right:29%}
+.bname{width:auto!important;max-width:190px;padding:2px 10px!important;text-align:center;font-weight:700;font-size:1.15em;border:0!important;background:none!important;box-shadow:none!important;border-radius:12px}
+.bname:hover,.bname:focus{background:color-mix(in srgb,var(--text) 9%,transparent)!important}
+.say{min-height:2.9em;display:grid;place-items:center;text-wrap:balance;font-size:1.05em}
+.choices{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;min-height:40px}
+.choices button{min-height:40px;padding:7px 15px;border-radius:22px;background-color:color-mix(in srgb,var(--text) 10%,transparent);border-color:transparent}
+.vibe{display:flex;align-items:center;gap:10px;margin-top:4px;font-size:.95em;cursor:pointer}
+[data-skin=aero] .bcard{background:linear-gradient(rgba(255,255,255,.95),rgba(255,255,255,.84) 48%,rgba(214,241,253,.88) 52%,rgba(240,252,255,.95))}
+[data-skin=chrome] .bcard{background:rgba(14,16,22,.86)}
+[data-skin=chrome] .pet{--tone:#8d9ab4}
+[data-skin=chrome] [data-mood=angry] .pet{--tone:#d8452f}[data-skin=chrome] [data-mood=sad] .pet{--tone:#5b83c9}[data-skin=chrome] [data-mood=hype] .pet{--tone:#e08a3a}[data-skin=chrome] [data-mood=care] .pet{--tone:#d68aa8}
+
+/* ===== motto ===== */
+.motto{font-size:.74em;line-height:1.45;opacity:.42;text-wrap:balance}
+#nav .motto{margin-top:auto;padding:16px 10px 4px;white-space:normal}
+body[data-nav=top] #nav .motto{display:none}
+#content .motto{grid-column:1/-1;text-align:center;padding:30px 24px 10px}
+html:not(.phone) body:not([data-nav=top]) #content .motto{display:none}
+
+/* ===== animazioni leggere ===== */
+#toast{display:block;visibility:hidden;opacity:0;translate:0 14px;transition:opacity .22s,translate .28s cubic-bezier(.2,.9,.3,1),visibility 0s .28s}
+#toast.show{visibility:visible;opacity:1;translate:0 0;transition-delay:0s}
+.phone #player.full{animation:none}
+.cover{position:relative;flex:none;border-radius:calc(var(--radius)/2)}
+.cover .thumb{display:block}
+.grid .cover{width:100%}
+body.no-art .cover{display:none}
+.bars{position:absolute;inset:0;display:none;align-items:center;justify-content:center;border-radius:inherit;background:rgba(0,0,0,.5)}
+.row.playing .bars{display:block}
+.bars{--h:linear-gradient(#fff,#fff) no-repeat}
+.bars::before{content:"";position:absolute;left:50%;top:50%;width:20px;height:18px;margin:-9px 0 0 -10px;background:var(--h) 0 100%/4px 45%,var(--h) 8px 100%/4px 85%,var(--h) 16px 100%/4px 60%}
+.sounding .bars::before{animation:bars .9s ease-in-out infinite alternate}
+@keyframes bars{0%{background-size:4px 40%,4px 90%,4px 55%}33%{background-size:4px 95%,4px 45%,4px 80%}66%{background-size:4px 55%,4px 75%,4px 100%}100%{background-size:4px 80%,4px 100%,4px 35%}}
+.tcard,.row button,.primary,header button,.controls button{transition:transform .16s,background-color .2s,opacity .2s}
+.tcard:active,.primary:active,header button:active{transform:scale(.96)}
+#play::before{transition:scale .2s}#play:active::before{scale:.8}
+.grid .row button{flex:1 1 0;width:auto;min-width:0;height:34px;border-radius:17px}
+.grid .row>span{display:none}
+@media(hover:none){.alink:hover{text-decoration:none;color:inherit}}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.32s}
+/* WebKitGTK non sfoca bene sotto la scheda: la rendo quasi piena */
+.copyglass:not([data-skin=aero]) .bcard{background:color-mix(in srgb,var(--surface) 95%,transparent)}

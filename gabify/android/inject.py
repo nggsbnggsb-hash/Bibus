@@ -10,7 +10,7 @@ main = mains[0]
 pkg = re.search(r"^package\s+(\S+)", main.read_text(), re.M).group(1)
 print("package:", pkg, "->", main.parent)
 
-for name in ("GabifyMedia", "GabifyMediaService"):
+for name in ("BibusMedia", "BibusMediaService"):
     (main.parent / (name + ".kt")).write_text((here / (name + ".kt")).read_text().replace("__PACKAGE__", pkg))
 main.write_text((here / "MainActivity.kt.tpl").read_text().replace("__PACKAGE__", pkg))
 
@@ -22,10 +22,10 @@ for p in ("FOREGROUND_SERVICE", "FOREGROUND_SERVICE_MEDIA_PLAYBACK", "POST_NOTIF
         perms += f'    <uses-permission android:name="android.permission.{p}" />\n'
 x = x.replace('<uses-permission android:name="android.permission.INTERNET" />',
               '<uses-permission android:name="android.permission.INTERNET" />\n' + perms, 1)
-if "GabifyMediaService" not in x:
-    svc = (f'        <service android:name="{pkg}.GabifyMediaService" android:exported="false" '
+if "BibusMediaService" not in x:
+    svc = (f'        <service android:name="{pkg}.BibusMediaService" android:exported="false" '
            'android:foregroundServiceType="mediaPlayback" />\n')
     x = x.replace("</application>", svc + "    </application>", 1)
 mf.write_text(x)
-assert "GabifyMediaService" in x and "FOREGROUND_SERVICE_MEDIA_PLAYBACK" in x
+assert "BibusMediaService" in x and "FOREGROUND_SERVICE_MEDIA_PLAYBACK" in x
 print("manifest ok")

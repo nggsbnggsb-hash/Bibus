@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Gabify</title>
+<title>Bibus</title>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="skins.css">
+<link rel="stylesheet" href="buddy.css">
 <style id="userCss"></style>
 </head>
 <body>
@@ -14,13 +15,14 @@
 <div id="app">
   <nav id="nav">
     <i id="drop" hidden></i>
-    <b class="logo">Gabify</b>
+    <button id="brand" type="button"><i class="eye l"><i></i></i><b class="logo">Bibus</b><i class="eye r"><i></i></i></button>
     <button data-view="library"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v14M9 5v14M14 6l4 13 2-.5L16 5.5z"/></svg><span>Libreria</span></button>
     <button data-view="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg><span>Cerca</span></button>
     <button data-view="favorites"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.600-7 10-7 10z"/></svg><span>Preferiti</span></button>
     <button data-view="playlists"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h12M4 12h12M4 17h7M18 14v6M15 17h6"/></svg><span>Playlist</span></button>
     <button data-view="queue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h7M17 14l4 3-4 3z"/></svg><span>Coda</span></button>
     <button data-view="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h9M18 7h1M5 17h1M10 17h9"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span>Personalizza</span></button>
+    <p class="motto" lang="en">Everyone is a slave to something. At least you can listen to music freely now, and not be a slave to this.</p>
   </nav>
   <main>
     <header>
@@ -52,9 +54,12 @@
   </footer>
 </div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="lenses"></defs></svg>
+<div id="buddy" hidden></div>
 <div id="toast" role="status"></div>
 <audio id="audio" crossorigin="anonymous" preload="auto"></audio>
+<script src="i18n.js"></script>
 <script src="glass.js"></script>
 <script src="app.js"></script>
+<script src="buddy.js"></script>
 </body>
 </html>

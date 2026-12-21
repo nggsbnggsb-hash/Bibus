@@ -4,6 +4,7 @@
    WebKitGTK (Linux) non lo supporta: copio nella lente le righe che le passano sotto e distorco la copia. */
 const Glass = (() => {
   const NATIVE = /Chrom(e|ium)\//.test(navigator.userAgent);
+  document.documentElement.classList.toggle('copyglass', !NATIVE);
   const IOR = 1.5;
   const defs = document.getElementById('lenses');
   const panels = [];

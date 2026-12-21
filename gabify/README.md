@@ -1,4 +1,4 @@
-# Gabify
+# Bibus
 
 Music player in Rust (Tauri 2): file locali + YouTube Music, completamente personalizzabile.
 
@@ -22,7 +22,7 @@ scaricabili dalla pagina della run. Su Android funzionano YouTube Music e i bran
 - L'equalizzatore elabora l'audio; spento (e dopo un riavvio) non tocca nulla.
 
 ## Download
-Il pulsante ↓ salva il brano in `Musica/Gabify` (su Android nella cartella privata dell'app) senza ricodificarlo,
+Il pulsante ↓ salva il brano in `Musica/Bibus` (su Android nella cartella privata dell'app) senza ricodificarlo,
 con tag e copertina. Con `ffmpeg` installato si ottiene `.opus`, altrimenti `.m4a`.
 
 ## Personalizzazione
@@ -34,3 +34,7 @@ Tutto finisce in `settings.json` (il percorso è indicato in fondo a Personalizz
 - Niente riproduzione in background garantita su Android, testi o login YouTube.
 - Usare YouTube Music fuori dalle app ufficiali va contro i suoi termini di servizio: solo uso personale.
 - `rustypipe` è GPL-3.0: se distribuisci l'app, usa la stessa licenza.
+
+## Mascotte
+Gli occhi ai lati del nome sono la mascotte: cliccala per parlarle. Con *Vibing* il suo umore segue lo spettro del brano (`ui/buddy.js`).
+I testi dell'interfaccia sono in `ui/i18n.js` (italiano e inglese).

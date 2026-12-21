@@ -162,6 +162,10 @@ pub fn run() {
             let dir = app.path().app_config_dir()?;
             std::fs::create_dir_all(&dir)?;
             let file = dir.join("settings.json");
+            // prima l'app si chiamava Gabify: alla prima apertura ne riprendo le impostazioni
+            if !file.exists() {
+                let _ = std::fs::copy(dir.with_file_name("com.gabibbus.gabify").join("settings.json"), &file);
+            }
             let mut settings: Settings = match std::fs::read_to_string(&file) {
                 Ok(text) => serde_json::from_str(&text).unwrap_or_else(|_| {
                     // file modificato a mano e rotto: conservane una copia
@@ -180,7 +184,7 @@ pub fn run() {
             std::fs::create_dir_all(&cache)?;
             // su Android la cartella privata dell'app non richiede permessi
             #[cfg(desktop)]
-            let downloads = app.path().audio_dir().or_else(|_| app.path().app_data_dir())?.join("Gabify");
+            let downloads = app.path().audio_dir().or_else(|_| app.path().app_data_dir())?.join("Bibus");
             #[cfg(mobile)]
             let downloads = app.path().app_data_dir()?.join("Musica");
             let listener = std::net::TcpListener::bind("127.0.0.1:0")?;
@@ -202,5 +206,5 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![boot, save_settings, scan_library, search, radio, artist, search_artists, prepare, diagnose, download])
         .run(tauri::generate_context!())
-        .expect("errore nell'avvio di Gabify");
+        .expect("errore nell'avvio di Bibus");
 }

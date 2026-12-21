@@ -11,14 +11,14 @@ class MainActivity : TauriActivity() {
     super.onCreate(savedInstanceState)
     // il tasto indietro chiude il player a schermo intero (solo quando e' aperto)
     val back = object : OnBackPressedCallback(false) {
-      override fun handleOnBackPressed() { GabifyMedia.sendAction("collapse") }
+      override fun handleOnBackPressed() { BibusMedia.sendAction("collapse") }
     }
     onBackPressedDispatcher.addCallback(this, back)
-    GabifyMedia.onExpanded = { back.isEnabled = it }
+    BibusMedia.onExpanded = { back.isEnabled = it }
   }
 
   override fun onWebViewCreate(webView: WebView) {
     super.onWebViewCreate(webView)
-    GabifyMedia.attach(this, webView)
+    BibusMedia.attach(this, webView)
   }
 }

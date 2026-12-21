@@ -74,7 +74,7 @@ mod tests {
 
     #[test]
     fn scansione_ricorsiva_e_nome_di_ripiego() {
-        let d = std::env::temp_dir().join(format!("gabify-test-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("bibus-test-{}", std::process::id()));
         std::fs::create_dir_all(d.join("sub")).unwrap();
         std::fs::write(d.join("sub/brano.mp3"), b"non valido").unwrap();
         std::fs::write(d.join("note.txt"), b"x").unwrap();
