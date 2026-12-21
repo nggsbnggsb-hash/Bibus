@@ -42,6 +42,14 @@ jobs:
           target=aarch64-linux-android24
           echo "BINDGEN_EXTRA_CLANG_ARGS_aarch64_linux_android=--target=$target --sysroot=$sysroot" >> "$GITHUB_ENV"
 
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.cargo/bin/cargo-tauri
+          key: android-${{ runner.os }}-v1
+
       - name: Installa libclang e Tauri CLI 2
         run: |
           sudo apt-get update
@@ -53,7 +61,7 @@ jobs:
           #error Target Android API 24 non configurato
           #endif
           EOF
-          cargo install tauri-cli --version '^2' --locked
+          command -v cargo-tauri || cargo install tauri-cli --version '^2' --locked
 
       - name: Inizializza il progetto Android
         run: cargo tauri android init --ci
@@ -70,7 +78,14 @@ jobs:
           sed -i 's/manifestPlaceholders\["usesCleartextTraffic"\] = "false"/manifestPlaceholders["usesCleartextTraffic"] = "true"/g' "$gradle"
 
       - name: Compila APK ARM64 ottimizzato
-        run: cargo tauri android build --apk --target aarch64
+        run: |
+          # Maven a volte risponde 429: Rust resta compilato, si ripete solo Gradle
+          for n in 1 2 3; do
+            cargo tauri android build --apk --target aarch64 && exit 0
+            echo "::warning::Tentativo $n non riuscito"
+            sleep $((n * 60))
+          done
+          exit 1
 
       # BIBUS_FIRMA = password e keystore in base64, separati da un a capo. Senza, la chiave e' provvisoria.
       - name: Firma l'APK
