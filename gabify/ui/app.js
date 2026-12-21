@@ -7,7 +7,7 @@ const DEFAULT_UI = {
   theme: 'viola', colors: { bg: '#0f0f14', surface: '#1a1a23', text: '#f2f2f7', accent: '#8b5cf6' },
   radius: 12, font: 'system-ui, sans-serif', size: 14, cover: 44, blur: 40,
   nav: 'left', player: 'bottom', layout: 'list', showAlbum: true, showQuality: true, showArt: true,
-  volume: 0.8, glass: true, glassBlur: 24, refract: false, island: true, shuffle: false, repeat: 'off', autoRadio: true, eqOn: false, eq: Array(10).fill(0), css: '',
+  volume: 0.8, glass: true, glassBlur: 24, refract: false, shuffle: false, repeat: 'off', autoRadio: true, eqOn: false, eq: Array(10).fill(0), css: '',
   keys: { play: 'Space', next: 'KeyN', prev: 'KeyP', forward: 'ArrowRight', back: 'ArrowLeft', louder: 'ArrowUp', quieter: 'ArrowDown', search: 'KeyF' },
 };
 const THEMES = {
@@ -26,6 +26,7 @@ document.documentElement.classList.toggle('phone', PHONE);
 const native = PHONE ? window.GabifyNative : null;
 let boot, settings, ui;
 let library = [], results = [], queue = [], index = -1, view = 'library', openList = null;
+let artistHits = [];
 let prevView = 'library', artistName = '', artistInfo = null, artistTracks = [];
 const artistCache = new Map();
 let playToken = 0, retried = false, seeking = false, audioCtx, preamp, filters, toastTimer, saveTimer;
@@ -160,7 +161,7 @@ function syncNative() {
       native.update(JSON.stringify({
         title: t.title, artist: t.artist, album: t.album || '', art: artUrl(t) || '',
         duration: Number.isFinite(audio.duration) ? audio.duration : t.duration || 0,
-        position: audio.currentTime || 0, playing: !audio.paused, island: ui.island !== false, accent: ui.colors.accent,
+        position: audio.currentTime || 0, playing: !audio.paused, accent: ui.colors.accent,
       }));
     } catch {}
   }, 150);
@@ -287,6 +288,15 @@ async function openArtist(name) {
     if (view === 'artist' && artistName === name) { artistInfo = { error: String(e) }; render(); }
   }
 }
+function artistStrip() {
+  return h('div', { className: 'strip' }, ...artistHits.map(a => {
+    const img = a.image ? h('img', { className: 'avatar', src: a.image, alt: '' }) : h('div', { className: 'avatar' });
+    img.onerror = () => img.removeAttribute('src');
+    return h('div', { className: 'acard', onclick: () => openArtist(a.name) }, img,
+      h('div', { className: 'aname', textContent: a.name }),
+      h('div', { className: 'dim small', textContent: a.subscribers ? new Intl.NumberFormat('it-IT', { notation: 'compact' }).format(a.subscribers) + ' iscritti' : 'Artista' }));
+  }));
+}
 function hero() {
   const i = artistInfo;
   const img = i?.image ? h('img', { className: 'avatar', src: i.image, alt: '' }) : h('div', { className: 'avatar' });
@@ -404,7 +414,7 @@ function render() {
   } else {
     const list = visible();
     content.className = ui.layout === 'grid' ? 'grid' : '';
-    content.replaceChildren(...(view === 'artist' ? [hero()] : []), ...list.map((t, i) => row(t, list, i)));
+    content.replaceChildren(...(view === 'artist' ? [hero()] : view === 'search' && artistHits.length ? [artistStrip()] : []), ...list.map((t, i) => row(t, list, i)));
   }
   if (!content.querySelector('.row')) {
     content.className = '';
@@ -428,14 +438,6 @@ async function addFolder() {
 }
 
 /* ---------- impostazioni ---------- */
-function islandStatus() {
-  if (!native) return 'Funzioni native non disponibili.';
-  try {
-    const s = JSON.parse(native.status());
-    return s.allowed ? 'Isola: il sistema la permette per Gabify.'
-      : `Isola: bloccata dal sistema per questa app (protocollo ${s.protocol}). Resta la notifica multimediale; con Hyper Bridge puoi trasformarla in isola.`;
-  } catch { return 'Stato isola non leggibile.'; }
-}
 function renderSettings() {
   $('title').textContent = 'Personalizza';
   $('query').hidden = true;
@@ -505,12 +507,10 @@ function renderSettings() {
       };
       return line(label, b);
     })),
-    ...(PHONE ? [box('Telefono: vetro liquido e isola',
+    ...(PHONE ? [box('Telefono: vetro liquido',
       check('Effetto vetro liquido', 'glass'),
       slider('Intensità sfocatura', 'glassBlur', 6, 50),
-      check('Rifrazione (sperimentale)', 'refract'),
-      check('Isola dinamica HyperOS', 'island'),
-      h('p', { className: 'dim', textContent: islandStatus() }))] : []),
+      check('Rifrazione (sperimentale)', 'refract'))] : []),
     box('CSS personalizzato (cambia qualsiasi cosa)', css),
     box('Cartelle musicali', folders),
     box('Esporta / importa aspetto',
@@ -543,7 +543,11 @@ $('query').oninput = () => view !== 'search' && render();
 $('query').onkeydown = async e => {
   if (e.key !== 'Enter' || view !== 'search' || !e.target.value.trim()) return;
   $('content').replaceChildren(h('div', { className: 'empty', textContent: 'Cerco…' }));
-  try { results = await invoke('search', { query: e.target.value.trim() }); } catch (err) { results = []; toast(err); }
+  const q = e.target.value.trim();
+  artistHits = [];
+  const hitsP = invoke('search_artists', { query: q }).catch(() => []);
+  try { results = await invoke('search', { query: q }); } catch (err) { results = []; toast(err); }
+  artistHits = await hitsP;
   render();
 };
 $('play').onclick = toggle;

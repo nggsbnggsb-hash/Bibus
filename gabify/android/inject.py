@@ -1,4 +1,4 @@
-"""Dopo `cargo tauri android init`: aggiunge notifica multimediale + isola HyperOS al progetto generato."""
+"""Dopo `cargo tauri android init`: aggiunge notifica multimediale (HyperOS ne ricava l'isola) al progetto generato."""
 import pathlib, re, sys
 
 here = pathlib.Path(__file__).resolve().parent
@@ -10,7 +10,7 @@ main = mains[0]
 pkg = re.search(r"^package\s+(\S+)", main.read_text(), re.M).group(1)
 print("package:", pkg, "->", main.parent)
 
-for name in ("GabifyMedia", "GabifyMediaService", "HyperIsland"):
+for name in ("GabifyMedia", "GabifyMediaService"):
     (main.parent / (name + ".kt")).write_text((here / (name + ".kt")).read_text().replace("__PACKAGE__", pkg))
 main.write_text((here / "MainActivity.kt.tpl").read_text().replace("__PACKAGE__", pkg))
 

@@ -30,6 +30,22 @@ pub async fn radio(rp: &RustyPipe, id: &str) -> Result<Vec<Track>, String> {
 }
 
 #[derive(serde::Serialize)]
+pub struct ArtistHit {
+    pub name: String,
+    pub image: String,
+    pub subscribers: Option<u64>,
+}
+
+pub async fn search_artists(rp: &RustyPipe, query: &str) -> Result<Vec<ArtistHit>, String> {
+    let r = rp.query().music_search_artists(query).await.map_err(|e| e.to_string())?;
+    Ok(r.items.items.into_iter().take(6).map(|a| ArtistHit {
+        image: a.avatar.iter().max_by_key(|c| c.width).map(|c| c.url.clone()).unwrap_or_default(),
+        name: a.name,
+        subscribers: a.subscriber_count,
+    }).collect())
+}
+
+#[derive(serde::Serialize)]
 pub struct Profile {
     pub name: String,
     pub image: String,

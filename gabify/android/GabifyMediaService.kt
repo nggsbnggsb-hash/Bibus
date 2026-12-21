@@ -10,7 +10,6 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.Color
 import android.graphics.drawable.Icon
 import android.media.MediaMetadata
 import android.media.session.MediaSession
@@ -36,7 +35,6 @@ class GabifyMediaService : Service() {
     private var art: Bitmap? = null
     private var artUrl = ""
     private var foreground = false
-    private var islandOk: Boolean? = null
     private var lastKey = ""
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -60,7 +58,6 @@ class GabifyMediaService : Service() {
             })
             isActive = true
         }
-        Thread { islandOk = HyperIsland.canShow(applicationContext); main.post { refresh() } }.start()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -120,7 +117,6 @@ class GabifyMediaService : Service() {
         }
         val prev = pi("prev", 1); val toggle = pi("toggle", 2); val next = pi("next", 3)
         val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL) else Notification.Builder(this)
-        val appIcon = Icon.createWithResource(this, applicationInfo.icon)
         b.setSmallIcon(android.R.drawable.ic_media_play)
             .setContentTitle(title).setContentText(artist)
             .setLargeIcon(art)
@@ -133,14 +129,11 @@ class GabifyMediaService : Service() {
                 if (playing) "Pausa" else "Play", toggle).build())
             .addAction(Notification.Action.Builder(Icon.createWithResource(this, android.R.drawable.ic_media_next), "Successivo", next).build())
             .setStyle(Notification.MediaStyle().setMediaSession(session.sessionToken).setShowActionsInCompactView(0, 1, 2))
-        if (st.optBoolean("island", true) && islandOk == true) {
-            val accent = st.optString("accent", "#8B5CF6")
-            HyperIsland.decorate(b, this, title, artist, art, playing, prev, toggle, next, appIcon,
-                try { Color.parseColor(accent); accent } catch (_: Throwable) { "#8B5CF6" })
-        }
+        // Niente extra "miui.focus": HyperOS crea da solo l'isola musicale dalla MediaSession,
+        // e un layout personalizzato sopra al suo lasciava un riquadro nero.
         val n = b.build()
-        // ripubblico solo se cambia qualcosa di visibile: cosi' l'isola non rifa' l'animazione a ogni aggiornamento
-        val key = "$title|$artist|$playing|${art?.hashCode()}|$islandOk|${st.optBoolean("island", true)}"
+        // ripubblico solo se cambia qualcosa di visibile: evita aggiornamenti inutili dell'isola
+        val key = "$title|$artist|$playing|${art?.hashCode()}"
         if (foreground && key == lastKey) return
         lastKey = key
         if (!foreground) {

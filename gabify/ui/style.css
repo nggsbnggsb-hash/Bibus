@@ -114,7 +114,7 @@ textarea{width:100%;min-height:110px;font-family:monospace}
 .phone #nowTitle{font-weight:600}
 .phone .center{display:contents}
 .phone .controls{display:flex;margin:0;gap:0;grid-column:2/4;grid-row:1}
-.phone .controls button{background:none;border:0;padding:0;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-size:0;color:var(--text)}
+.phone .controls button{background:none;border:0;padding:0;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;align-content:center;min-width:0;line-height:0;font-size:0;color:var(--text)}
 .phone #shuffle,.phone #repeat,.phone #prev,.phone .seek,.phone .right{display:none}
 .phone .controls button::before{content:"";width:26px;height:26px;background:currentColor;-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat}
 .phone #prev{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 5h2.4v14H6zM20 5.5v13a.7.7 0 0 1-1.100.6L9.700 12.600a.7.7 0 0 1 0-1.200l9.200-6.500a.7.7 0 0 1 1.100.6z'/%3E%3C/svg%3E")}
@@ -137,7 +137,7 @@ textarea{width:100%;min-height:110px;font-family:monospace}
 .phone #player.full #nowArtist{font-size:1.1em}
 .phone #player.full #badge{display:inline-block;margin-top:8px;padding:3px 12px;border-radius:999px;background:var(--tint);border:1px solid var(--edge)}
 .phone #player.full .center{display:flex;flex-direction:column-reverse;gap:14px;width:100%}
-.phone #player.full .controls{justify-content:space-between;grid-column:auto}
+.phone #player.full .controls{justify-content:space-between;align-items:center;grid-column:auto}
 .phone #player.full #shuffle,.phone #player.full #repeat,.phone #player.full #prev{display:grid}
 .phone #player.full #shuffle,.phone #player.full #repeat{font-size:inherit}
 .phone #player.full #shuffle::before,.phone #player.full #repeat::before{display:none}
@@ -180,3 +180,10 @@ textarea{width:100%;min-height:110px;font-family:monospace}
 .phone #player:not(.full) #like{display:none}
 .phone #player.full #like{display:grid;place-items:center;width:52px;height:52px;margin:-6px auto 0;border-radius:50%;font-size:1.9em;background:var(--tint);border:1px solid var(--edge);padding:0}
 .phone #player.full #like.liked{background:color-mix(in srgb,var(--accent) 22%,transparent);border-color:var(--accent)}
+.strip{grid-column:1/-1;display:flex;gap:14px;overflow-x:auto;padding:4px 4px 14px;scrollbar-width:none}
+.strip::-webkit-scrollbar{display:none}
+.acard{flex:none;width:104px;text-align:center;cursor:pointer}
+.acard .avatar{width:84px;height:84px;margin:0 auto 6px}
+.acard:active .avatar,.acard:hover .avatar{outline:2px solid var(--accent)}
+.aname{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.small{font-size:.8em}

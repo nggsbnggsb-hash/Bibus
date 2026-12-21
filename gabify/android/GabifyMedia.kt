@@ -60,9 +60,5 @@ object GabifyMedia {
             val act = activity ?: return
             act.runOnUiThread { onExpanded?.invoke(on) }
         }
-
-        /** Diagnostica mostrata in Personalizza. */
-        @JavascriptInterface
-        fun status(): String = HyperIsland.describe(ctx)
     }
 }
