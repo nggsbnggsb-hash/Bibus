@@ -5,18 +5,23 @@ const audio = $('audio');
 
 const DEFAULT_UI = {
   theme: 'viola', colors: { bg: '#0f0f14', surface: '#1a1a23', text: '#f2f2f7', accent: '#8b5cf6' },
-  radius: 12, font: 'system-ui, sans-serif', size: 14, cover: 44, blur: 40,
+  radius: 16, font: 'system-ui, sans-serif', size: 14, cover: 44, blur: 40,
   nav: 'left', player: 'bottom', layout: 'list', showAlbum: true, showQuality: true, showArt: true,
-  volume: 0.8, glass: true, glassBlur: 24, refract: false, shuffle: false, repeat: 'off', autoRadio: true, eqOn: false, eq: Array(10).fill(0), css: '',
+  volume: 0.8, glass: true, frost: 3, bend: 75, skin: '', saved: {}, shuffle: false, repeat: 'off', autoRadio: true, eqOn: false, eq: Array(10).fill(0), css: '',
   keys: { play: 'Space', next: 'KeyN', prev: 'KeyP', forward: 'ArrowRight', back: 'ArrowLeft', louder: 'ArrowUp', quieter: 'ArrowDown', search: 'KeyF' },
 };
+const LOOK = { skin: '', radius: 16, font: 'system-ui, sans-serif', blur: 40, glass: true, frost: 3, bend: 75 };
 const THEMES = {
-  viola: DEFAULT_UI.colors,
-  amoled: { bg: '#000000', surface: '#0c0c0c', text: '#ffffff', accent: '#22c55e' },
-  chiaro: { bg: '#f7f7fa', surface: '#ffffff', text: '#17171c', accent: '#e11d48' },
-  oceano: { bg: '#06141f', surface: '#0d2436', text: '#e0f2fe', accent: '#0ea5e9' },
-  tramonto: { bg: '#1c0f13', surface: '#2d171c', text: '#ffedd5', accent: '#f97316' },
+  viola: { label: 'Viola', look: { colors: DEFAULT_UI.colors } },
+  aero: { label: 'Frutiger Aero', look: { skin: 'aero', colors: { bg: '#d3f1fd', surface: '#ffffff', text: '#06304f', accent: '#0878c9' }, radius: 18, font: "Hind, 'Segoe UI', sans-serif", frost: 2, bend: 75 } },
+  chrome: { label: 'Chrometype', look: { skin: 'chrome', colors: { bg: '#050608', surface: '#1b1e25', text: '#f1f4fa', accent: '#c4d3ee' }, radius: 6, font: 'Saira, sans-serif', frost: 3, bend: 90 } },
+  amoled: { label: 'Amoled', look: { colors: { bg: '#000000', surface: '#0c0c0c', text: '#ffffff', accent: '#22c55e' } } },
+  chiaro: { label: 'Chiaro', look: { colors: { bg: '#f7f7fa', surface: '#ffffff', text: '#17171c', accent: '#e11d48' } } },
+  oceano: { label: 'Oceano', look: { colors: { bg: '#06141f', surface: '#0d2436', text: '#e0f2fe', accent: '#0ea5e9' } } },
+  tramonto: { label: 'Tramonto', look: { colors: { bg: '#1c0f13', surface: '#2d171c', text: '#ffedd5', accent: '#f97316' } } },
 };
+// cosa finisce in un tema salvato: l'aspetto, non volume, tasti o equalizzatore
+const LOOK_KEYS = ['skin', 'colors', 'radius', 'font', 'size', 'cover', 'blur', 'nav', 'player', 'layout', 'showAlbum', 'showQuality', 'showArt', 'css', 'glass', 'frost', 'bend'];
 const KEY_NAMES = { play: 'Play/Pausa', next: 'Successivo', prev: 'Precedente', forward: 'Avanti 10s', back: 'Indietro 10s', louder: 'Volume +', quieter: 'Volume −', search: 'Cerca' };
 const FREQS = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
 const PRESETS = { Piatto: Array(10).fill(0), Bassi: [7, 6, 4, 2, 0, 0, 0, 0, 0, 0], Voce: [-2, -1, 0, 1, 3, 4, 3, 1, 0, -1], Brillante: [0, 0, 0, 0, 0, 1, 2, 4, 5, 6] };
@@ -54,7 +59,31 @@ function save() {
 
 function mergeUi(saved) {
   const s = saved && typeof saved === 'object' ? saved : {};
-  return { ...structuredClone(DEFAULT_UI), ...s, colors: { ...DEFAULT_UI.colors, ...s.colors }, keys: { ...DEFAULT_UI.keys, ...s.keys } };
+  return { ...structuredClone(DEFAULT_UI), ...s, colors: { ...DEFAULT_UI.colors, ...s.colors }, keys: { ...DEFAULT_UI.keys, ...s.keys }, saved: { ...s.saved } };
+}
+
+function luma(hex) {
+  const [r, g, b] = [1, 3, 5].map(i => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+function applyTheme(key, look) {
+  Object.assign(ui, structuredClone({ ...LOOK, ...look }), { theme: key });
+  applyUi(); save(); renderSettings();
+}
+/* riempimento dei cursori e goccia di vetro che scorre tra le voci del menu */
+const fill = el => el.style.setProperty('--v', ((el.value - el.min) / (el.max - el.min)) * 100 + '%');
+let dropAt = null;
+function moveDrop(animate = true) {
+  const b = document.querySelector('#nav button.on'), d = $('drop');
+  d.hidden = !b;
+  if (!b) { dropAt = null; return; }
+  const to = { x: b.offsetLeft, y: b.offsetTop }, from = dropAt;
+  d.style.width = b.offsetWidth + 'px'; d.style.height = b.offsetHeight + 'px';
+  d.style.transform = `translate(${to.x}px,${to.y}px)`;
+  dropAt = to;
+  if (!animate || !from || (from.x === to.x && from.y === to.y) || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  const horizontal = from.y === to.y, at = (k, a, c) => `translate(${from.x + (to.x - from.x) * k}px,${from.y + (to.y - from.y) * k}px) scale(${horizontal ? a : c},${horizontal ? c : a})`;
+  d.animate([{ transform: at(0, 1, 1) }, { transform: at(0.55, 1.45, 0.78), offset: 0.35 }, { transform: at(1.04, 0.9, 1.1), offset: 0.7 }, { transform: at(1, 1, 1) }], { duration: 460, easing: 'cubic-bezier(.3,.7,.3,1)' });
 }
 
 function applyUi() {
@@ -65,6 +94,7 @@ function applyUi() {
   root.setProperty('--size', ui.size + 'px');
   root.setProperty('--cover', ui.cover + 'px');
   root.setProperty('--blur', ui.blur + 'px');
+  root.setProperty('--on', luma(ui.colors.accent) > 0.45 ? '#0a0d14' : '#ffffff');
   document.body.dataset.nav = ui.nav;
   document.body.dataset.player = ui.player;
   document.body.classList.toggle('no-album', !ui.showAlbum);
@@ -77,9 +107,11 @@ function applyUi() {
   $('repeat').dataset.one = ui.repeat === 'one' ? '1' : '';
   $('volume').value = audio.volume = ui.volume;
   const r = document.documentElement;
-  r.classList.toggle('glass', ui.glass !== false);
-  r.classList.toggle('refract', !!ui.refract);
-  r.style.setProperty('--gb', (ui.glassBlur || 24) + 'px');
+  r.classList.toggle('glass', !!ui.glass);
+  r.dataset.skin = ui.skin || '';
+  Glass.set({ on: !!ui.glass, frost: ui.frost, bend: ui.bend, scene: !!ui.skin });
+  fill($('volume'));
+  requestAnimationFrame(() => moveDrop(false));
 }
 
 /* ---------- equalizzatore: la catena WebAudio nasce solo se attivato ---------- */
@@ -177,12 +209,13 @@ window.gabifyAction = a => {
 };
 function setFull(on) {
   $('player').classList.toggle('full', on);
+  Glass.refresh();
   try { native?.setExpanded(on); } catch {}
 }
 function updateLike() {
   const t = queue[index];
   const on = !!t && favorites().some(f => same(f, t));
-  $('like').textContent = on ? '♥' : '♡';
+  $('like').innerHTML = svg(on ? '♥' : '♡');
   $('like').classList.toggle('liked', on);
   $('like').disabled = !t;
 }
@@ -236,7 +269,7 @@ function toggle() {
   if (audio.paused) { audioCtx?.resume(); audio.play().catch(toast); } else audio.pause();
 }
 function seekBy(s) { if (Number.isFinite(audio.duration)) audio.currentTime = Math.min(audio.duration, Math.max(0, audio.currentTime + s)); }
-function setVolume(v) { ui.volume = Math.min(1, Math.max(0, v)); $('volume').value = audio.volume = ui.volume; save(); }
+function setVolume(v) { ui.volume = Math.min(1, Math.max(0, v)); $('volume').value = audio.volume = ui.volume; fill($('volume')); save(); }
 
 audio.addEventListener('ended', () => next(true));
 audio.addEventListener('play', () => { $('play').textContent = '⏸'; $('play').dataset.s = 'playing'; syncNative(); });
@@ -247,6 +280,7 @@ audio.addEventListener('timeupdate', () => {
   $('dur').textContent = time(audio.duration || queue[index]?.duration);
   $('mini').style.setProperty('--p', (audio.duration ? (audio.currentTime / audio.duration) * 100 : 0) + '%');
   if (!seeking) $('seek').value = audio.duration ? (audio.currentTime / audio.duration) * 1000 : 0;
+  fill($('seek'));
 });
 audio.addEventListener('error', async () => {
   if (!audio.getAttribute('src')) return;
@@ -274,6 +308,7 @@ async function openArtist(name) {
   artistTracks = library.filter(t => String(t.artist).split(/,\s*/).some(n => sameName(n, name)));
   $('query').value = '';
   document.querySelectorAll('#nav button').forEach(b => b.classList.remove('on'));
+  moveDrop();
   $('content').scrollTop = 0;
   render();
   try {
@@ -325,8 +360,15 @@ function visible() {
   const q = view === 'search' ? '' : $('query').value.trim().toLowerCase();
   return q ? list.filter(t => `${t.title} ${t.artist} ${t.album}`.toLowerCase().includes(q)) : list;
 }
+const ICONS = {
+  '♡': '<path d="M12 20s-7.500-4.600-7.500-10.300A4.200 4.200 0 0 1 12 7a4.200 4.200 0 0 1 7.500 2.700C19.500 15.400 12 20 12 20z"/>',
+  '♥': '<path fill="currentColor" d="M12 20s-7.500-4.600-7.500-10.300A4.200 4.200 0 0 1 12 7a4.200 4.200 0 0 1 7.500 2.700C19.500 15.400 12 20 12 20z"/>',
+  '+': '<path d="M12 5v14M5 12h14"/>', '↓': '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>', '✓': '<path d="M5 13l4 4L19 7"/>',
+  '…': '<path d="M12 4a8 8 0 1 1-8 8"/>', '✕': '<path d="M6 6l12 12M18 6L6 18"/>', '⇥': '<path d="M4 6h10M4 12h7M4 18h7M15 12l5 3.500-5 3.500z"/>',
+};
+const svg = g => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[g]}</svg>`;
 function icon(label, title, fn) {
-  return h('button', { textContent: label, title, onclick: e => { e.stopPropagation(); fn(); } });
+  return h('button', { className: label === '♥' ? 'liked' : '', innerHTML: svg(label), title, ariaLabel: title, onclick: e => { e.stopPropagation(); fn(); } });
 }
 function addToPlaylist(track) {
   const names = Object.keys(settings.playlists).filter(n => n !== 'Preferiti');
@@ -421,6 +463,7 @@ function render() {
     content.append(h('div', { className: 'empty', textContent: view === 'library' ? 'Nessun brano. Aggiungi una cartella con la tua musica.' : view === 'search' ? 'Cerca un brano.' : 'Qui non c’è ancora nulla.' }));
   }
   content.scrollTop = scroll;
+  Glass.dirty();
   updateLike();
 }
 
@@ -459,7 +502,38 @@ function renderSettings() {
     el.onchange = () => { set(el.value); change(); };
     return el;
   };
-  const slider = (label, key, min, max) => line(label, input('range', ui[key], v => (ui[key] = v), { min, max }));
+  const slider = (label, key, min, max) => {
+    const el = input('range', ui[key], v => (ui[key] = v), { min, max });
+    el.value = ui[key]; fill(el);
+    return line(label, el);
+  };
+  const card = (key, label, look, saved) => {
+    const c = { ...DEFAULT_UI.colors, ...look.colors };
+    const demo = h('span', { className: 'demo' }, h('b', { textContent: 'Aa' }), h('i'));
+    demo.dataset.skin = look.skin || '';
+    for (const k in c) demo.style.setProperty('--' + k, c[k]);
+    const apply = h('button', { className: 'tcard' + (ui.theme === key ? ' chosen' : ''), onclick: () => applyTheme(key, look) }, demo, h('span', { textContent: label }));
+    apply.setAttribute('aria-pressed', ui.theme === key);
+    if (!saved) return apply;
+    const del = h('button', { className: 'tdel', title: `Elimina ${label}`, innerHTML: svg('✕') });
+    del.onclick = () => {
+      if (!del.dataset.sure) { del.dataset.sure = 1; del.textContent = 'Elimina?'; return; }
+      delete ui.saved[label]; if (ui.theme === key) ui.theme = 'custom';
+      save(); renderSettings();
+    };
+    return h('div', { className: 'tsaved' }, apply, del);
+  };
+  const themeName = h('input', { type: 'text', placeholder: 'Nome del tema', maxLength: 30 });
+  const saveTheme = () => {
+    const n = themeName.value.trim();
+    if (!n || n === '__proto__') return toast('Scrivi un nome per il tema.');
+    const again = Object.hasOwn(ui.saved, n);
+    ui.saved[n] = structuredClone(Object.fromEntries(LOOK_KEYS.map(k => [k, ui[k]])));
+    ui.theme = 'mio:' + n;
+    save(); renderSettings(); toast(again ? `Tema “${n}” aggiornato` : `Tema “${n}” salvato`, 2500);
+  };
+  themeName.onkeydown = e => e.key === 'Enter' && saveTheme();
+  if (ui.theme.startsWith('mio:')) themeName.value = ui.theme.slice(4);
   const check = (label, key) => line(label, input('checkbox', ui[key], v => (ui[key] = v)));
 
   const folders = h('textarea', { value: settings.folders.join('\n'), placeholder: 'Una cartella per riga' });
@@ -474,10 +548,17 @@ function renderSettings() {
   const backup = h('textarea', { placeholder: 'Premi Esporta, oppure incolla qui un tema e premi Importa' });
 
   content.replaceChildren(
-    box('Tema e colori',
-      line('Tema', select(ui.theme, [...Object.keys(THEMES).map(k => [k, k]), ['custom', 'personalizzato']], v => {
-        ui.theme = v; if (THEMES[v]) ui.colors = { ...THEMES[v] }; setTimeout(renderSettings);
-      })),
+    box('Temi',
+      h('div', { className: 'themes' }, ...Object.entries(THEMES).map(([k, t]) => card(k, t.label, t.look))),
+      !!Object.keys(ui.saved).length && h('h2', { textContent: 'I tuoi temi' }),
+      !!Object.keys(ui.saved).length && h('div', { className: 'themes' }, ...Object.entries(ui.saved).map(([n, look]) => card('mio:' + n, n, look, true))),
+      h('div', { className: 'line' }, themeName, h('button', { className: 'primary', textContent: 'Salva tema', onclick: saveTheme })),
+      h('p', { className: 'dim', textContent: 'Salva colori, font, forme, vetro e CSS come li vedi ora.' })),
+    box('Vetro liquido',
+      check('Attivo', 'glass'),
+      slider('Rifrazione ai bordi', 'bend', 0, 100),
+      slider('Opacità del vetro', 'frost', 0, 30)),
+    box('Colori',
       ...[['bg', 'Sfondo'], ['surface', 'Pannelli'], ['text', 'Testo'], ['accent', 'Accento']].map(([k, l]) =>
         line(l, input('color', ui.colors[k], v => { ui.colors[k] = v; ui.theme = 'custom'; }))),
       slider('Sfocatura copertina', 'blur', 0, 100)),
@@ -507,10 +588,6 @@ function renderSettings() {
       };
       return line(label, b);
     })),
-    ...(PHONE ? [box('Telefono: vetro liquido',
-      check('Effetto vetro liquido', 'glass'),
-      slider('Intensità sfocatura', 'glassBlur', 6, 50),
-      check('Rifrazione (sperimentale)', 'refract'))] : []),
     box('CSS personalizzato (cambia qualsiasi cosa)', css),
     box('Cartelle musicali', folders),
     box('Esporta / importa aspetto',
@@ -520,10 +597,10 @@ function renderSettings() {
           try {
             const data = JSON.parse(backup.value);
             if (!data || typeof data !== 'object' || (data.eq && data.eq.length !== 10)) throw new Error('formato');
-            ui = settings.ui = mergeUi(data); change(); renderSettings();
+            ui = settings.ui = mergeUi({ ...data, saved: { ...ui.saved, ...data.saved } }); change(); renderSettings();
           } catch { toast('JSON non valido.'); }
         } }),
-        h('button', { textContent: 'Ripristina predefiniti', onclick: () => { ui = settings.ui = mergeUi(); change(); renderSettings(); } })),
+        h('button', { textContent: 'Ripristina predefiniti', onclick: () => { ui = settings.ui = mergeUi({ saved: ui.saved }); change(); renderSettings(); } })),
       backup,
       h('p', { className: 'dim', textContent: 'File di configurazione: ' + boot.config_path })),
   );
@@ -535,10 +612,15 @@ function go(v) {
   openList = null;
   $('query').value = '';
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.view === v));
+  moveDrop();
   $('content').scrollTop = 0;
   v === 'settings' ? renderSettings() : render();
 }
 document.querySelectorAll('#nav button').forEach(b => (b.onclick = () => go(b.dataset.view)));
+document.addEventListener('input', e => e.target.type === 'range' && fill(e.target));
+new ResizeObserver(() => moveDrop(false)).observe($('nav'));
+document.fonts?.addEventListener('loadingdone', () => { moveDrop(false); Glass.refresh(); });
+Glass.add($('nav')); Glass.add($('player'));
 $('query').oninput = () => view !== 'search' && render();
 $('query').onkeydown = async e => {
   if (e.key !== 'Enter' || view !== 'search' || !e.target.value.trim()) return;
