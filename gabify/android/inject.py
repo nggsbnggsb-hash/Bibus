@@ -51,6 +51,8 @@ print("manifest ok")
 # l'orologio riconosce il telefono da questa parola
 (gen / "res/values").mkdir(parents=True, exist_ok=True)
 (gen / "res/values/wear.xml").write_text('<?xml version="1.0" encoding="utf-8"?>\n<resources><string-array name="android_wear_capabilities"><item>bibus_telefono</item></string-array></resources>\n')
+(gen / "res/raw").mkdir(parents=True, exist_ok=True)
+(gen / "res/raw/keep.xml").write_text((here.parent / "wear/app/src/main/res/raw/keep.xml").read_text())
 
 # Android Auto e icone di notifica e catalogo
 (gen / "res/xml").mkdir(parents=True, exist_ok=True)

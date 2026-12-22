@@ -412,6 +412,7 @@ window.bibusEvent = async (type, s) => {
     return;
   }
   if (type === 'lan') return Sync.lan(s);
+  if (type === 'watch') { if (view === 'settings' && !$('syncbox')?.contains(document.activeElement)) { const y = $('content').scrollTop; renderSettings(); $('content').scrollTop = y; } return; }
   if (type === 'mode') { if (s && ui.shuffle !== s.shuffle) { ui.shuffle = s.shuffle; applyUi(); save(); } return; } // cambiato dall'orologio
   if (type !== 'state' || !s || !('count' in s)) return;
   if (s.rev !== engine.s.rev || (s.count && !queue.length)) { queue = engine.pull(); if (view === 'queue') render(); }
@@ -744,8 +745,9 @@ function renderSettings() {
     box(L('Lingua'), select(lang, [['it', 'Italiano'], ['en', 'English']], later(v => (ui.lang = v)))),
     box('Sync', Sync.box()),
     ...(!watchState ? [] : [box(L('Orologio'),
-      h('p', { className: 'dim', textContent: watchState === 'ok' ? L('Bibus è collegato al tuo orologio.') : L('Bibus è sull’orologio. Per far partire la musica dal polso anche ad app chiusa, Android deve lasciarlo lavorare in background.') }),
-      watchState !== 'ok' && h('div', { className: 'line' }, h('button', { className: 'primary', textContent: L('Consenti'), onclick: () => native.freeWatch() })))]),
+      h('p', { className: 'dim', textContent: watchState.startsWith('muto:') ? L('{0} è collegato, ma Bibus lì non risponde. Aprilo sull’orologio e premi Cerca.', watchState.slice(5)) : watchState === 'ok' ? L('Bibus è collegato al tuo orologio.') : L('Bibus è sull’orologio. Per far partire la musica dal polso anche ad app chiusa, Android deve lasciarlo lavorare in background.') }),
+      watchState.startsWith('muto:') && h('div', { className: 'line' }, h('button', { textContent: L('Cerca'), onclick: () => { native.callWatch(); setTimeout(() => view === 'settings' && renderSettings(), 3000); } })),
+      watchState === 'limitata' && h('div', { className: 'line' }, h('button', { className: 'primary', textContent: L('Consenti'), onclick: () => native.freeWatch() })))]),
     box(L('Mascotte'),
       line(L('Mostra la mascotte'), buddyInput('on', 'checkbox')),
       line(L('Nome'), buddyInput('name', 'text', { maxLength: 16 })),

@@ -57,7 +57,9 @@ object Watch {
         try {
             val c = Wearable.getCapabilityClient(app)
             c.addListener({ found(it) }, WATCH_APP)
+            c.addLocalCapability("bibus_telefono") // gia' dichiarata nelle risorse: qui si va sul sicuro
             c.getCapability(WATCH_APP, CapabilityClient.FILTER_ALL).addOnSuccessListener { found(it) }
+            call()
         } catch (_: Throwable) {} // telefono senza i servizi Google
         app.contentResolver.registerContentObserver(Settings.System.CONTENT_URI, true, object : ContentObserver(Engine.main) {
             override fun onChange(self: Boolean) { if (near) changed() }
@@ -67,7 +69,20 @@ object Watch {
     /** Fine della prova: torna a tacere. */
     fun quiet() { near = false }
 
-    private fun found(i: CapabilityInfo) { near = i.nodes.isNotEmpty(); if (near) changed() }
+    /** Nome dell'orologio collegato, anche se Bibus la' non risponde. */
+    @Volatile var name = ""; private set
+
+    /** Chiama gli orologi collegati: se Bibus e' aperto la' risponde, e da quel momento ci si parla. */
+    fun call() {
+        try {
+            Wearable.getNodeClient(app).connectedNodes.addOnSuccessListener { all ->
+                name = all.firstOrNull()?.displayName ?: ""
+                for (n in all) Wearable.getMessageClient(app).sendMessage(n.id, "/bibus/chiamo", ByteArray(0))
+            }
+        } catch (_: Throwable) {}
+    }
+
+    private fun found(i: CapabilityInfo) { if (i.nodes.isNotEmpty()) { near = true; changed(); BibusMedia.send("watch") } }
 
     // ---------- verso l'orologio ----------
     private val publish = Runnable { try { send() } catch (_: Throwable) {} }
@@ -160,11 +175,11 @@ object Watch {
 
     fun command(from: String, text: String) {
         val o = try { JSONObject(text) } catch (_: Throwable) { return }
-        near = true
+        if (!near) { near = true; BibusMedia.send("watch") }
         Engine.main.post {
             val p = Engine.player
             when (o.optString("c")) {
-                "ciao" -> { lastQueue = ""; changed(true) }
+                "ciao" -> { lastQueue = ""; changed(true); Engine.work.execute { answer(from, "radice") } }
                 "toggle" -> withService { if (p.playWhenReady && p.playbackState != androidx.media3.common.Player.STATE_IDLE && p.playbackState != androidx.media3.common.Player.STATE_ENDED) p.pause() else resume() }
                 "next" -> withService { p.seekToNext(); Engine.start() }
                 "prev" -> withService { p.seekToPrevious(); Engine.start() }

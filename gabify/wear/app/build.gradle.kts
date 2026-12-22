@@ -17,7 +17,7 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = true
-            isShrinkResources = true
+            // niente isShrinkResources: toglierebbe android_wear_capabilities, che legge solo il sistema
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
         }
         // uguale a quella vera, con un finto telefono per le prove automatiche

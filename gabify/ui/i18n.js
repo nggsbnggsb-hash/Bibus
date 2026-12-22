@@ -31,6 +31,7 @@ const EN = {
   'Android blocca il Wi-Fi a Bibus. Consenti «Dispositivi nelle vicinanze» nelle autorizzazioni dell’app e riprova.': 'Android is blocking Wi-Fi access for Bibus. Allow “Nearby devices” in the app’s permissions and try again.',
   'Apri le autorizzazioni': 'Open permissions',
   'Orologio': 'Watch',
+  '{0} è collegato, ma Bibus lì non risponde. Aprilo sull’orologio e premi Cerca.': '{0} is connected, but Bibus isn’t answering there. Open it on the watch and tap Search.',
   'Bibus è collegato al tuo orologio.': 'Bibus is connected to your watch.',
   'Bibus è sull’orologio. Per far partire la musica dal polso anche ad app chiusa, Android deve lasciarlo lavorare in background.': 'Bibus is on your watch. To start music from your wrist even when the app is closed, Android needs to let it run in the background.',
   'Consenti': 'Allow',

@@ -122,9 +122,12 @@ object BibusMedia {
             activity?.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", ctx.packageName, null)))
         }
 
-        /** Orologio: "" se non ce n'e' uno con Bibus, "limitata" se Android puo' bloccare l'avvio dal polso, "ok" altrimenti. */
+        /** Orologio: "muto:nome" se e' collegato ma Bibus la' non risponde, "" se non ce n'e' uno con Bibus, "limitata" se Android puo' bloccare l'avvio dal polso, "ok" altrimenti. */
         @JavascriptInterface
-        fun watch(): String = if (!Watch.near) "" else if (Watch.free(ctx)) "ok" else "limitata"
+        fun watch(): String = if (!Watch.near) { if (Watch.name.isEmpty()) "" else "muto:" + Watch.name } else if (Watch.free(ctx)) "ok" else "limitata"
+
+        @JavascriptInterface
+        fun callWatch() = go { Watch.call() }
 
         @JavascriptInterface
         fun freeWatch() = go {

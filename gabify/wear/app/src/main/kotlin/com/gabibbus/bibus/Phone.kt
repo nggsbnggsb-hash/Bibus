@@ -76,22 +76,44 @@ object Phone : DataClient.OnDataChangedListener, MessageClient.OnMessageReceived
         } catch (_: Throwable) {}
     }
 
+    /** Cosa si e' trovato, da leggere a schermo quando non ci si parla. */
+    var report by mutableStateOf("")
+    private var heard = 0L
+
+    /** Il telefono ha parlato: da qui in poi si sa con chi. */
+    private fun hear(from: String) {
+        heard = System.currentTimeMillis()
+        main.post {
+            node = from
+            if (line != Line.OK) { line = Line.OK; if (lists["radice"] == null) want("radice") }
+        }
+    }
+
     fun find() {
         val c = app ?: return
         if (fake != null) { line = Line.OK; return }
         work.execute {
             val r = try {
+                try { Tasks.await(Wearable.getCapabilityClient(c).addLocalCapability("bibus_orologio")) } catch (_: Throwable) {} // gia' dichiarata
                 val with = Tasks.await(Wearable.getCapabilityClient(c).getCapability("bibus_telefono", CapabilityClient.FILTER_REACHABLE)).nodes
                 val best = with.firstOrNull { it.isNearby } ?: with.firstOrNull()
-                if (best != null) { node = best.id; Line.OK } else if (Tasks.await(Wearable.getNodeClient(c).connectedNodes).isEmpty()) Line.NO_PHONE else Line.NO_APP
-            } catch (_: Throwable) { Line.NO_PHONE }
+                if (best != null) { node = best.id; report = ""; Line.OK } else {
+                    // l'elenco delle app dell'altro dispositivo puo' essere in ritardo o mancare: si chiama lo stesso, e se risponde e' lui
+                    val near = Tasks.await(Wearable.getNodeClient(c).connectedNodes)
+                    var note = ""
+                    for (n in near) note = try { Tasks.await(Wearable.getMessageClient(c).sendMessage(n.id, "/bibus/cmd", "{\"c\":\"ciao\"}".toByteArray())); n.displayName + ": chiamato" } catch (e: Throwable) { n.displayName + ": " + (e.cause?.message ?: e.message ?: "errore").take(60) }
+                    if (near.isNotEmpty()) Thread.sleep(1500)
+                    report = note
+                    if (near.isEmpty()) Line.NO_PHONE else if (System.currentTimeMillis() - heard < 6000) Line.OK else Line.NO_APP
+                }
+            } catch (e: Throwable) { report = (e.cause?.message ?: e.message ?: "").take(80); Line.NO_PHONE }
             main.post { line = r; if (r == Line.OK) { ask("ciao"); if (lists["radice"] == null) want("radice") } }
         }
     }
 
     override fun onCapabilityChanged(info: CapabilityInfo) = find()
-    override fun onDataChanged(events: com.google.android.gms.wearable.DataEventBuffer) { events.forEach { if (it.type == DataEvent.TYPE_CHANGED) read(it.dataItem.freeze()) } }
-    override fun onMessageReceived(m: com.google.android.gms.wearable.MessageEvent) { if (m.path == "/bibus/lista") list(String(m.data)) }
+    override fun onDataChanged(events: com.google.android.gms.wearable.DataEventBuffer) { events.forEach { if (it.type == DataEvent.TYPE_CHANGED) it.dataItem.uri.host?.let { h -> hear(h) }; if (it.type == DataEvent.TYPE_CHANGED) read(it.dataItem.freeze()) } }
+    override fun onMessageReceived(m: com.google.android.gms.wearable.MessageEvent) { hear(m.sourceNodeId); if (m.path == "/bibus/lista") list(String(m.data)) else if (m.path == "/bibus/chiamo") ask("ciao") }
 
     private fun read(item: DataItem) {
         val map = DataMapItem.fromDataItem(item).dataMap

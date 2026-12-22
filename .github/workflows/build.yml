@@ -123,6 +123,8 @@ jobs:
           "$tools/apksigner" sign --ks "$key" --ks-key-alias bibus --ks-pass env:PASS --out "$out" "$RUNNER_TEMP/allineato.apk"
           rm -f "$key"
           "$tools/apksigner" verify --print-certs "$out" | head -n 3
+          # telefono e orologio si riconoscono da questa risorsa: se manca, meglio fermarsi qui
+          "$tools/aapt2" dump resources "$out" | grep -A3 "array/android_wear_capabilities" | tee /dev/stderr | grep -q bibus_
           ls -la firmato
 
       - name: Pubblica APK
@@ -176,6 +178,8 @@ jobs:
           "$tools/apksigner" sign --ks "$key" --ks-key-alias bibus --ks-pass env:PASS --out "$out" "$RUNNER_TEMP/allineato.apk"
           rm -f "$key"
           "$tools/apksigner" verify --print-certs "$out" | head -n 3
+          # telefono e orologio si riconoscono da questa risorsa: se manca, meglio fermarsi qui
+          "$tools/aapt2" dump resources "$out" | grep -A3 "array/android_wear_capabilities" | tee /dev/stderr | grep -q bibus_
           ls -la firmato
 
       - uses: actions/upload-artifact@v4

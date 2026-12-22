@@ -356,7 +356,7 @@ private fun Lost(line: Line, close: () -> Unit) = Dismissable(close) {
         Image(painterResource(R.drawable.ic_bibus_fg), null, Modifier.size(84.dp))
         when (line) {
             Line.SEARCHING -> Label(tr("Cerco il telefono…", "Looking for your phone…"), 15.sp)
-            Line.NO_APP -> { Label(tr("Aggiorna Bibus sul telefono", "Update Bibus on your phone"), 16.sp, weight = FontWeight.Bold, lines = 2); Label(tr("Serve la v11 con l’orologio", "You need v11 with watch support"), 13.sp, Modifier.padding(top = 4.dp), Dim, lines = 2) }
+            Line.NO_APP -> { Label(tr("Bibus non risponde", "Bibus isn’t answering"), 16.sp, weight = FontWeight.Bold, lines = 2); Label(tr("Apri Bibus sul telefono: mi collego da solo", "Open Bibus on your phone: I’ll connect on my own"), 13.sp, Modifier.padding(top = 4.dp), Dim, lines = 2); if (Phone.report.isNotEmpty()) Label(Phone.report, 11.sp, Modifier.padding(top = 6.dp), Color(0xFF777B88), lines = 2) }
             else -> { Label(tr("Telefono non collegato", "Phone not connected"), 16.sp, weight = FontWeight.Bold, lines = 2); Label(tr("Controlla il Bluetooth: mi ricollego da solo", "Check Bluetooth: I’ll reconnect on my own"), 13.sp, Modifier.padding(top = 4.dp), Dim, lines = 3) }
         }
     }
