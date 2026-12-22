@@ -182,7 +182,7 @@ class BibusMediaService : MediaLibraryService() {
         override fun onAddMediaItems(mediaSession: MediaSession, controller: MediaSession.ControllerInfo, mediaItems: List<MediaItem>): ListenableFuture<List<MediaItem>> =
             later { Engine.rev++; expand(mediaItems, 0, C.TIME_UNSET).mediaItems }
 
-        override fun onPlaybackResumption(mediaSession: MediaSession, controller: MediaSession.ControllerInfo, isForPlayback: Boolean): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = later {
+        override fun onPlaybackResumption(mediaSession: MediaSession, controller: MediaSession.ControllerInfo): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = later {
             val r = Engine.remembered() ?: throw UnsupportedOperationException("nessuna coda da riprendere")
             Engine.rev++
             MediaSession.MediaItemsWithStartPosition(r.first.map { Engine.item(it) }, r.second, r.third)
