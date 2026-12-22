@@ -37,7 +37,7 @@ class BibusArt : ContentProvider() {
                 if (u.scheme != "https" || HOSTS.none { (u.host ?: "").endsWith(it) }) throw FileNotFoundException("indirizzo non ammesso")
                 what
             }
-            val tmp = File.createTempFile("c", null, dir)
+            val tmp = File.createTempFile("cop", null, dir)
             try {
                 val c = URL(from).openConnection() as HttpURLConnection
                 c.connectTimeout = 8000; c.readTimeout = 12000; c.instanceFollowRedirects = false
