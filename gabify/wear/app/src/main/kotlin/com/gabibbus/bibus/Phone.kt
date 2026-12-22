@@ -154,7 +154,7 @@ object Phone : DataClient.OnDataChangedListener, MessageClient.OnMessageReceived
         }
         val k = weight.indices.maxBy { weight[it] }
         if (weight[k] < 6f) return Color(0xFFDDE3F0)
-        return Color(AColor.HSVToColor(floatArrayOf(sum[k][0] / weight[k], (sum[k][1] / weight[k]).coerceIn(.3f, .62f), 1f)))
+        return Color(AColor.HSVToColor(floatArrayOf(sum[k][0] / weight[k], (sum[k][1] / weight[k]).coerceIn(.28f, .46f), 1f)))
     }
 
     // ---------- comandi: l'orologio mostra subito l'effetto, poi arriva la conferma ----------

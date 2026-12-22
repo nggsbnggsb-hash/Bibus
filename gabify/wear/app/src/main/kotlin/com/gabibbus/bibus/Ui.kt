@@ -47,13 +47,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -221,7 +225,7 @@ private fun Player(focus: FocusRequester, library: () -> Unit) {
                         Label("Volume", 13.sp, color = Dim)
                         Label("${now?.volume ?: 0}", 24.sp, weight = FontWeight.Bold)
                     } else {
-                        Label(now?.title?.ifEmpty { null } ?: tr("Niente in coda", "Nothing queued"), 18.sp, Modifier.padding(horizontal = 40.dp).basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1800), weight = FontWeight.Bold)
+                        Label(now?.title?.ifEmpty { null } ?: tr("Niente in coda", "Nothing queued"), 18.sp, Modifier.padding(horizontal = 34.dp).softEdges().basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1800), weight = FontWeight.Bold)
                         Label(now?.artist?.ifEmpty { null } ?: tr("Scegli dalla raccolta", "Pick from your library"), 13.sp, Modifier.padding(horizontal = 40.dp).padding(top = 1.dp), Dim)
                     }
                 }
@@ -246,6 +250,12 @@ private fun Player(focus: FocusRequester, library: () -> Unit) {
             }
         }
     }
+}
+
+/** Il titolo che scorre svanisce ai lati invece di essere tagliato. */
+private fun Modifier.softEdges() = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+    drawContent()
+    drawRect(Brush.horizontalGradient(0f to Color.Transparent, .09f to Color.Black, .91f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
 }
 
 /** Il bordo tondo: avanzamento del brano, o volume mentre lo si cambia. */
