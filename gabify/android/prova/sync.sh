@@ -3,10 +3,11 @@
 P=com.gabibbus.bibus; O=esito; mkdir -p $O
 echo "== Android $(adb shell getprop ro.build.version.release) API $(adb shell getprop ro.build.version.sdk) schermo $(adb shell wm size)"
 # il sistema appena nato a volte riparte da capo: si aspetta che stia in piedi per un po'
-fermo=0; for i in $(seq 60); do
+fermo=0; for i in $(seq 40); do
   a=$(adb shell pidof system_server 2>/dev/null | tr -d '\r'); sleep 5; b=$(adb shell pidof system_server 2>/dev/null | tr -d '\r')
   if [ -n "$a" ] && [ "$a" = "$b" ] && adb shell pm path android 2>/dev/null | grep -q package: && [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; then fermo=$((fermo + 1)); else fermo=0; echo "sistema non pronto ($a/$b)"; fi
   [ $fermo -ge 6 ] && break
+  [ $i = 6 ] && adb logcat -d -b crash 2>/dev/null | grep -E "Cmdline|signal|Abort|#0[0-9]|FATAL|Exception" | head -25 | cut -c1-200
 done
 for i in 1 2 3 4 5; do adb install -r --no-incremental "$1" && ok=1 && break; sleep 15; done
 [ "$ok" = 1 ] || { adb logcat -d -b crash | tail -30; exit 1; }
