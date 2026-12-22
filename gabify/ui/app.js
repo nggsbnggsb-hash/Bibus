@@ -7,7 +7,7 @@ const DEFAULT_UI = {
   theme: 'viola', colors: { bg: '#0f0f14', surface: '#1a1a23', text: '#f2f2f7', accent: '#8b5cf6' },
   radius: 16, font: 'system-ui, sans-serif', size: 14, cover: 44, blur: 40,
   nav: 'left', player: 'bottom', layout: 'list', showAlbum: true, showQuality: true, showArt: true,
-  volume: 0.8, glass: true, frost: 3, bend: 75, skin: '', saved: {}, lang: '', style: 'glass', dyn: true, buddy: { on: true, name: 'Bibo', vibe: false }, shuffle: false, repeat: 'off', autoRadio: true, eqOn: false, eq: Array(10).fill(0), css: '',
+  volume: 0.8, glass: true, frost: 3, bend: 75, skin: '', saved: {}, lang: '', style: 'glass', dyn: true, icon: 'scura', intro: 'wings', buddy: { on: true, name: 'Bibo', vibe: false }, shuffle: false, repeat: 'off', autoRadio: true, eqOn: false, eq: Array(10).fill(0), css: '',
   keys: { play: 'Space', next: 'KeyN', prev: 'KeyP', forward: 'ArrowRight', back: 'ArrowLeft', louder: 'ArrowUp', quieter: 'ArrowDown', search: 'KeyF' },
 };
 const LOOK = { skin: '', radius: 16, font: 'system-ui, sans-serif', blur: 40, glass: true, frost: 3, bend: 75 };
@@ -77,10 +77,10 @@ function paint() {
     : { ...ui.colors, on: luma(ui.colors.accent) > 0.45 ? '#0a0d14' : '#ffffff' };
   for (const [k, v] of Object.entries(c)) st.setProperty((k in ui.colors || k === 'on' ? '--' : '--m-') + k, v);
   st.background = c.bg; st.colorScheme = dark ? 'dark' : 'light';
-  try { native?.background?.(c.bg); } catch {}
+  try { native?.background?.(ui.intro === 'off' ? c.bg : '#000000'); } catch {}
   const skin = material() ? '' : ui.skin, tall = innerHeight > innerWidth ? 'tall' : 'wide';
   const fonts = { aero: ['hind-latin-400', 'hind-latin-600'], chrome: ['saira-latin-400', 'saira-latin-600', 'unbounded-latin-800'] }[skin] || [];
-  try { localStorage.bibusBoot = JSON.stringify({ bg: c.bg, preload: [...(skin ? [['image', `skins/${skin}-${tall}.webp`]] : []), ...fonts.map(f => ['font', `fonts/${f}-normal.woff2`])] }); } catch {}
+  try { localStorage.bibusBoot = JSON.stringify({ bg: c.bg, intro: ui.intro, preload: [...(skin ? [['image', `skins/${skin}-${tall}.webp`]] : []), ...fonts.map(f => ['font', `fonts/${f}-normal.woff2`])] }); } catch {}
 }
 async function tint() {
   if (!material() || !ui.dyn) return;
@@ -602,6 +602,16 @@ async function addFolder() {
 }
 
 /* ---------- impostazioni ---------- */
+const ICON_NAMES = { scura: 'Scura', chiara: 'Chiara', scura_wings: 'Scura', chiara_wings: 'Chiara', ascii: 'ASCII' };
+async function setIcon(k) {
+  ui.icon = k;
+  try {
+    // si salva subito: su Android il cambio puo' chiudere l'app
+    await invoke('save_settings', { settings });
+    if (native?.setIcon) native.setIcon(k); else await invoke('set_icon', { name: k });
+  } catch (e) { toast(e); }
+  const y = $('content').scrollTop; renderSettings(); $('content').scrollTop = y;
+}
 function renderSettings() {
   $('title').textContent = L('Personalizza');
   $('query').hidden = true;
@@ -668,6 +678,13 @@ function renderSettings() {
 
   const backup = h('textarea', { placeholder: L('Premi Esporta, oppure incolla qui un tema e premi Importa') });
 
+  const icons = (list, more = '') => {
+    let current = ui.icon; try { current = native?.icon?.() || current; } catch {}
+    return h('div', { className: 'icons ' + more }, ...list.map(k => {
+      const b = h('button', { className: 'icard' + (current === k ? ' chosen' : ''), onclick: () => setIcon(k) }, h('img', { src: `icons/${k}.webp`, alt: '' }), h('span', { textContent: L(ICON_NAMES[k]) }));
+      b.setAttribute('aria-pressed', current === k); return b;
+    }));
+  };
   const later = f => v => { f(v); setTimeout(renderSettings); };
   const buddyInput = (key, type, extra) => input(type, ui.buddy[key], v => (ui.buddy[key] = type === 'text' ? v.trim() || 'Bibo' : v), extra);
   content.replaceChildren(...[
@@ -684,6 +701,13 @@ function renderSettings() {
         b.setAttribute('aria-pressed', ui.style === k); return b;
       })),
       material() && check(L('Colori dalla copertina'), 'dyn')),
+    box(L('Icona dell’app'),
+      icons(['scura', 'chiara']),
+      h('p', { className: 'dim small', textContent: L('Con la scritta') }), icons(['scura_wings', 'chiara_wings', 'ascii'], 'more'),
+      h('p', { className: 'dim small', textContent: L(PHONE ? 'Cambiandola l’app può chiudersi un attimo, e il launcher può spostarla.' : 'Cambia l’icona della finestra. Quella del file resta la stessa.') })),
+    box(L('Animazione d’avvio'),
+      h('div', { className: 'line' }, select(ui.intro, [['wings', 'Wings'], ['ascii', 'ASCII'], ['off', L('Nessuna')]], v => (ui.intro = v)),
+        h('button', { textContent: L('Guarda'), onclick: () => ui.intro === 'off' ? toast(L('Scegli prima un’animazione.'), 2500) : Intro.play(ui.intro) }))),
     box(L('Temi'),
       h('div', { className: 'themes' }, ...Object.entries(THEMES).map(([k, t]) => card(k, L(t.label), t.look))),
       !!Object.keys(ui.saved).length && h('h2', { textContent: L('I tuoi temi') }),
@@ -733,10 +757,10 @@ function renderSettings() {
           try {
             const data = JSON.parse(backup.value);
             if (!data || typeof data !== 'object' || (data.eq && data.eq.length !== 10)) throw new Error('formato');
-            ui = settings.ui = mergeUi({ ...data, lang: ui.lang, buddy: ui.buddy, saved: { ...ui.saved, ...data.saved } }); change(); renderSettings();
+            ui = settings.ui = mergeUi({ ...data, icon: ui.icon, intro: ui.intro, lang: ui.lang, buddy: ui.buddy, saved: { ...ui.saved, ...data.saved } }); change(); renderSettings();
           } catch { toast(L('JSON non valido.')); }
         } }),
-        h('button', { textContent: L('Ripristina predefiniti'), onclick: () => { ui = settings.ui = mergeUi({ saved: ui.saved, lang: ui.lang, buddy: ui.buddy }); change(); renderSettings(); } })),
+        h('button', { textContent: L('Ripristina predefiniti'), onclick: () => { ui = settings.ui = mergeUi({ saved: ui.saved, lang: ui.lang, buddy: ui.buddy, icon: ui.icon, intro: ui.intro }); change(); renderSettings(); } })),
       backup,
       h('p', { className: 'dim', textContent: L('File di configurazione: {0}', boot.config_path) })),
     PHONE && native?.hertz && h('p', { className: 'dim small', textContent: L('Schermo a {0} Hz', native.hertz()) }),
@@ -820,6 +844,9 @@ const start = async () => {
   const scene = /url\("?([^")]+)/.exec(getComputedStyle($('scene')).backgroundImage)?.[1], ready = [document.fonts?.ready];
   if (scene) { const i = new Image(); i.src = scene; ready.push(i.decode().catch(() => {})); }
   await Promise.race([Promise.all(ready), new Promise(r => setTimeout(r, 1500))]);
-  requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove('booting')));
+  introAtStart.appReady();
+  await introAtStart.playing;
+  document.documentElement.classList.remove('booting');
+  if (!native && ui.icon !== 'scura') invoke('set_icon', { name: ui.icon }).catch(() => {});
 };
 addEventListener('DOMContentLoaded', () => start().catch(e => { document.documentElement.classList.remove('booting'); toast(e); }));

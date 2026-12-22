@@ -133,6 +133,26 @@ async fn prepare(s: State<'_, Shared>, id: String, again: Option<bool>) -> Resul
     Ok(label)
 }
 
+/// Icona della finestra e della barra (su Android ci pensa il launcher, vedi BibusMedia.kt).
+#[tauri::command]
+fn set_icon(window: tauri::WebviewWindow, name: String) -> Result<(), String> {
+    #[cfg(desktop)]
+    {
+        let png: &[u8] = match name.as_str() {
+            "chiara" => include_bytes!("../icons/app/chiara.png"),
+            "scura_wings" => include_bytes!("../icons/app/scura_wings.png"),
+            "chiara_wings" => include_bytes!("../icons/app/chiara_wings.png"),
+            "ascii" => include_bytes!("../icons/app/ascii.png"),
+            _ => include_bytes!("../icons/app/scura.png"),
+        };
+        let icon = tauri::image::Image::from_bytes(png).map_err(|e| e.to_string())?;
+        window.set_icon(icon).map_err(|e| e.to_string())?;
+    }
+    #[cfg(mobile)]
+    let _ = (window, name);
+    Ok(())
+}
+
 /// Spiega l'ultimo errore di riproduzione YouTube.
 #[tauri::command]
 fn diagnose(s: State<Shared>) -> String {
@@ -217,7 +237,7 @@ pub fn run() {
             app.manage(state);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![boot, save_settings, scan_library, search, radio, artist, search_artists, prepare, diagnose, download])
+        .invoke_handler(tauri::generate_handler![boot, save_settings, scan_library, search, radio, artist, search_artists, prepare, diagnose, download, set_icon])
         .run(tauri::generate_context!())
         .expect("errore nell'avvio di Bibus");
 }

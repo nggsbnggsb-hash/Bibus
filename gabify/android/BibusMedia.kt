@@ -60,6 +60,26 @@ object BibusMedia {
             ctx.getSharedPreferences("bibus", android.content.Context.MODE_PRIVATE).edit().putString("bg", color).apply()
         }
 
+        private val icons = listOf("scura", "chiara", "scura_wings", "chiara_wings", "ascii")
+        private fun alias(name: String) = android.content.ComponentName(ctx.packageName, BibusMedia::class.java.name.substringBeforeLast('.') + ".Icona_" + name)
+
+        /** Icona attiva nel launcher. */
+        @JavascriptInterface
+        fun icon(): String = icons.firstOrNull {
+            ctx.packageManager.getComponentEnabledSetting(alias(it)) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+        } ?: "scura"
+
+        /** Prima si accende la nuova e poi si spengono le altre, cosi' l'app non resta mai senza icona. */
+        @JavascriptInterface
+        fun setIcon(name: String) {
+            if (name !in icons) return
+            val pm = ctx.packageManager
+            pm.setComponentEnabledSetting(alias(name), PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP)
+            for (other in icons) if (other != name) {
+                pm.setComponentEnabledSetting(alias(other), PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
+            }
+        }
+
         /** Frequenza attuale dello schermo, mostrata in Personalizza. */
         @JavascriptInterface
         fun hertz(): Int = try {

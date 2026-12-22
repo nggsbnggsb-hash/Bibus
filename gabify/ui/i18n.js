@@ -20,6 +20,8 @@ const EN = {
   'Lingua': 'Language', 'Temi': 'Themes', 'I tuoi temi': 'Your themes', 'Nome del tema': 'Theme name', 'Salva tema': 'Save theme', 'Scrivi un nome per il tema.': 'Type a name for the theme.',
   'Tema “{0}” salvato': 'Theme “{0}” saved', 'Tema “{0}” aggiornato': 'Theme “{0}” updated', 'Elimina {0}': 'Delete {0}', 'Elimina?': 'Delete?', 'Salva colori, font, forme, vetro e CSS come li vedi ora.': 'Saves colors, font, shapes, glass and CSS as you see them now.',
   'Viola': 'Violet', 'Chiaro': 'Light', 'Oceano': 'Ocean', 'Tramonto': 'Sunset',
+  'Icona dell’app': 'App icon', 'Scura': 'Dark', 'Chiara': 'Light', 'Con la scritta': 'With lettering', 'Cambiandola l’app può chiudersi un attimo, e il launcher può spostarla.': 'Changing it may briefly close the app, and your launcher may move it.', 'Cambia l’icona della finestra. Quella del file resta la stessa.': 'Changes the window icon. The file’s own icon stays the same.',
+  'Animazione d’avvio': 'Startup animation', 'Nessuna': 'None', 'Guarda': 'Preview', 'Scegli prima un’animazione.': 'Pick an animation first.',
   'Stile': 'Style', 'Pannelli di vetro che piegano ciò che ci passa sotto': 'Glass panels that bend what passes underneath', 'Superfici piene e colori presi dalla copertina': 'Solid surfaces and colors taken from the cover', 'Colori dalla copertina': 'Colors from the cover', 'Schermo a {0} Hz': 'Display at {0} Hz',
   'Vetro liquido': 'Liquid glass', 'Attivo': 'On', 'Rifrazione ai bordi': 'Edge refraction', 'Opacità del vetro': 'Frosting',
   'Colori': 'Colors', 'Sfondo': 'Background', 'Pannelli': 'Panels', 'Testo': 'Text', 'Accento': 'Accent', 'Sfocatura copertina': 'Cover blur',

@@ -8,5 +8,5 @@
     if (c.bg) r.style.background = c.bg;
     for (const [as, href] of c.preload || []) document.head.append(Object.assign(document.createElement('link'), { rel: 'preload', as, href, crossOrigin: as === 'font' ? 'anonymous' : null }));
   } catch {}
-  setTimeout(() => r.classList.remove('booting'), 3000); // se qualcosa va storto, meglio vederla comunque
+  setTimeout(() => r.classList.remove('booting'), 9000); // se qualcosa va storto, meglio vederla comunque
 })();

@@ -42,8 +42,8 @@ body{transition:opacity .2s}
 .material :is(.tdel,.bclose){position:absolute}.material #collapse{position:absolute}
 /* pulsanti */
 .material button{border-color:transparent;transition:border-radius .28s var(--pop),background-color .25s,transform .15s}
-.material :is(header button,fieldset button:not(.tcard,.scard,.tdel),.choices button){min-height:40px;padding:8px 20px;border-radius:20px;background:var(--m-sc);color:var(--m-osc);font-weight:500}
-.material :is(header button,fieldset button:not(.tcard,.scard,.tdel),.choices button):active{border-radius:12px}
+.material :is(header button,fieldset button:not(.tcard,.scard,.icard,.tdel),.choices button){min-height:40px;padding:8px 20px;border-radius:20px;background:var(--m-sc);color:var(--m-osc);font-weight:500}
+.material :is(header button,fieldset button:not(.tcard,.scard,.icard,.tdel),.choices button):active{border-radius:12px}
 .material .primary:not(#x){background:var(--accent)!important;color:var(--on);font-weight:500;border-radius:22px;min-height:44px;padding-inline:22px}
 .material input[type=search]{height:56px;border:0;border-radius:28px;background:var(--m-high);padding:0 22px}
 .material input[type=text],.material textarea{border:1px solid var(--m-outline);border-radius:8px;background:none;min-height:46px;padding:10px 14px}
@@ -70,7 +70,7 @@ body{transition:opacity .2s}
 .material fieldset{background:var(--m-low);border-radius:28px;padding:20px}
 .material fieldset .line{min-height:48px;margin:4px 0}
 .material legend{color:var(--accent);font-weight:500}
-.material :is(.tcard,.scard){background:var(--m-high);border-radius:20px}
+.material :is(.tcard,.scard,.icard){background:var(--m-high);border-radius:20px}
 .material #toast{background:var(--m-inv);color:var(--m-oninv);border-radius:12px}
 .material .bcard{background:var(--m-high);-webkit-backdrop-filter:none;backdrop-filter:none;border-radius:32px;box-shadow:0 12px 40px rgba(0,0,0,.45)}
 .material .choices button{min-height:44px}
