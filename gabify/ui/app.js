@@ -169,8 +169,11 @@ function applyEq() {
     [mediaNode = audioCtx.createMediaElementSource(audio), preamp, ...filters, audioCtx.destination].reduce((a, b) => (a.connect(b), b));
   }
   const gains = ui.eqOn ? ui.eq : Array(10).fill(0);
-  filters.forEach((f, i) => (f.gain.value = gains[i]));
-  preamp.gain.value = 10 ** (-Math.max(0, ...gains) / 20); // evita il clipping
+  filters.forEach((f, i) => { f.gain.cancelScheduledValues(0); f.gain.value = gains[i]; });
+  // bande vicine si sommano: si abbassa di quanto sale davvero la curva, cosi' non distorce
+  const hz = Float32Array.from({ length: 160 }, (_, i) => 20 * 10 ** (i / 54)), sum = new Float32Array(160), mag = new Float32Array(160), ph = new Float32Array(160);
+  for (const f of filters) { f.getFrequencyResponse(hz, mag, ph); mag.forEach((m, i) => { if (m > 0) sum[i] += 20 * Math.log10(m); }); }
+  preamp.gain.value = 10 ** (-Math.max(0, ...sum) / 20);
   audioCtx.resume();
 }
 

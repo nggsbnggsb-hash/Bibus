@@ -53,8 +53,31 @@ class Prova : BroadcastReceiver() {
                 // si torna ai brani locali: l'interfaccia, aprendosi, deve trovarli in riproduzione
                 ui { b.setMediaItem(MediaItem.Builder().setMediaId(lib[1 % lib.size].mediaId).build()); b.prepare(); b.play() }; Thread.sleep(2000)
                 log("di nuovo " + ui { "${b.isPlaying} titolo=${b.mediaMetadata.title}" })
+                qualita(app) { j -> ui(j) }
+                ui { b.setMediaItem(MediaItem.Builder().setMediaId(lib[1 % lib.size].mediaId).build()); b.prepare(); b.play() }; Thread.sleep(1500)
             } catch (e: Throwable) { log("ERRORE $e"); Log.e("PROVA", "traccia", e) }
             log("FINE")
         }
+    }
+
+    /** Registra i campioni che vanno davvero all'uscita audio: poi confronto.py li mette accanto agli originali. */
+    private fun qualita(app: Context, ui: (() -> Unit) -> Unit) {
+        val dir = app.getExternalFilesDir("Music")!!; val to = app.getExternalFilesDir("q")!!
+        fun giro(name: String, eq: String, vararg files: String) {
+            val out = java.io.File(to, "$name.f32").outputStream().buffered(1 shl 20)
+            ui { Engine.player.stop(); Engine.options(org.json.JSONObject(eq)) }
+            Sound.tap = { v, rate, ch -> val a = ByteArray(v.remaining()); v.get(a); out.write(a) }
+            ui { Engine.load(files.map { org.json.JSONObject().put("id", java.io.File(dir, it).path).put("source", "local").put("title", it) }, 0, 0, true) }
+            var end = false; var n = 0
+            while (!end && n++ < 80) { Thread.sleep(500); ui { end = Engine.player.playbackState == androidx.media3.common.Player.STATE_ENDED } }
+            Sound.tap = null; Thread.sleep(200); out.close(); log("qualita $name finito=$end")
+        }
+        val piatto = """{"eqOn":false,"listen":true}"""
+        giro("a", piatto, "qa1.flac", "qa2.flac")
+        giro("b", piatto, "qb.flac")
+        giro("c", piatto, "qc.webm")
+        giro("d", piatto, "qd.m4a")
+        giro("e", """{"eqOn":true,"listen":false,"eq":[0,0,0,0,0,6,0,0,0,0]}""", "qb.flac")
+        ui { Engine.options(org.json.JSONObject(piatto)) }
     }
 }

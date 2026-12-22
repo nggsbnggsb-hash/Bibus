@@ -12,8 +12,9 @@ adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sl
 adb shell mkdir -p $D; for f in brani/*; do adb push "$f" $D/ >/dev/null; done; adb shell ls $D
 echo "== catalogo con interfaccia chiusa (come da auto)"; adb shell am force-stop $P; sleep 1
 adb shell am broadcast -n $P/.Prova --es cerca "Daft Punk" >/dev/null
-for i in $(seq 40); do sleep 2; adb logcat -d -s PROVA:I | grep -q FINE && break; done
+for i in $(seq 110); do sleep 2; adb logcat -d -s PROVA:I | grep -q FINE && break; done
 adb logcat -d -s PROVA | tee $O/prova.txt; stato; adb shell dumpsys activity services $P | grep -E "isForeground|foregroundServiceType" | head
+echo "== qualita"; adb pull /sdcard/Android/data/$P/files/q q >/dev/null; python3 android/prova/confronto.py q
 adb shell cmd statusbar expand-notifications; sleep 2; foto 2-notifica; adb shell cmd statusbar collapse
 echo "== interfaccia mentre suona"; adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 9; sleep 5
 stato

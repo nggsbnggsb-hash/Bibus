@@ -39,7 +39,6 @@ class BibusMediaService : MediaLibraryService() {
             b.setSessionActivity(PendingIntent.getActivity(this, 0, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         }
         session = b.build()
-        Engine.onReplaced = { session?.player = it; it.addListener(heart) }
         Engine.onLikes = { buttons() }
         Engine.player.addListener(heart)
         buttons()
@@ -69,7 +68,7 @@ class BibusMediaService : MediaLibraryService() {
 
     override fun onDestroy() {
         Engine.remember()
-        Engine.onReplaced = null; Engine.onLikes = null
+        Engine.onLikes = null
         Engine.player.removeListener(heart)
         session?.release(); session = null
         super.onDestroy()

@@ -41,7 +41,7 @@ jobs:
           key: prova-${{ hashFiles('gabify/src-tauri/Cargo.lock') }}-${{ github.sha }}
           restore-keys: prova-
       - run: |
-          sudo apt-get update && sudo apt-get install -y clang libclang-dev ffmpeg imagemagick
+          sudo apt-get update && sudo apt-get install -y clang libclang-dev ffmpeg imagemagick python3-numpy
           command -v cargo-tauri || cargo install tauri-cli --version '^2' --locked
       - run: cargo tauri android init --ci && cargo tauri icon src-tauri/icons/icon.png
       - run: BIBUS_PROVA=1 python3 android/inject.py
@@ -58,6 +58,19 @@ jobs:
             ffmpeg -v error -f lavfi -i "sine=$((220 * i))" -i c$i.jpg -map 0 -map 1 -t 60 -ar 44100 -ac 2 -c:v copy -disposition:v attached_pic -metadata title="Brano $i" -metadata artist="Prova" brani/$i.flac
           done
           ffmpeg -v error -f lavfi -i "sine=500:r=96000" -t 60 -sample_fmt s32 -metadata title="Brano 4 24bit" -metadata artist="Prova" brani/4.flac
+          # musica finta per misurare la qualita': toni e rumore, uguali nei due formati
+          python3 - <<'PY'
+          import numpy as np
+          for rate, name in ((44100, "x44"), (96000, "x96"), (48000, "x48")):
+              n = rate * 8; t = np.arange(n) / rate; g = np.random.default_rng(7)
+              s = sum(a * np.sin(2 * np.pi * f * t) for f, a in ((100, .2), (1000, .2), (9000, .08))) + .02 * g.standard_normal(n)
+              np.stack([s, s[::-1]], 1).astype("<f4").tofile(name + ".f32")
+          PY
+          raw() { ffmpeg -v error -f f32le -ar $1 -ac 2 -i $2.f32 "${@:3}"; }
+          raw 44100 x44 -sample_fmt s16 x.wav
+          ffmpeg -v error -i x.wav -af atrim=end_sample=176500 brani/qa1.flac; ffmpeg -v error -i x.wav -af atrim=start_sample=176500,asetpts=N/SR/TB brani/qa2.flac
+          raw 96000 x96 -sample_fmt s32 -bits_per_raw_sample 24 brani/qb.flac
+          raw 48000 x48 -c:a libopus -b:a 160k brani/qc.webm; raw 44100 x44 -c:a aac -b:a 256k brani/qd.m4a
           ls -la brani
       - uses: reactivecircus/android-emulator-runner@v2
         with:

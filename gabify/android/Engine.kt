@@ -37,7 +37,6 @@ object Engine {
     val work = Executors.newFixedThreadPool(3)
     private lateinit var app: Context
     private var made: ExoPlayer? = null
-    var onReplaced: ((ExoPlayer) -> Unit)? = null
     var onLikes: (() -> Unit)? = null
 
     /** Cresce a ogni modifica della coda fatta da qui: la pagina capisce che deve rileggerla. */
@@ -51,7 +50,6 @@ object Engine {
     private var failures = 0
     private var autoRadio = true
     private var askedRadio = ""
-    private var hiRes = true
     private var error: JSONObject? = null
 
     fun init(ctx: Context) {
@@ -100,10 +98,9 @@ object Engine {
                 if (r.has("file")) spec.withUri(Uri.fromFile(File(r.getString("file")))) else spec.withUri(r.getString("url").toUri())
             }
         }
-        val float = hiRes
         val renderers = object : DefaultRenderersFactory(app) {
             override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioOutputPlaybackParameters: Boolean): AudioSink =
-                DefaultAudioSink.Builder(context).setEnableFloatOutput(float).setAudioProcessors(arrayOf(Sound)).build()
+                SoundSink(DefaultAudioSink.Builder(context).setEnableFloatOutput(true).setAudioProcessorChain(SoundChain()).build())
         }
         return ExoPlayer.Builder(app, renderers)
             .setMediaSourceFactory(DefaultMediaSourceFactory(source))
@@ -111,22 +108,6 @@ object Engine {
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build().apply { addListener(events) }
-    }
-
-    /** I 24 bit escono intatti solo senza elaborazioni: accendendo equalizzatore o Vibing il lettore va ricreato. */
-    private fun needHiRes(v: Boolean) {
-        if (v == hiRes) return
-        hiRes = v
-        val old = made ?: return
-        val items = (0 until old.mediaItemCount).map { old.getMediaItemAt(it) }
-        val index = old.currentMediaItemIndex; val at = old.currentPosition; val play = old.playWhenReady
-        val next = build()
-        next.repeatMode = old.repeatMode; next.shuffleModeEnabled = old.shuffleModeEnabled
-        made = next
-        old.removeListener(events)
-        onReplaced?.invoke(next)
-        old.release() // prima di preparare il nuovo: l'elaborazione audio e' una sola
-        if (items.isNotEmpty()) { next.setMediaItems(items, index, at); next.prepare(); next.playWhenReady = play }
     }
 
     private val events = object : Player.Listener {
@@ -208,7 +189,6 @@ object Engine {
         Sound.setGains(DoubleArray(10) { g?.optDouble(it, 0.0) ?: 0.0 })
         Sound.eqOn = o.optBoolean("eqOn")
         Sound.listening = o.optBoolean("listen")
-        needHiRes(!Sound.eqOn && !Sound.listening)
         val p = player
         p.shuffleModeEnabled = o.optBoolean("shuffle")
         p.repeatMode = when (o.optString("repeat")) { "one" -> Player.REPEAT_MODE_ONE; "all" -> Player.REPEAT_MODE_ALL; else -> Player.REPEAT_MODE_OFF }
