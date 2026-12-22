@@ -2,7 +2,6 @@ package com.gabibbus.bibus
 
 import android.app.RemoteInput
 import android.content.Intent
-import android.view.inputmethod.EditorInfo
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -95,7 +94,6 @@ import androidx.wear.compose.foundation.rememberSwipeToDismissBoxState
 import androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults
 import androidx.wear.compose.foundation.rotary.rotaryScrollable
 import androidx.wear.input.RemoteInputIntentHelper
-import androidx.wear.input.wearableExtender
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -399,7 +397,7 @@ private fun Library(focus: FocusRequester, open: (Voice) -> Unit) {
 /** Voce o tastiera dell'orologio. */
 private fun searchIntent(): Intent {
     val i = RemoteInputIntentHelper.createActionRemoteInputIntent()
-    RemoteInputIntentHelper.putRemoteInputsExtra(i, listOf(RemoteInput.Builder("q").setLabel(tr("Titolo o artista", "Title or artist")).wearableExtender { setEmojisAllowed(false); setInputActionType(EditorInfo.IME_ACTION_SEARCH) }.build()))
+    RemoteInputIntentHelper.putRemoteInputsExtra(i, listOf(RemoteInput.Builder("q").setLabel(tr("Titolo o artista", "Title or artist")).build()))
     return i
 }
 
