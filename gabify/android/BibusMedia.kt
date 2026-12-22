@@ -23,6 +23,9 @@ object BibusMedia {
     fun attach(act: Activity, view: WebView) {
         activity = act
         webView = view
+        // la barra di Android compariva sopra l'animazione d'avvio: le liste hanno gia' la loro
+        view.isVerticalScrollBarEnabled = false
+        view.isHorizontalScrollBarEnabled = false
         view.addJavascriptInterface(Bridge(act.applicationContext), "BibusNative")
         if (Build.VERSION.SDK_INT >= 33 &&
             act.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
