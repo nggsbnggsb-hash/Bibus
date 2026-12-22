@@ -128,6 +128,21 @@ object BibusMedia {
         @JavascriptInterface
         fun watch(): String = if (!Watch.near) { if (Watch.name.isEmpty()) "" else "muto:" + Watch.name } else if (Watch.free(ctx)) "ok" else "limitata"
 
+        /** Legge il QR del Sync con lo scanner di Google: apre lui la fotocamera, a Bibus non serve il permesso. */
+        @JavascriptInterface
+        fun scan() = go {
+            val a = activity ?: return@go
+            fun fail() = send("scan", "{\"error\":true}")
+            try {
+                val o = com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions.Builder()
+                    .setBarcodeFormats(com.google.mlkit.vision.barcode.common.Barcode.FORMAT_QR_CODE).enableAutoZoom().build()
+                com.google.mlkit.vision.codescanner.GmsBarcodeScanning.getClient(a, o).startScan()
+                    .addOnSuccessListener { send("scan", org.json.JSONObject().put("text", it.rawValue ?: "").toString()) }
+                    .addOnCanceledListener { send("scan", "null") }
+                    .addOnFailureListener { fail() }
+            } catch (_: Throwable) { fail() }
+        }
+
         /** Exportify nel browser del telefono. */
         @JavascriptInterface
         fun exportify() = go {

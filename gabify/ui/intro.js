@@ -88,8 +88,21 @@ const Intro = (() => {
     return Promise.resolve(2950);
   }
 
+  /* angel: l'immagine arriva a pezzi, la scritta si aggancia, un lampo e via */
+  function angel(box) {
+    const pic = el('i', 'iang'), say = el('div', 'iangSay', 'seen this Angel?'); say.style.opacity = 0; box.append(pic, say); pic.style.opacity = 0;
+    const cut = (a, b, x = 0) => ({ clipPath: `inset(${a}% 0 ${b}% 0)`, transform: `translateX(${x}px)` });
+    const go = () => {
+      const o = { fill: 'both' }, snap = k => k.map(f => ({ ...f, easing: 'step-end' })); // a scatti tra un fotogramma e l'altro
+      pic.animate(snap([{ opacity: 0 }, { opacity: .7, ...cut(12, 70, 30), offset: .08 }, { opacity: .25, ...cut(40, 30, -40), offset: .2 }, { opacity: 1, ...cut(5, 52, 12), offset: .3 }, { opacity: .5, ...cut(0, 20, -8), offset: .44 }, { opacity: 1, ...cut(0, 0, 4), offset: .56 }, { opacity: 1, ...cut(0, 0) }]), { ...o, duration: 900 });
+      say.animate(snap([{ opacity: 0 }, { opacity: 1, transform: 'scaleY(.12) translateX(20px)', offset: .1 }, { opacity: .3, transform: 'scaleY(1.5) translateX(-16px)', offset: .26 }, { opacity: 1, transform: 'scaleY(.8) translateX(8px)', offset: .42 }, { opacity: 1, transform: 'scaleY(1.12)', offset: .6 }, { opacity: 1, transform: 'none' }]), { ...o, duration: 760, delay: 560 });
+      box.animate([{ filter: 'none' }, { filter: 'brightness(1.6) contrast(1.4)', offset: .5 }, { filter: 'none' }], { duration: 220, delay: 1240 });
+    };
+    return Promise.race([document.fonts.load('700 60px "Bibus Angel"', 'Angel'), new Promise(r => setTimeout(r, 500))]).then(go, go).then(() => 2050);
+  }
+
   function play(mode, ready) {
-    now?.(); if (mode !== 'wings' && mode !== 'ascii') return Promise.resolve();
+    now?.(); if (!['wings', 'ascii', 'angel'].includes(mode)) return Promise.resolve();
     return new Promise(done => {
       const box = el('div', 'intro ' + mode); box.setAttribute('aria-hidden', 'true'); document.documentElement.append(box);
       let over = false, timer;
@@ -100,7 +113,7 @@ const Intro = (() => {
       };
       now = end; box.onpointerdown = end;
       if (still()) { const w = el('div', 'iw'); w.append(el('span', 'iwText', 'wings')); box.append(w); timer = setTimeout(end, 500); }
-      else painted().then(() => over || (mode === 'ascii' ? ascii : wings)(box).then(ms => { if (!over) timer = setTimeout(end, ms); }));
+      else painted().then(() => over || ({ ascii, angel }[mode] || wings)(box).then(ms => { if (!over) timer = setTimeout(end, ms); }));
       setTimeout(end, 8000);
     });
   }

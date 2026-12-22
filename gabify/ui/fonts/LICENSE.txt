@@ -371,3 +371,9 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
+
+
+-----------------------------------------------------------
+Tinos (tinos-latin-*.woff2) and "Bibus Angel" (bibus-angel.woff2, a horizontally condensed derivative of Tinos Bold made with
+tools/angel_font.py): Copyright 2026 The Tinos Project Authors (https://github.com/googlefonts/tinos).
+Licensed under the SIL Open Font License, Version 1.1, as above.

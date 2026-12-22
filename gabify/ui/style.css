@@ -56,6 +56,8 @@ legend+*{clear:both}
 .line{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0}
 .line>label{width:170px}
 .synccode{display:block;font:700 clamp(26px,9vw,40px)/1.2 ui-monospace,monospace;letter-spacing:.04em;margin:10px 0;user-select:all;-webkit-user-select:all}
+.syncqr{width:min(236px,64vw);margin:12px 0;background:#fff;border-radius:min(var(--radius),14px)}
+.syncqr svg{display:block;width:100%;height:auto;fill:#000;stroke:none}
 .syncin{width:190px;text-transform:uppercase;font-family:ui-monospace,monospace}
 .syncin::placeholder{opacity:.5}
 .syncbad{font-weight:600}

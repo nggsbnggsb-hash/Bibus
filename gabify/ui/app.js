@@ -16,6 +16,7 @@ const THEMES = {
   viola: { label: 'Viola', look: { colors: DEFAULT_UI.colors } },
   aero: { label: 'Frutiger Aero', look: { skin: 'aero', colors: { bg: '#d3f1fd', surface: '#ffffff', text: '#06304f', accent: '#0878c9' }, radius: 18, font: "Hind, 'Segoe UI', sans-serif", frost: 2, bend: 75 } },
   chrome: { label: 'Chrometype', look: { skin: 'chrome', colors: { bg: '#050608', surface: '#1b1e25', text: '#f1f4fa', accent: '#c4d3ee' }, radius: 6, font: 'Saira, sans-serif', frost: 3, bend: 90 } },
+  angel: { label: 'Angel', look: { skin: 'angel', colors: { bg: '#000000', surface: '#0d0d0d', text: '#f4f4f4', accent: '#ffffff' }, radius: 0, font: "Tinos, 'Times New Roman', serif", frost: 2, bend: 60, blur: 0 } },
   amoled: { label: 'Amoled', look: { colors: { bg: '#000000', surface: '#0c0c0c', text: '#ffffff', accent: '#22c55e' } } },
   chiaro: { label: 'Chiaro', look: { colors: { bg: '#f7f7fa', surface: '#ffffff', text: '#17171c', accent: '#e11d48' } } },
   oceano: { label: 'Oceano', look: { colors: { bg: '#06141f', surface: '#0d2436', text: '#e0f2fe', accent: '#0ea5e9' } } },
@@ -85,7 +86,7 @@ function paint() {
   st.background = c.bg; st.colorScheme = dark ? 'dark' : 'light';
   try { native?.background?.(ui.intro === 'off' ? c.bg : '#000000'); native?.bars?.(luma(c.text) < .5); } catch {}
   const skin = material() ? '' : ui.skin, tall = innerHeight > innerWidth ? 'tall' : 'wide';
-  const fonts = { aero: ['hind-latin-400', 'hind-latin-600'], chrome: ['saira-latin-400', 'saira-latin-600', 'unbounded-latin-800'] }[skin] || [];
+  const fonts = { aero: ['hind-latin-400', 'hind-latin-600'], chrome: ['saira-latin-400', 'saira-latin-600', 'unbounded-latin-800'], angel: ['tinos-latin-400', 'tinos-latin-700'] }[skin] || [];
   try { localStorage.bibusBoot = JSON.stringify({ bg: c.bg, intro: ui.intro, preload: [...(skin ? [['image', `skins/${skin}-${tall}.webp`]] : []), ...fonts.map(f => ['font', `fonts/${f}-normal.woff2`])] }); } catch {}
 }
 async function tint() {
@@ -412,6 +413,7 @@ window.bibusEvent = async (type, s) => {
     return;
   }
   if (type === 'lan') return Sync.lan(s);
+  if (type === 'scan') return Sync.scanned(s);
   if (type === 'watch') { if (view === 'settings' && !$('syncbox')?.contains(document.activeElement)) { const y = $('content').scrollTop; renderSettings(); $('content').scrollTop = y; } return; }
   if (type === 'mode') { if (s && ui.shuffle !== s.shuffle) { ui.shuffle = s.shuffle; applyUi(); save(); } return; } // cambiato dall'orologio
   if (type !== 'state' || !s || !('count' in s)) return;
@@ -633,6 +635,7 @@ function render() {
   if (!content.querySelector('.row') && !(view === 'library' && !scanned)) {
     content.className = '';
     content.append(h('div', { className: 'empty', textContent: view === 'library' && PHONE ? L('Nessun brano scaricato. Cerca una canzone e tocca la freccia per averla qui.') : view === 'library' ? L('Nessun brano. Aggiungi una cartella con la tua musica.') : view === 'search' ? L('Cerca un brano.') : L('Qui non c’è ancora nulla.') }));
+    if (['library', 'favorites', 'queue'].includes(view)) content.lastChild.dataset.angel = ''; // nelle altre la frase e' gia' nell'immagine
   }
   if (view === 'library') content.append(motto());
   content.scrollTop = scroll;
@@ -766,7 +769,7 @@ function renderSettings() {
       h('p', { className: 'dim small', textContent: L('Con la scritta') }), icons(['scura_wings', 'chiara_wings', 'ascii'], 'more'),
       h('p', { className: 'dim small', textContent: L(PHONE ? 'Cambiandola l’app può chiudersi un attimo, e il launcher può spostarla.' : 'Cambia l’icona della finestra. Quella del file resta la stessa.') })),
     box(L('Animazione d’avvio'),
-      h('div', { className: 'line' }, select(ui.intro, [['wings', 'Wings'], ['ascii', 'ASCII'], ['off', L('Nessuna')]], v => (ui.intro = v)),
+      h('div', { className: 'line' }, select(ui.intro, [['wings', 'Wings'], ['ascii', 'ASCII'], ['angel', 'Angel'], ['off', L('Nessuna')]], v => (ui.intro = v)),
         h('button', { textContent: L('Guarda'), onclick: () => ui.intro === 'off' ? toast(L('Scegli prima un’animazione.'), 2500) : Intro.play(ui.intro) }))),
     box(L('Temi'),
       h('div', { className: 'themes' }, ...Object.entries(THEMES).map(([k, t]) => card(k, L(t.label), t.look))),
@@ -831,6 +834,7 @@ function renderSettings() {
 /* ---------- eventi ---------- */
 function go(v) {
   view = v;
+  document.documentElement.dataset.view = v; // il tema Angel cambia scenario
   openList = null;
   $('query').value = '';
   document.querySelectorAll('#nav [data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === v));
@@ -839,11 +843,18 @@ function go(v) {
   v === 'settings' ? renderSettings() : render();
   enter();
 }
+// Angel: il titolo e lo scenario si agganciano a scatti, come un segnale che torna
+function glitch() {
+  const cut = (a, b) => `inset(${a}% -20% ${b}% -20%)`, o = { duration: 300 }, snap = k => k.map(f => ({ ...f, easing: 'step-end' }));
+  $('title').animate(snap([{ clipPath: cut(0, 62), transform: 'translateX(-14px)' }, { clipPath: cut(48, 20), transform: 'translateX(18px) scaleY(1.12)', offset: .22 }, { clipPath: cut(10, 34), transform: 'translateX(-5px)', offset: .45 }, { clipPath: cut(0, 0), transform: 'translateX(3px)', offset: .7 }, { clipPath: cut(-20, -20), transform: 'none' }]), o);
+  $('scene').animate(snap([{ opacity: 0 }, { opacity: .8, transform: 'translate(22px,-6px)', offset: .16 }, { opacity: .15, transform: 'translateX(-12px)', offset: .36 }, { opacity: 1, transform: 'none', offset: .55 }, { opacity: 1 }]), { ...o, duration: 420 });
+}
 // cambio di sezione: il contenuto si assesta, senza far aspettare
 function enter() {
   if (calm()) return;
   [...$('content').children].slice(0, 14).forEach((el, i) => el.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 200, delay: i * 14, easing: OUT, fill: 'backwards' }));
   setTimeout(Glass.refresh, 420);
+  if (document.documentElement.dataset.skin === 'angel') return glitch();
   $('title').animate([{ opacity: 0, transform: 'translateX(-8px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: OUT });
 }
 document.querySelectorAll('#nav [data-view]').forEach(b => (b.onclick = () => go(b.dataset.view)));

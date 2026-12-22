@@ -1,0 +1,139 @@
+/* ===================== ANGEL =====================
+   Bianco e nero bruciato, serif tirata in altezza, frange di colore, pixel che si staccano. Ogni sezione ha il suo angelo. */
+@font-face{font-family:"Bibus Angel";font-weight:400 800;src:url(fonts/bibus-angel.woff2)}
+@font-face{font-family:Tinos;font-weight:400;src:url(fonts/tinos-latin-400-normal.woff2)}
+@font-face{font-family:Tinos;font-weight:600 700;src:url(fonts/tinos-latin-700-normal.woff2)}
+[data-skin=angel]{--v:"";--scene:url(skins/angel-wide.webp);--rim:255,255,255;--veil:linear-gradient(rgba(0,0,0,.5),rgba(0,0,0,.66));
+ --prism:-1.5px 0 rgba(70,225,255,.72),1.5px 0 rgba(255,96,64,.68);
+ /* angoli mangiati a scalini, come un'immagine compressa male */
+ --bite:polygon(0 6px,3px 6px,3px 3px,6px 3px,6px 0,calc(100% - 14px) 0,calc(100% - 14px) 3px,calc(100% - 8px) 3px,calc(100% - 8px) 7px,calc(100% - 3px) 7px,calc(100% - 3px) 13px,100% 13px,100% calc(100% - 6px),calc(100% - 3px) calc(100% - 6px),calc(100% - 3px) calc(100% - 3px),calc(100% - 6px) calc(100% - 3px),calc(100% - 6px) 100%,14px 100%,14px calc(100% - 3px),8px calc(100% - 3px),8px calc(100% - 7px),3px calc(100% - 7px),3px calc(100% - 13px),0 calc(100% - 13px))}
+[data-skin=angel][data-view=search]{--scene:url(skins/angel-search-wide.webp)}
+[data-skin=angel][data-view=favorites]{--scene:url(skins/angel-favorites-wide.webp)}
+[data-skin=angel][data-view=playlists]{--scene:url(skins/angel-playlists-wide.webp)}
+[data-skin=angel][data-view=queue]{--scene:url(skins/angel-queue-wide.webp)}
+[data-skin=angel][data-view=settings]{--scene:url(skins/angel-settings-wide.webp)}
+@media(max-aspect-ratio:1/1){
+ [data-skin=angel]{--scene:url(skins/angel-tall.webp)}
+ [data-skin=angel][data-view=search]{--scene:url(skins/angel-search-tall.webp)}
+ [data-skin=angel][data-view=favorites]{--scene:url(skins/angel-favorites-tall.webp)}
+ [data-skin=angel][data-view=playlists]{--scene:url(skins/angel-playlists-tall.webp)}
+ [data-skin=angel][data-view=queue]{--scene:url(skins/angel-queue-tall.webp)}
+ [data-skin=angel][data-view=settings]{--scene:url(skins/angel-settings-tall.webp)}
+}
+[data-skin=angel] body{font-size:calc(var(--size)*1.14);letter-spacing:.005em}
+[data-skin=angel] ::selection{background:#fff;color:#000}
+[data-skin=angel] #backdrop{display:none!important}
+[data-skin=angel] #scene{background:var(--scene) right center/cover #000}
+[data-skin=angel].phone #scene{background-position:center top}
+/* dove l'immagine ha gia' una scritta, scende sotto i comandi */
+[data-skin=angel].phone[data-view=search] #scene{background-position:center 150px}
+[data-skin=angel].phone[data-view=playlists] #scene{background-position:center 176px;-webkit-mask:linear-gradient(transparent 176px,#000 270px);mask:linear-gradient(transparent 176px,#000 270px)}
+[data-skin=angel].phone[data-view=favorites] #scene{background-position:center 24px}
+[data-skin=angel] .lensScene{background-position:right center}
+[data-skin=angel].phone .lensScene{background-position:center top}
+/* grana di pellicola sopra tutto, senza prendere i tocchi */
+[data-skin=angel] body::after{content:"";position:fixed;inset:0;z-index:60;pointer-events:none;background:url(skins/grana.png);opacity:.05} /* niente fusione: a 120 Hz costerebbe */
+
+/* titoli */
+[data-skin=angel] h1,[data-skin=angel] .heroName,[data-skin=angel] #brand .logo,[data-skin=angel] legend,[data-skin=angel] h2{font-family:"Bibus Angel",Tinos,serif;font-weight:700;letter-spacing:.005em;color:#fff;text-shadow:var(--prism),0 0 22px rgba(255,255,255,.45),0 0 3px #000}
+[data-skin=angel] h1{font-size:5.2em;line-height:.92}
+[data-skin=angel].phone h1{font-size:5em}
+[data-skin=angel] .heroName{font-size:4.4em;line-height:.95}
+[data-skin=angel] #brand .logo{font-size:2.5em;line-height:1}
+[data-skin=angel].phone #brand .logo{font-size:2.3em}
+[data-skin=angel] legend{font-size:2.25em;line-height:1;margin-bottom:12px}
+[data-skin=angel] h2{font-size:1.9em}
+[data-skin=angel] .dim{opacity:.7}
+[data-skin=angel] .motto{font-style:normal;color:#b9b9b9}
+
+/* lo scenario si vede in alto e affonda nel buio dove si legge */
+[data-skin=angel].phone header{padding-bottom:16px;background:linear-gradient(rgba(0,0,0,.5),transparent)}
+[data-skin=angel] #content{padding-top:4px}
+[data-skin=angel] .row{position:relative;border-radius:0;background:rgba(0,0,0,.74);box-shadow:inset 0 -1px 0 rgba(255,255,255,.12)}
+[data-skin=angel] .row .name{font-weight:700;text-shadow:0 0 4px #000}
+[data-skin=angel] .row:hover{background:rgba(24,24,24,.86)}
+[data-skin=angel] .thumb,[data-skin=angel] #art,[data-skin=angel] .avatar{border-radius:0;filter:grayscale(1) contrast(1.22)}
+[data-skin=angel] .thumb,html:not(.phone)[data-skin=angel] #player #art{clip-path:polygon(0 0,calc(100% - 6px) 0,calc(100% - 6px) 3px,calc(100% - 3px) 3px,calc(100% - 3px) 6px,100% 6px,100% 100%,6px 100%,6px calc(100% - 3px),3px calc(100% - 3px),3px calc(100% - 6px),0 calc(100% - 6px))}
+/* il brano che suona e' un negativo: blocco bianco, scritte nere, e la sola copertina a colori */
+[data-skin=angel] #content>.row.playing{background:#fff;color:#000;box-shadow:0 0 34px rgba(255,255,255,.4);clip-path:var(--bite)}
+[data-skin=angel] .row.playing .name{color:#000;text-shadow:none}
+[data-skin=angel] .row.playing .thumb{filter:none}
+[data-skin=angel] .row.playing button.liked{color:#000}
+
+/* comandi */
+[data-skin=angel] button,[data-skin=angel] select,[data-skin=angel] input[type=text],[data-skin=angel] input[type=search],[data-skin=angel] textarea{border-radius:0}
+[data-skin=angel] header button,[data-skin=angel] fieldset button:not(.tcard,.scard,.icard,.tdel),[data-skin=angel] select{background-color:rgba(0,0,0,.72);border:1px solid rgba(255,255,255,.55);color:#fff;box-shadow:none}
+[data-skin=angel] header button:active,[data-skin=angel] fieldset button:not(.tcard,.scard,.icard,.tdel):active{background:#fff!important;color:#000}
+[data-skin=angel] .primary:not(#x){background:#fff!important;color:#000!important;border-color:#fff;font-weight:700;clip-path:var(--bite);box-shadow:none;text-shadow:none}
+[data-skin=angel] input[type=text],[data-skin=angel] input[type=search],[data-skin=angel] textarea,[data-skin=angel].phone #query{background:rgba(0,0,0,.72);border:0;border-bottom:2px solid #fff;border-radius:0;box-shadow:none}
+[data-skin=angel] fieldset{border-radius:0;background:rgba(0,0,0,.78);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}
+[data-skin=angel] .tcard,[data-skin=angel] .scard,[data-skin=angel] .icard{border-radius:0}
+[data-skin=angel] input[type=range]:not(.eq input)::-webkit-slider-runnable-track{height:2px;border-radius:0;background:linear-gradient(#fff,#fff) 0/var(--v,0%) 100% no-repeat,rgba(255,255,255,.28)}
+/* il cursore e' una stella */
+[data-skin=angel] input[type=range]:not(.eq input)::-webkit-slider-thumb{width:26px;height:26px;margin-top:-12px;border-radius:0;box-shadow:none;background:radial-gradient(50% 6% at 50% 50%,#fff,transparent),radial-gradient(6% 50% at 50% 50%,#fff,transparent),radial-gradient(20% 20% at 50% 50%,#fff 40%,transparent)}
+[data-skin=angel] input[type=checkbox]{border-radius:0;background:rgba(0,0,0,.8);box-shadow:inset 0 0 0 1px rgba(255,255,255,.6)}
+[data-skin=angel] input[type=checkbox]::after{border-radius:0;top:4px;left:4px;width:22px;height:22px;background:#8d8d8d;box-shadow:none}
+[data-skin=angel] input[type=checkbox]:checked{background:#fff}
+[data-skin=angel] input[type=checkbox]:checked::after{background:#000;transform:translateX(22px)}
+
+/* menu: la voce attiva e' un blocco bianco che inverte quello che copre */
+[data-skin=angel].phone #nav,[data-skin=angel].phone #player:not(.full){border-radius:3px}
+[data-skin=angel] #nav,[data-skin=angel] #player:not(.full){box-shadow:inset 0 0 0 1px rgba(255,255,255,.3),0 10px 34px #000}
+[data-skin=angel] #drop{border-radius:0;background:#fff;box-shadow:0 0 26px rgba(255,255,255,.55);clip-path:var(--bite)}
+[data-skin=angel] #nav [data-view]{opacity:.82}
+[data-skin=angel] #nav [data-view].on:not(#x){color:#000!important;opacity:1;font-weight:700}
+[data-skin=angel] #nav [data-view].on svg{color:#000}
+[data-skin=angel] #mini{height:2px;left:0;right:0;bottom:0;border-radius:0}
+[data-skin=angel] #mini::after{border-radius:0;box-shadow:0 0 8px #fff}
+[data-skin=angel] #nowTitle{font-weight:700}
+[data-skin=angel] #play:not(#x),[data-skin=angel].glass.phone #player.full #play:not(#x){background:#fff!important;color:#000;box-shadow:none;border:0;border-radius:0;clip-path:var(--bite)}
+[data-skin=angel].phone #player:not(.full) #play{width:42px;height:42px;margin-inline:2px}
+[data-skin=angel] #toast{background:#fff;color:#000;border-radius:0;clip-path:var(--bite)}
+[data-skin=angel] .empty{opacity:1;color:#e4e4e4;text-shadow:0 0 6px #000,0 0 2px #000}
+[data-skin=angel].phone[data-view=search] .empty,[data-skin=angel].phone[data-view=playlists] .empty{padding-top:min(56vh,520px)}
+html:not(.phone)[data-skin=angel] .empty{text-align:left;padding-left:8px}
+[data-skin=angel] .empty[data-angel]::before{content:"seen this Angel?";display:block;margin-bottom:10px;font:700 5em/1 "Bibus Angel",Tinos,serif;color:#fff;text-shadow:var(--prism),0 0 24px rgba(255,255,255,.5)}
+
+/* ---------- lettore grande: dalla copertina escono le ali ---------- */
+.wing{display:none}
+[data-skin=angel].phone #player.full{background:radial-gradient(75% 34% at 50% 38%,rgba(255,255,255,.17),transparent 72%),#000;-webkit-backdrop-filter:none;backdrop-filter:none;overflow-x:hidden}
+[data-skin=angel].phone #player.full .now{position:relative;isolation:isolate}
+[data-skin=angel].phone #player.full #art{width:min(56vw,34vh);height:min(56vw,34vh);margin-top:13vh;border-radius:0;clip-path:none;box-shadow:0 0 0 1px #000,0 0 60px rgba(255,255,255,.42);filter:grayscale(1) contrast(1.18);transition:filter .5s steps(5)}
+.sounding #player.full #art{will-change:filter}
+[data-skin=angel].phone .sounding #player.full #art{filter:none}
+[data-skin=angel].phone #player.full .wing{--w:min(66vw,40vh);display:block;position:absolute;z-index:-1;top:calc(13vh - var(--w)*.16);width:var(--w);aspect-ratio:572/747;background:url(skins/angel-ala-sx.webp) center/100% 100%;pointer-events:none;transition:transform 1.1s cubic-bezier(.2,.9,.25,1),opacity .8s;filter:drop-shadow(0 0 16px rgba(255,255,255,.4))}
+/* la radice dell'ala resta dietro la copertina: ruota da li' */
+[data-skin=angel].phone #player.full .wing.l{right:calc(50% - 10px);transform-origin:96% 34%;transform:rotate(-34deg) scale(.66,.9);opacity:.55}
+[data-skin=angel].phone #player.full .wing.r{left:calc(50% - 10px);background-image:url(skins/angel-ala-dx.webp);transform-origin:4% 34%;transform:rotate(34deg) scale(.66,.9);opacity:.55}
+[data-skin=angel].phone .sounding #player.full .wing{opacity:1;animation:breathe 5.5s ease-in-out 1.1s infinite alternate}
+[data-skin=angel].phone .sounding #player.full .wing.l{--a:35deg;transform:rotate(30deg)}
+[data-skin=angel].phone .sounding #player.full .wing.r{--a:-35deg;transform:rotate(-30deg)}
+@keyframes breathe{to{transform:rotate(var(--a)) scale(1.03)}}
+[data-skin=angel].phone #player.full #nowTitle{font:700 4.6em/.95 "Bibus Angel",Tinos,serif;text-shadow:var(--prism),0 0 24px rgba(255,255,255,.45);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;padding-inline:4px}
+[data-skin=angel].phone #player.full #nowArtist{font-size:1.2em;margin-top:6px}
+[data-skin=angel].phone #player.full #badge,[data-skin=angel].phone #player.full #collapse{border-radius:0;background:rgba(0,0,0,.6);border-color:rgba(255,255,255,.4);color:#fff}
+[data-skin=angel].phone #player.full #play{width:78px;height:78px}
+
+/* profilo artista: le stesse ali */
+[data-skin=angel] .avatar{border-radius:0}
+
+/* mascotte e anteprima del tema */
+[data-skin=angel] .bcard{border-radius:0;background:rgba(0,0,0,.92);box-shadow:inset 0 0 0 1px rgba(255,255,255,.4)}
+[data-skin=angel] .pet{--tone:#e9e9ee}
+.demo[data-skin=angel]{background:url(skins/angel-favorites-wide.webp) 86% 24%/230%}
+.demo[data-skin=angel] b{font:700 2.7em/.8 "Bibus Angel",Tinos,serif;color:#fff;text-shadow:-1px 0 rgba(70,225,255,.8),1px 0 rgba(255,96,64,.8),0 0 6px #000}
+.demo[data-skin=angel] i{border-radius:0;border:0;background:#fff}
+
+/* PC */
+html:not(.phone)[data-skin=angel] #content{background:none;padding-right:26px}
+html:not(.phone)[data-skin=angel] main{background:linear-gradient(90deg,rgba(0,0,0,.35),transparent 75%)}
+html:not(.phone)[data-skin=angel] #nav [data-view]{font-size:1.06em}
+html.glass[data-skin=angel]:not(.phone){--pr:3px}
+html:not(.phone)[data-skin=angel] #nav,html:not(.phone)[data-skin=angel] #player{border-radius:3px}
+
+/* avvio "Angel" */
+.intro.angel{background:#000}
+.iang{position:absolute;inset:0;background:url(skins/angel-tall.webp) center top/cover}
+@media(min-aspect-ratio:1/1){.iang{background-image:url(skins/angel-wide.webp);background-position:right center}}
+.iangSay{position:relative;margin-top:26vh;text-align:center;font:700 clamp(84px,27vw,190px)/1 "Bibus Angel","Times New Roman",serif;color:#fff;white-space:nowrap;text-shadow:-2px 0 rgba(70,225,255,.8),2px 0 rgba(255,96,64,.75),0 0 30px rgba(255,255,255,.55)}
+@media(min-aspect-ratio:1/1){.iangSay{margin:0 34vw 0 0}}

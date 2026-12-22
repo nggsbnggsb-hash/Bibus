@@ -47,7 +47,8 @@ fn encode(ip: Ipv4Addr, slot: u16, secret: u64) -> String {
 }
 
 fn clean(code: &str) -> String {
-    code.to_uppercase().chars().filter(|c| c.is_alphanumeric()).map(|c| match c { 'O' => '0', 'I' | 'L' => '1', c => c }).collect()
+    let code = code.trim().to_uppercase();
+    code.strip_prefix("BIBUS:").unwrap_or(&code).chars().filter(|c| c.is_alphanumeric()).map(|c| match c { 'O' => '0', 'I' | 'L' => '1', c => c }).collect()
 }
 
 fn decode(code: &str) -> Option<SocketAddrV4> {
@@ -372,6 +373,8 @@ pub struct Sync {
 #[derive(Serialize)]
 pub struct Invite {
     code: String,
+    /// lo stesso codice come QR: righe di 0 e 1
+    qr: Vec<String>,
     seconds: u64,
 }
 
@@ -444,6 +447,12 @@ pub async fn host(app: Shared, name: String) -> Result<Invite, String> {
     host_at(app, name, ip, mine).await
 }
 
+/// Solo maiuscole e cifre: il QR resta piccolo e si legge anche da lontano.
+fn qr(code: &str) -> Vec<String> {
+    let Ok(q) = qrcode::QrCode::with_error_correction_level(format!("BIBUS:{code}"), qrcode::EcLevel::Q) else { return vec![] };
+    q.to_colors().chunks(q.width()).map(|r| r.iter().map(|c| if *c == qrcode::Color::Dark { '1' } else { '0' }).collect()).collect()
+}
+
 async fn host_at(app: Shared, name: String, ip: Ipv4Addr, near: Vec<Ipv4Addr>) -> Result<Invite, String> {
     let mut open = None;
     for slot in 0..4 {
@@ -468,7 +477,7 @@ async fn host_at(app: Shared, name: String, ip: Ipv4Addr, near: Vec<Ipv4Addr>) -
     s.status = Status::Waiting;
     s.task = Some(tauri::async_runtime::spawn(task));
     drop(s);
-    Ok(Invite { code, seconds: LASTS.as_secs() })
+    Ok(Invite { qr: qr(&code), code, seconds: LASTS.as_secs() })
 }
 
 async fn listen(app: &App, listener: &TcpListener, near: &[Ipv4Addr], code: &str, name: &str) -> Result<Outcome, String> {
@@ -585,6 +594,9 @@ mod tests {
             assert_ne!(c, encode(ip, 2, 0));
         }
         assert_eq!(clean(" k7qf-29xo l"), "K7QF29X01");
+        assert_eq!(clean("BIBUS:K7QF29XM"), "K7QF29XM");
+        let q = qr("K7QF29XM");
+        assert!(q.len() == 21 && q.iter().all(|r| r.len() == 21) && q[0].starts_with("1111111"), "{q:?}");
         assert!(decode("K7QF").is_none() && decode("UUUUUUUU").is_none());
     }
 
