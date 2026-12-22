@@ -17,7 +17,7 @@ main.write_text((here / "MainActivity.kt.tpl").read_text().replace("__PACKAGE__"
 mf = gen / "AndroidManifest.xml"
 x = mf.read_text()
 perms = ""
-for p in ("FOREGROUND_SERVICE", "FOREGROUND_SERVICE_MEDIA_PLAYBACK", "POST_NOTIFICATIONS", "WAKE_LOCK", "ACCESS_LOCAL_NETWORK", "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"):
+for p in ("FOREGROUND_SERVICE", "FOREGROUND_SERVICE_MEDIA_PLAYBACK", "POST_NOTIFICATIONS", "WAKE_LOCK", "ACCESS_LOCAL_NETWORK", "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS", "FOREGROUND_SERVICE_DATA_SYNC"):
     if p not in x:
         perms += f'    <uses-permission android:name="android.permission.{p}" />\n'
 x = x.replace('<uses-permission android:name="android.permission.INTERNET" />',
@@ -40,6 +40,7 @@ if "BibusMediaService" not in x:
                 <data android:scheme="wear" android:host="*" android:pathPrefix="/bibus/cmd" />
             </intent-filter>
         </service>
+        <service android:name="{pkg}.BibusSendService" android:exported="false" android:foregroundServiceType="dataSync" />
         <provider android:name="{pkg}.BibusArt" android:authorities="{pkg}.art" android:exported="true" />
         <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />
 """

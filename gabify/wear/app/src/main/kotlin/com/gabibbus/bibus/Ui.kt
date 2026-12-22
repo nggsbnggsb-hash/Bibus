@@ -1,6 +1,11 @@
 package com.gabibbus.bibus
 
+import android.app.RemoteInput
+import android.content.Intent
+import android.view.inputmethod.EditorInfo
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
@@ -89,6 +94,8 @@ import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.foundation.rememberSwipeToDismissBoxState
 import androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults
 import androidx.wear.compose.foundation.rotary.rotaryScrollable
+import androidx.wear.input.RemoteInputIntentHelper
+import androidx.wear.input.wearableExtender
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -114,11 +121,16 @@ private object Icons {
     val volume = icon("M3,9v6h4l5,5V4L7,9zM16.500,12c0,-1.770 -1.020,-3.290 -2.500,-4.030v8.050c1.480,-0.730 2.500,-2.250 2.500,-4.020zM14,3.230v2.060c2.890,0.860 5,3.540 5,6.710s-2.110,5.850 -5,6.710v2.060c4.010,-0.910 7,-4.490 7,-8.770s-2.990,-7.860 -7,-8.770z")
     val less = icon("M5,11h14v2H5z")
     val more = icon("M19,13h-6v6h-2v-6H5v-2h6V5h2v6h6z")
+    val watch = icon("M20,12c0,-2.540 -1.190,-4.810 -3.040,-6.270L16,0H8l-0.950,5.730C5.190,7.190 4,9.450 4,12s1.190,4.810 3.050,6.270L8,24h8l0.960,-5.730C18.810,16.810 20,14.540 20,12zM6,12c0,-3.310 2.690,-6 6,-6s6,2.690 6,6 -2.690,6 -6,6 -6,-2.690 -6,-6z")
+    val phone = icon("M17,1H7C5.900,1 5,1.900 5,3v18c0,1.100 0.900,2 2,2h10c1.100,0 2,-0.900 2,-2V3c0,-1.100 -0.900,-2 -2,-2zM17,18H7V5h10v13z")
+    val search = icon("M15.500,14h-0.790l-0.280,-0.270A6.470,6.470 0,0 0,16 9.500,6.500 6.500,0 1,0 9.500,16c1.610,0 3.090,-0.590 4.230,-1.570l0.270,0.280v0.790l5,4.990L20.490,19zM9.500,14C7.010,14 5,11.990 5,9.500S7.010,5 9.500,5 14,7.010 14,9.500 11.990,14 9.500,14z")
+    val done = icon("M9,16.170L4.830,12l-1.420,1.410L9,19 21,7l-1.410,-1.410z")
+    val bin = icon("M6,19c0,1.100 0.900,2 2,2h8c1.100,0 2,-0.900 2,-2V7H6zM19,4h-3.500l-1,-1h-5l-1,1H5v2h14z")
     val mix = icon("M10.590,9.170L5.410,4 4,5.410l5.170,5.170zM14.500,4l2.040,2.040L4,18.590 5.410,20 17.960,7.460 20,9.500V4zM14.830,13.410l-1.410,1.410 3.130,3.130L14.500,20H20v-5.500l-2.040,2.040z")
 }
 
-private fun en(): Boolean { val l = Phone.now?.lang.orEmpty().ifEmpty { Locale.getDefault().language }; return l != "it" }
-private fun tr(it: String, en: String) = if (en()) en else it
+internal fun en(): Boolean { val l = Phone.now?.lang.orEmpty().ifEmpty { Locale.getDefault().language }; return l != "it" }
+internal fun tr(it: String, en: String) = if (en()) en else it
 
 @Composable
 private fun Label(text: String, size: TextUnit, modifier: Modifier = Modifier, color: Color = White, weight: FontWeight = FontWeight.Normal, lines: Int = 1, align: TextAlign = TextAlign.Center) =
@@ -151,14 +163,14 @@ private fun clock(): String {
 
 @Composable
 fun Bibus(ambient: Boolean, close: () -> Unit) {
-    val now = Phone.now
+    val now = Deck.now
     var open by remember { mutableStateOf<Voice?>(null) }
     // se il telefono si allontana e poi torna, ci si riaggancia da soli
     LaunchedEffect(Phone.line) { while (Phone.line != Line.OK) { delay(4000); Phone.find() } }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         when {
             ambient -> Resting(now)
-            Phone.line != Line.OK && (now == null || Phone.line != Line.SEARCHING) -> Lost(Phone.line, close)
+            open == null && !Deck.here && Phone.line != Line.OK && (now == null || Phone.line != Line.SEARCHING) -> Lost(Phone.line, close)
             open != null -> { BackHandler { open = null }; Dismissable({ open = null }) { Songs(open!!) { open = null } } }
             else -> Pages(close) { open = it }
         }
@@ -197,46 +209,57 @@ private fun Pages(close: () -> Unit, open: (Voice) -> Unit) {
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
 private fun Player(focus: FocusRequester, library: () -> Unit) {
-    val now = Phone.now
-    val tint by animateColorAsState(Phone.accent, tween(500), label = "tinta")
+    val now = Deck.now
+    val tint by animateColorAsState(Deck.accent, tween(500), label = "tinta")
     var shown by remember { mutableIntStateOf(0) } // cresce a ogni ritocco del volume
     var volume by remember { mutableStateOf(false) }
     var part by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(shown) { if (shown > 0) { delay(2600); volume = false } }
-    fun turn(by: Int) { volume = true; shown++; now?.let { Phone.volume((Phone.now?.volume ?: it.volume) + by) } }
+    fun turn(by: Int) { volume = true; shown++; now?.let { Deck.volume((Deck.now?.volume ?: it.volume) + by) } }
 
     Box(Modifier.fillMaxSize().onRotaryScrollEvent {
         part += it.verticalScrollPixels / 22f
         val whole = part.toInt(); if (whole != 0) { part -= whole; turn(whole) }
         true
     }.focusRequester(focus).focusable(), Alignment.Center) {
-        Crossfade(Phone.cover, animationSpec = tween(450), label = "copertina") { c ->
+        Crossfade(Deck.cover, animationSpec = tween(450), label = "copertina") { c ->
             if (c != null) Image(c, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         }
         // la copertina resta riconoscibile, le scritte si leggono anche su quelle chiare
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = .62f), .45f to Color.Black.copy(alpha = .58f), 1f to Color.Black.copy(alpha = .86f))))
         Ring(now, tint, volume)
-        Label(clock(), 12.sp, Modifier.align(Alignment.TopCenter).padding(top = 14.dp), Dim, FontWeight.Medium)
+        // da dove esce la musica: si tocca per spostarla
+        Row(Modifier.align(Alignment.TopCenter).press(if (Deck.here) tr("Passa al telefono", "Move to phone") else tr("Passa all’orologio", "Move to watch")) { Deck.move(!Deck.here) }.padding(start = 22.dp, end = 22.dp, top = 11.dp, bottom = 9.dp), Arrangement.spacedBy(5.dp), Alignment.CenterVertically) {
+            Pic(if (Deck.here) Icons.watch else Icons.phone, 13.dp, if (Deck.here) tint else Dim)
+            Label(clock(), 12.sp, color = Dim, weight = FontWeight.Medium)
+        }
 
         Column(Modifier.fillMaxWidth().align(Alignment.TopCenter).padding(top = 38.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Crossfade(volume, animationSpec = tween(160), label = "testa") { v ->
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                     if (v) {
-                        Label("Volume", 13.sp, color = Dim)
+                        Label(if (Deck.here) tr("Volume orologio", "Watch volume") else "Volume", 13.sp, color = Dim)
                         Label("${now?.volume ?: 0}", 24.sp, weight = FontWeight.Bold)
                     } else {
                         Label(now?.title?.ifEmpty { null } ?: tr("Niente in coda", "Nothing queued"), 18.sp, Modifier.padding(horizontal = 32.dp).fillMaxWidth().softEdges().basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1800), weight = FontWeight.Bold)
-                        Label(now?.artist?.ifEmpty { null } ?: tr("Scegli dalla raccolta", "Pick from your library"), 13.sp, Modifier.padding(horizontal = 40.dp).padding(top = 1.dp), Dim)
+                        val p = now?.let { Store.coming[it.id] }
+                        val note = when {
+                            !Deck.here -> null
+                            Here.trouble.isNotEmpty() -> Here.trouble
+                            now != null && now.playing && !now.moving -> tr("Arriva dal telefono", "Coming from your phone") + if (p != null && p > 0) " ${(p * 100).toInt()}%" else "…"
+                            else -> null
+                        }
+                        Label(note ?: now?.artist?.ifEmpty { null } ?: tr("Scegli dalla raccolta", "Pick from your library"), 13.sp, Modifier.padding(horizontal = 38.dp).padding(top = 1.dp), if (note != null) tint else Dim)
                     }
                 }
             }
         }
         Row(Modifier.offset(y = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-            RoundButton(Icons.prev, tr("Precedente", "Previous"), 50.dp, 28.dp) { Phone.ask("prev") }
+            RoundButton(Icons.prev, tr("Precedente", "Previous"), 50.dp, 28.dp) { Deck.prev() }
             val on = now?.playing == true
             val corner by animateFloatAsState(if (on) 22f else 35f, spring(dampingRatio = .55f, stiffness = 380f), label = "forma")
-            RoundButton(if (on) Icons.pause else Icons.play, if (on) tr("Pausa", "Pause") else "Play", 70.dp, 36.dp, Color(0xFF0B0C10), tint, corner.dp) { Phone.toggle() }
-            RoundButton(Icons.next, tr("Successivo", "Next"), 50.dp, 28.dp) { Phone.ask("next") }
+            RoundButton(if (on) Icons.pause else Icons.play, if (on) tr("Pausa", "Pause") else "Play", 70.dp, 36.dp, Color(0xFF0B0C10), tint, corner.dp) { Deck.toggle() }
+            RoundButton(Icons.next, tr("Successivo", "Next"), 50.dp, 28.dp) { Deck.next() }
         }
         Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 22.dp), Arrangement.spacedBy(8.dp), Alignment.Bottom) {
             if (volume) {
@@ -244,7 +267,7 @@ private fun Player(focus: FocusRequester, library: () -> Unit) {
                 RoundButton(Icons.more, tr("Alza", "Raise"), 48.dp, 24.dp, back = White.copy(alpha = .14f)) { turn(5) }
             } else {
                 val liked = now?.liked == true
-                RoundButton(if (liked) Icons.heart else Icons.heartOff, tr("Preferito", "Favorite"), 46.dp, 23.dp, if (liked) tint else White) { Phone.like() }
+                RoundButton(if (liked) Icons.heart else Icons.heartOff, tr("Preferito", "Favorite"), 46.dp, 23.dp, if (liked) tint else White) { Deck.like() }
                 Box(Modifier.offset(y = 6.dp)) { RoundButton(Icons.volume, "Volume", 46.dp, 23.dp) { volume = true; shown++ } }
                 RoundButton(Icons.list, tr("Raccolta", "Library"), 46.dp, 23.dp, onClick = library)
             }
@@ -292,17 +315,18 @@ private fun Rows(focus: FocusRequester, title: String, start: Int = 0, content: 
 }
 
 @Composable
-private fun Entry(title: String, sub: String, on: Boolean = false, pic: ImageVector? = null, onClick: () -> Unit) {
-    val back = if (on) Phone.accent.copy(alpha = .26f) else Panel
+private fun Entry(title: String, sub: String, on: Boolean = false, pic: ImageVector? = null, end: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
+    val back = if (on) Deck.accent.copy(alpha = .26f) else Panel
     Row(
-        Modifier.press(title, onClick).fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(26.dp)).background(back).padding(horizontal = 18.dp, vertical = 8.dp),
+        Modifier.press(title, onClick).fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(26.dp)).background(back).padding(start = 18.dp, end = if (end != null) 5.dp else 18.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (pic != null) { Pic(pic, 21.dp, Phone.accent); Spacer(Modifier.width(12.dp)) }
-        Column {
-            Label(title, 15.sp, color = if (on) Phone.accent else White, weight = FontWeight.SemiBold, align = TextAlign.Start)
+        if (pic != null) { Pic(pic, 21.dp, Deck.accent); Spacer(Modifier.width(12.dp)) }
+        Column(Modifier.weight(1f)) {
+            Label(title, 15.sp, color = if (on) Deck.accent else White, weight = FontWeight.SemiBold, align = TextAlign.Start)
             if (sub.isNotEmpty()) Label(sub, 12.sp, color = Dim, align = TextAlign.Start)
         }
+        end?.invoke()
     }
 }
 
@@ -311,41 +335,95 @@ private fun Hint(text: String) = Label(text, 14.sp, Modifier.padding(horizontal 
 
 @Composable
 private fun Queue(focus: FocusRequester, back: () -> Unit) {
-    val at = (Phone.now?.index ?: 0) - Phone.queueFrom
+    val at = (Deck.now?.index ?: 0) - Deck.queueFrom
     Rows(focus, tr("Coda", "Queue"), if (at > 0) at + 1 else 0) {
-        if (Phone.queue.isEmpty()) item { Hint(tr("La coda è vuota. Scegli qualcosa dalla raccolta.", "The queue is empty. Pick something from your library.")) }
-        itemsIndexed(Phone.queue) { i, r -> Entry(r.title, r.sub, i == at) { Phone.jump(Phone.queueFrom + i); back() } }
+        if (Deck.queue.isEmpty()) item { Hint(tr("La coda è vuota. Scegli qualcosa dalla raccolta.", "The queue is empty. Pick something from your library.")) }
+        itemsIndexed(Deck.queue) { i, r -> Entry(r.title, r.sub, i == at) { Deck.jump(Deck.queueFrom + i); back() } }
     }
 }
 
+/** Sull'orologio c'e', sta arrivando, o si puo' scaricare. */
+@Composable
+private fun Keep(v: Voice) {
+    val p = Store.coming[v.id]; val kept = Store.songs[v.id]?.keep == true
+    var sure by remember(v.id) { mutableStateOf(false) }
+    LaunchedEffect(sure) { if (sure) { delay(2500); sure = false } }
+    when {
+        kept || p != null && sure -> RoundButton(if (sure) Icons.bin else Icons.done, if (sure) tr("Conferma: togli", "Confirm: remove") else tr("Sull’orologio", "On the watch"), 38.dp, 19.dp, if (sure) Color(0xFFFF9C94) else Deck.accent) { if (sure) Store.remove(v.id); sure = !sure }
+        p != null -> Box(Modifier.press(tr("In arrivo", "Downloading")) { sure = true }.size(38.dp), Alignment.Center) {
+            val tint = Deck.accent
+            Canvas(Modifier.size(20.dp)) { drawArc(White.copy(alpha = .2f), 0f, 360f, false, style = Stroke(2.5.dp.toPx())); if (p > 0) drawArc(tint, -90f, 360f * p, false, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round)) }
+        }
+        else -> RoundButton(Icons.down, tr("Scarica sull’orologio", "Download to watch"), 38.dp, 19.dp, Dim) { Store.download(listOf(v)) }
+    }
+}
+
+private fun megabytes(b: Long) = if (b < 1_000_000_000) "${(b / 1_000_000).coerceAtLeast(if (b > 0) 1 else 0)} MB" else String.format(Locale.getDefault(), "%.1f GB", b / 1e9)
+private fun count(n: Int) = if (n == 1) tr("1 brano", "1 track") else "$n " + tr("brani", "tracks")
+
 @Composable
 private fun Library(focus: FocusRequester, open: (Voice) -> Unit) {
-    val all = Phone.lists["radice"]
-    LaunchedEffect(Unit) { if (all == null) Phone.want("radice") }
+    val all = Phone.lists["radice"]; val line = Phone.line == Line.OK
+    LaunchedEffect(line) { if (line && all == null) Phone.want("radice") }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val q = r.data?.let { RemoteInput.getResultsFromIntent(it) }?.getCharSequence("q")?.toString()?.trim().orEmpty()
+        if (q.isNotEmpty()) open(Voice("cerca/$q", q, ""))
+    }
+    val kept = Store.kept; val waiting = Store.coming.size
     Rows(focus, tr("Raccolta", "Library")) {
-        if (all == null) item { Hint(tr("Carico…", "Loading…")) }
-        itemsIndexed(all.orEmpty()) { _, r ->
-            val name = when (r.id) { "preferiti" -> tr("Preferiti", "Favorites"); "libreria" -> tr("Scaricati", "Downloaded"); else -> r.title }
+        item {
+            Row(Modifier.clip(RoundedCornerShape(24.dp)).background(Panel).padding(3.dp)) {
+                for ((h, v, n) in listOf(Triple(false, Icons.phone, tr("Telefono", "Phone")), Triple(true, Icons.watch, tr("Orologio", "Watch")))) {
+                    val on = Deck.here == h; val ink = if (on) Color(0xFF0B0C10) else Dim
+                    Row(Modifier.press(tr("Suona su: ", "Play on: ") + n) { Deck.move(h) }.clip(RoundedCornerShape(21.dp)).background(if (on) Deck.accent else Color.Transparent).padding(horizontal = 12.dp, vertical = 11.dp), Arrangement.spacedBy(5.dp), Alignment.CenterVertically) {
+                        Pic(v, 15.dp, ink); Label(n, 13.sp, color = ink, weight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+        if (line) item { Entry(tr("Cerca", "Search"), "", pic = Icons.search) { ask.launch(searchIntent()) } }
+        if (kept.isNotEmpty() || waiting > 0) item {
+            Entry(tr("Sull’orologio", "On the watch"), listOfNotNull(if (kept.isNotEmpty()) count(kept.size) + " · " + megabytes(Store.size) else null, if (waiting > 0) tr("$waiting in arrivo", "$waiting coming") else null).joinToString(" · "), pic = Icons.watch) { open(Voice("qui", tr("Sull’orologio", "On the watch"), "")) }
+        }
+        if (Store.trouble.isNotEmpty()) item { Hint(Store.trouble) }
+        if (!line) item { Hint(tr("Telefono lontano: puoi ascoltare i brani scaricati qui.", "Phone out of reach: you can play tracks downloaded here.")) }
+        else if (all == null) item { Hint(tr("Carico…", "Loading…")) }
+        if (line) itemsIndexed(all.orEmpty()) { _, r ->
+            val name = when (r.id) { "preferiti" -> tr("Preferiti", "Favorites"); "libreria" -> tr("Sul telefono", "On the phone"); else -> r.title }
             val n = r.sub.toIntOrNull() ?: -1
-            Entry(name, if (n < 0) "" else if (n == 1) tr("1 brano", "1 track") else "$n " + tr("brani", "tracks"), pic = when (r.id) { "preferiti" -> Icons.heart; "libreria" -> Icons.down; else -> Icons.list }) { open(Voice(r.id, name, "")) }
+            Entry(name, if (n < 0) "" else count(n), pic = when (r.id) { "preferiti" -> Icons.heart; "libreria" -> Icons.down; else -> Icons.list }) { open(Voice(r.id, name, "")) }
         }
     }
+}
+
+/** Voce o tastiera dell'orologio. */
+private fun searchIntent(): Intent {
+    val i = RemoteInputIntentHelper.createActionRemoteInputIntent()
+    RemoteInputIntentHelper.putRemoteInputsExtra(i, listOf(RemoteInput.Builder("q").setLabel(tr("Titolo o artista", "Title or artist")).wearableExtender { setEmojisAllowed(false); setInputActionType(EditorInfo.IME_ACTION_SEARCH) }.build()))
+    return i
 }
 
 @Composable
 private fun Songs(list: Voice, close: () -> Unit) {
     val focus = remember { FocusRequester() }
-    val all = Phone.lists[list.id]
-    LaunchedEffect(list.id) { Phone.want(list.id); try { focus.requestFocus() } catch (_: Throwable) {} }
+    val mine = list.id == "qui"; val found = list.id.startsWith("cerca/")
+    // quelli scaricati e quelli in arrivo stanno sull'orologio, gli altri elenchi li da' il telefono
+    val all = if (mine) Store.kept.map { it.song } + remember(Store.coming.size) { Store.queued() } else Phone.lists[list.id]
+    LaunchedEffect(list.id) { if (!mine) Phone.want(list.id); try { focus.requestFocus() } catch (_: Throwable) {} }
     Rows(focus, list.title) {
-        if (all == null) item { Hint(tr("Carico…", "Loading…")) }
-        else if (all.isEmpty()) item { Hint(tr("Qui non c’è ancora nulla.", "Nothing here yet.")) }
-        else item {
-            Row(Modifier.press(tr("Casuale", "Shuffle")) { Phone.play(list.id, "", true); close() }.heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp)).background(Phone.accent).padding(horizontal = 22.dp), Arrangement.Center, Alignment.CenterVertically) {
-                Pic(Icons.mix, 20.dp, Color(0xFF0B0C10)); Spacer(Modifier.width(8.dp)); Label(tr("Casuale", "Shuffle"), 15.sp, color = Color(0xFF0B0C10), weight = FontWeight.Bold)
+        if (all == null) item { Hint(if (found) tr("Cerco…", "Searching…") else tr("Carico…", "Loading…")) }
+        else if (all.isEmpty()) item { Hint(if (found) tr("Nessun risultato.", "No results.") else tr("Qui non c’è ancora nulla.", "Nothing here yet.")) }
+        else if (!found) item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.press(tr("Casuale", "Shuffle")) { if (mine && !Deck.here) Deck.choose(true); Deck.play(list, all, "", true); close() }.heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp)).background(Deck.accent).padding(horizontal = 18.dp), Arrangement.Center, Alignment.CenterVertically) {
+                    Pic(Icons.mix, 20.dp, Color(0xFF0B0C10)); Spacer(Modifier.width(8.dp)); Label(tr("Casuale", "Shuffle"), 15.sp, color = Color(0xFF0B0C10), weight = FontWeight.Bold)
+                }
+                val left = if (mine) emptyList() else all.filter { Store.songs[it.id]?.keep != true && it.id !in Store.coming }
+                if (left.isNotEmpty()) RoundButton(Icons.down, tr("Scarica tutti sull’orologio", "Download all to watch"), 48.dp, 23.dp, back = Panel) { Store.download(left) }
+                else if (Store.coming.isNotEmpty()) RoundButton(Icons.bin, tr("Annulla i download", "Cancel downloads"), 48.dp, 22.dp, back = Panel) { Store.cancelAll() }
             }
         }
-        itemsIndexed(all.orEmpty()) { _, r -> Entry(r.title, r.sub, r.id == Phone.now?.id) { Phone.play(list.id, r.id); close() } }
+        itemsIndexed(all.orEmpty()) { _, r -> Entry(r.title, r.sub, r.id == Deck.now?.id, end = { Keep(r) }) { if (mine && !Deck.here) Deck.choose(true); Deck.play(list, all.orEmpty(), r.id); close() } }
     }
 }
 
@@ -353,12 +431,13 @@ private fun Songs(list: Voice, close: () -> Unit) {
 @Composable
 private fun Lost(line: Line, close: () -> Unit) = Dismissable(close) {
     Column(Modifier.fillMaxSize().padding(horizontal = 26.dp), Arrangement.Center, Alignment.CenterHorizontally) {
-        Image(painterResource(R.drawable.ic_bibus_fg), null, Modifier.size(84.dp))
+        Image(painterResource(R.drawable.ic_bibus_fg), null, Modifier.size(if (Store.kept.isEmpty()) 84.dp else 56.dp))
         when (line) {
             Line.SEARCHING -> Label(tr("Cerco il telefono…", "Looking for your phone…"), 15.sp)
             Line.NO_APP -> { Label(tr("Bibus non risponde", "Bibus isn’t answering"), 16.sp, weight = FontWeight.Bold, lines = 2); Label(tr("Apri Bibus sul telefono: mi collego da solo", "Open Bibus on your phone: I’ll connect on my own"), 13.sp, Modifier.padding(top = 4.dp), Dim, lines = 2); if (Phone.report.isNotEmpty()) Label(Phone.report, 11.sp, Modifier.padding(top = 6.dp), Color(0xFF777B88), lines = 2) }
             else -> { Label(tr("Telefono non collegato", "Phone not connected"), 16.sp, weight = FontWeight.Bold, lines = 2); Label(tr("Controlla il Bluetooth: mi ricollego da solo", "Check Bluetooth: I’ll reconnect on my own"), 13.sp, Modifier.padding(top = 4.dp), Dim, lines = 3) }
         }
+        if (line != Line.SEARCHING && Store.kept.isNotEmpty()) Row(Modifier.padding(top = 10.dp).press(tr("Ascolta dall’orologio", "Play from the watch")) { Deck.choose(true) }.clip(RoundedCornerShape(22.dp)).background(Deck.accent).padding(horizontal = 18.dp, vertical = 11.dp)) { Label(tr("Ascolta dall’orologio", "Play from watch"), 13.sp, color = Color(0xFF0B0C10), weight = FontWeight.Bold) }
     }
 }
 

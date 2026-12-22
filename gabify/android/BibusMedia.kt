@@ -23,6 +23,8 @@ object BibusMedia {
     @Volatile var webView: WebView? = null
     @Volatile var activity: Activity? = null
     @Volatile var expanded = false
+    /** Usato solo dalla build di prova. */
+    var appForTest: Context? = null
     var onExpanded: ((Boolean) -> Unit)? = null
     private val main = Handler(Looper.getMainLooper())
     private var link: ListenableFuture<MediaController>? = null

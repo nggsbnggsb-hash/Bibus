@@ -134,9 +134,9 @@ object Watch {
         }
         val from = (p.currentMediaItemIndex - 40).coerceAtLeast(0)
         val names = JSONArray()
-        for (i in from until minOf(p.mediaItemCount, from + 160)) {
+        for (i in from until minOf(p.mediaItemCount, from + 140)) {
             val q = p.getMediaItemAt(i).mediaMetadata
-            names.put(JSONArray().put(q.title?.toString() ?: "").put(q.artist?.toString() ?: ""))
+            Engine.track(p.getMediaItemAt(i))?.let { names.put(row(it)) } ?: names.put(JSONArray().put("").put(q.title?.toString() ?: "").put(q.artist?.toString() ?: ""))
         }
         val q = JSONObject().put("from", from).put("items", names).toString()
         if (q != lastQueue) { lastQueue = q; spy?.invoke(QUEUE, q); put(QUEUE) { putString("s", q) } }
@@ -150,7 +150,7 @@ object Watch {
     }
 
     /** Quadrata, grande quanto lo schermo dell'orologio, senza le bande dei video. */
-    private fun square(b: ByteArray): ByteArray? {
+    fun square(b: ByteArray): ByteArray? {
         val src = BitmapFactory.decodeByteArray(b, 0, b.size) ?: return null
         val n = minOf(src.width, src.height)
         val cut = Bitmap.createBitmap(src, (src.width - n) / 2, (src.height - n) / 2, n, n)
@@ -192,10 +192,25 @@ object Watch {
                     try { audio.setStreamVolume(AudioManager.STREAM_MUSIC, (o.optInt("v").coerceIn(0, 100) * max / 100f).roundToInt(), 0) } catch (_: Throwable) {}
                     changed()
                 }
+                "manda" -> Sender.add(app, from, o)
+                "pausa" -> p.pause()
+                "cuore" -> Engine.work.execute { o.optJSONArray("t")?.let { full(it) }?.let { t -> try { Core.ask("like", "track" to t); Engine.readLikes(); BibusMedia.send("likes"); answer(from, "preferiti") } catch (_: Throwable) {} } }
+                "porta" -> Engine.work.execute { // l'ascolto passa dall'orologio al telefono
+                    val a = o.optJSONArray("t") ?: return@execute
+                    val at = o.optInt("i"); val want = a.optJSONArray(at)?.optString(0)
+                    val all = (0 until a.length()).mapNotNull { a.optJSONArray(it)?.let { r -> full(r) } }
+                    val i = all.indexOfFirst { it.optString("id") == want }
+                    if (i >= 0) Engine.main.post { withService { Engine.load(all, i, o.optLong("p"), true); Engine.rev++ } }
+                }
                 "lista" -> Engine.work.execute { answer(from, o.optString("l")) }
                 "suona" -> Engine.work.execute {
                     val all = try { tracks(o.optString("l")) } catch (_: Throwable) { emptyList() }
                     if (all.isEmpty()) return@execute
+                    if (o.optString("l").startsWith("cerca/")) { // un risultato di ricerca: quel brano, poi ci pensa la radio
+                        val t = all.firstOrNull { it.optString("id") == o.optString("id") } ?: return@execute
+                        Engine.main.post { withService { Engine.load(listOf(t), 0, 0, true); Engine.rev++ } }
+                        return@execute
+                    }
                     val mix = o.optBoolean("mix")
                     val i = all.indexOfFirst { it.optString("id") == o.optString("id") }.let { if (it >= 0) it else 0 }
                     Engine.main.post { withService { Engine.load(if (mix) all.shuffled() else all, if (mix) 0 else i, 0, true); Engine.rev++ } }
@@ -214,8 +229,26 @@ object Watch {
         l == "libreria" -> Core.tracks("library")
         l == "preferiti" -> Core.list(lists().optJSONArray("Preferiti")).asReversed()
         l.startsWith("playlist/") -> Core.list(lists().optJSONArray(l.removePrefix("playlist/")))
+        l.startsWith("cerca/") -> Core.tracks("search", "query" to l.removePrefix("cerca/"))
+        l.startsWith("radio/") -> Core.tracks("radio", "id" to l.removePrefix("radio/"))
         else -> emptyList()
+    }.also { all -> if (known.size > 3000) known.clear(); all.forEach { if (it.optString("source") == "youtube") known[it.optString("id")] = it } }
+
+    /** Un brano come lo capisce l'orologio: id, titolo, artista, secondi, y (YouTube) o l (file del telefono). */
+    private fun row(t: JSONObject) = JSONArray().put(t.optString("id")).put(t.optString("title").take(80)).put(t.optString("artist").take(60))
+        .put(t.optInt("duration")).put(if (t.optString("source") == "local") "l" else "y")
+
+    /** Da un brano dell'orologio a uno del telefono; i file si accettano solo se sono nella libreria. */
+    fun full(a: JSONArray): JSONObject? {
+        val id = a.optString(0)
+        if (a.optString(4) == "l") return Core.tracks("library").firstOrNull { it.optString("id") == id }
+        if (!Regex("[A-Za-z0-9_-]{11}").matches(id)) return null
+        return known[id] ?: JSONObject().put("id", id).put("source", "youtube").put("title", a.optString(1)).put("artist", a.optString(2)).put("album", "").put("duration", a.optInt(3))
+            .put("quality", "YouTube Music").put("cover", "https://i.ytimg.com/vi/$id/hqdefault.jpg")
     }
+
+    /** I brani visti di recente, con copertina giusta e tutto il resto. */
+    private val known = java.util.concurrent.ConcurrentHashMap<String, JSONObject>()
 
     /** Elenchi per l'orologio: `radice` da' le raccolte, le altre i brani (un messaggio sta sotto i 100 KB). */
     private fun answer(node: String, l: String) {
@@ -226,7 +259,7 @@ object Watch {
                 items.put(JSONArray().put("preferiti").put("").put(all.optJSONArray("Preferiti")?.length() ?: 0))
                 items.put(JSONArray().put("libreria").put("").put(-1))
                 all.keys().asSequence().filter { it != "Preferiti" }.sortedBy { it.lowercase() }.take(80).forEach { items.put(JSONArray().put("playlist/$it").put(it).put(all.optJSONArray(it)?.length() ?: 0)) }
-            } else tracks(l).take(300).forEach { items.put(JSONArray().put(it.optString("id")).put(it.optString("title").take(80)).put(it.optString("artist").take(60))) }
+            } else tracks(l).take(300).forEach { items.put(row(it)) }
         } catch (_: Throwable) {}
         val text = JSONObject().put("l", l).put("items", items).toString()
         spy?.invoke(LIST, text)
@@ -245,4 +278,76 @@ class BibusWatchService : WearableListenerService() {
         Engine.init(applicationContext)
         Watch.command(e.sourceNodeId, String(e.data))
     }
+}
+
+/**
+ * Manda i brani all'orologio, uno alla volta: un'intestazione JSON, la copertina, poi l'audio cosi' com'e' (nessuna ricodifica).
+ * L'orologio puo' iniziare a suonare mentre il resto arriva.
+ */
+@UnstableApi
+object Sender {
+    private val line = java.util.concurrent.Executors.newSingleThreadExecutor()
+    val busy = java.util.concurrent.atomic.AtomicInteger()
+    @Volatile var onIdle: (() -> Unit)? = null
+    @Volatile private var newest = 0L
+
+    fun add(app: Context, node: String, o: JSONObject) {
+        val ask = o.optLong("n"); newest = ask // l'orologio chiede un brano per volta: una domanda nuova annulla la vecchia
+        busy.incrementAndGet()
+        try { androidx.core.content.ContextCompat.startForegroundService(app, android.content.Intent(app, BibusSendService::class.java)) } catch (_: Throwable) {}
+        line.execute {
+            try { if (ask == newest) send(app, node, ask, o.optJSONArray("t") ?: JSONArray()) } catch (e: Throwable) { android.util.Log.w("Bibus", "invio all'orologio", e) }
+            finally { if (busy.decrementAndGet() == 0) onIdle?.invoke() }
+        }
+    }
+
+    private fun send(app: Context, node: String, ask: Long, t: JSONArray) {
+        val c = Wearable.getChannelClient(app)
+        val ch = com.google.android.gms.tasks.Tasks.await(c.openChannel(node, "/bibus/brano/$ask"), 20, java.util.concurrent.TimeUnit.SECONDS)
+        try {
+            com.google.android.gms.tasks.Tasks.await(c.getOutputStream(ch), 20, java.util.concurrent.TimeUnit.SECONDS).use { write(app, t, it) { ask != newest } }
+        } finally { try { c.close(ch) } catch (_: Throwable) {} }
+    }
+
+    fun write(app: Context, a: JSONArray, to: java.io.OutputStream, stop: () -> Boolean = { false }) {
+        val out = java.io.DataOutputStream(to.buffered(32 * 1024))
+        fun head(o: JSONObject) { val b = o.toString().toByteArray(); out.writeInt(b.size); out.write(b) }
+        try {
+            val t = Watch.full(a) ?: throw java.io.IOException("brano non trovato")
+            val pic = try { Engine.art(t)?.let { u -> app.contentResolver.openInputStream(u)!!.use { Watch.square(it.readBytes()) } } } catch (_: Throwable) { null } ?: ByteArray(0)
+            val file: java.io.File?; var http: java.net.HttpURLConnection? = null
+            if (t.optString("source") == "local") file = java.io.File(t.optString("id")) else {
+                val r = Core.ask("open", "id" to t.optString("id"), "again" to false) as JSONObject
+                file = if (r.has("file")) java.io.File(r.getString("file")) else null
+                if (file == null) http = (java.net.URL(r.getString("url")).openConnection() as java.net.HttpURLConnection).apply { connectTimeout = 10_000; readTimeout = 30_000 }
+            }
+            val size = file?.length() ?: http!!.let { if (it.responseCode !in 200..299) throw java.io.IOException("YouTube: risposta ${it.responseCode}"); it.contentLengthLong }
+            (file?.inputStream() ?: http!!.inputStream).use { input ->
+                head(JSONObject().put("size", size).put("cover", pic.size).put("title", t.optString("title")).put("artist", t.optString("artist")).put("duration", t.optInt("duration")))
+                out.write(pic); out.flush()
+                val buf = ByteArray(32 * 1024)
+                while (!stop()) { val n = input.read(buf); if (n < 0) break; out.write(buf, 0, n) }
+            }
+        } catch (e: java.io.IOException) { try { head(JSONObject().put("err", e.message ?: "errore")) } catch (_: Throwable) {} }
+        out.flush()
+    }
+}
+
+/** Tiene sveglio Bibus mentre manda i brani. */
+@UnstableApi
+class BibusSendService : android.app.Service() {
+    override fun onBind(i: android.content.Intent?) = null
+    override fun onStartCommand(i: android.content.Intent?, flags: Int, id: Int): Int {
+        val nm = getSystemService(android.app.NotificationManager::class.java)
+        val it = BibusMedia.language(this) != "en"
+        nm.createNotificationChannel(android.app.NotificationChannel("orologio", if (it) "Orologio" else "Watch", android.app.NotificationManager.IMPORTANCE_LOW))
+        val n = androidx.core.app.NotificationCompat.Builder(this, "orologio").setSmallIcon(R.drawable.ic_bibus_note).setOngoing(true)
+            .setContentTitle(if (it) "Mando la musica all’orologio" else "Sending music to your watch").build()
+        try { androidx.core.app.ServiceCompat.startForeground(this, 41, n, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) } catch (_: Throwable) { stopSelf(); return START_NOT_STICKY }
+        // un attimo di pazienza: tra un brano e l'altro la coda e' vuota solo per poco
+        Sender.onIdle = { Engine.main.postDelayed({ if (Sender.busy.get() == 0) stopSelf() }, 8000) }
+        if (Sender.busy.get() == 0) Sender.onIdle?.invoke()
+        return START_NOT_STICKY
+    }
+    override fun onTimeout(startId: Int, fgsType: Int) = stopSelf()
 }

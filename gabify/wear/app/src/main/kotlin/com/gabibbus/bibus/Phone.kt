@@ -21,6 +21,7 @@ import com.google.android.gms.wearable.DataItem
 import com.google.android.gms.wearable.DataMapItem
 import com.google.android.gms.wearable.MessageClient
 import com.google.android.gms.wearable.Wearable
+import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.Executors
 
@@ -34,7 +35,11 @@ data class Now(
         return (position + gone).coerceAtMost(if (duration > 0) duration else Long.MAX_VALUE)
     }
 }
-data class Voice(val id: String, val title: String, val sub: String)
+/** Una riga: brano (con durata e provenienza: y YouTube, l file del telefono) o raccolta. */
+data class Voice(val id: String, val title: String, val sub: String, val seconds: Int = 0, val from: String = "") {
+    fun json(): JSONArray = JSONArray().put(id).put(title).put(sub).put(seconds).put(from)
+    companion object { fun of(r: JSONArray) = Voice(r.optString(0), r.optString(1), r.optString(2), r.optInt(3), r.optString(4)) }
+}
 enum class Line { SEARCHING, OK, NO_PHONE, NO_APP }
 
 /** Tutto cio' che si sa del telefono (l'altra meta' e' android/Watch.kt). Si legge e si scrive dal thread principale. */
@@ -45,19 +50,22 @@ object Phone : DataClient.OnDataChangedListener, MessageClient.OnMessageReceived
     var queue by mutableStateOf<List<Voice>>(emptyList())
     var queueFrom by mutableStateOf(0)
     var line by mutableStateOf(Line.SEARCHING)
+    var likes by mutableStateOf<Set<String>>(emptySet())
     val lists = androidx.compose.runtime.mutableStateMapOf<String, List<Voice>>()
 
     private val main = Handler(Looper.getMainLooper())
     private val work = Executors.newSingleThreadExecutor()
-    private var app: Context? = null
-    private var node: String? = null
+    var app: Context? = null; private set
+    @Volatile var node: String? = null; private set
     private var coverId = ""
+    private var opened = false
     /** Le prove automatiche mettono qui un finto telefono. */
     var fake: ((JSONObject) -> Unit)? = null
 
     fun open(ctx: Context) {
         app = ctx.applicationContext
-        if (fake != null) return
+        if (fake != null || opened) return
+        opened = true
         try {
             Wearable.getDataClient(ctx).addListener(this)
             Wearable.getMessageClient(ctx).addListener(this)
@@ -70,7 +78,8 @@ object Phone : DataClient.OnDataChangedListener, MessageClient.OnMessageReceived
 
     fun close() {
         val c = app ?: return
-        if (fake != null) return
+        if (fake != null || !opened) return
+        opened = false
         try {
             Wearable.getDataClient(c).removeListener(this); Wearable.getMessageClient(c).removeListener(this); Wearable.getCapabilityClient(c).removeListener(this)
         } catch (_: Throwable) {}
@@ -85,7 +94,7 @@ object Phone : DataClient.OnDataChangedListener, MessageClient.OnMessageReceived
         heard = System.currentTimeMillis()
         main.post {
             node = from
-            if (line != Line.OK) { line = Line.OK; if (lists["radice"] == null) want("radice") }
+            if (line != Line.OK) { line = Line.OK; Store.go(); if (lists["radice"] == null) { want("radice"); want("preferiti") } }
         }
     }
 
@@ -107,7 +116,7 @@ object Phone : DataClient.OnDataChangedListener, MessageClient.OnMessageReceived
                     if (near.isEmpty()) Line.NO_PHONE else if (System.currentTimeMillis() - heard < 6000) Line.OK else Line.NO_APP
                 }
             } catch (e: Throwable) { report = (e.cause?.message ?: e.message ?: "").take(80); Line.NO_PHONE }
-            main.post { line = r; if (r == Line.OK) { ask("ciao"); if (lists["radice"] == null) want("radice") } }
+            main.post { line = r; if (r == Line.OK) { Store.go(); ask("ciao"); want("preferiti"); if (lists["radice"] == null) want("radice") } }
         }
     }
 
@@ -151,13 +160,13 @@ object Phone : DataClient.OnDataChangedListener, MessageClient.OnMessageReceived
     fun queueText(text: String) {
         val o = JSONObject(text); val a = o.getJSONArray("items")
         queueFrom = o.optInt("from")
-        queue = List(a.length()) { val r = a.getJSONArray(it); Voice("${queueFrom + it}", r.getString(0), r.getString(1)) }
+        queue = List(a.length()) { Voice.of(a.getJSONArray(it)) }
     }
 
     fun list(text: String) {
         val o = JSONObject(text); val a = o.getJSONArray("items")
-        val rows = List(a.length()) { val r = a.getJSONArray(it); Voice(r.getString(0), r.getString(1), r.getString(2)) }
-        main.post { lists[o.getString("l")] = rows }
+        val rows = List(a.length()) { Voice.of(a.getJSONArray(it)) }
+        main.post { val l = o.getString("l"); lists[l] = rows; if (l == "preferiti") likes = rows.map { it.id }.toSet(); if (l.startsWith("radio/")) Here.radio(l.removePrefix("radio/"), rows) }
     }
 
     fun picture(id: String, b: Bitmap) {
@@ -166,7 +175,7 @@ object Phone : DataClient.OnDataChangedListener, MessageClient.OnMessageReceived
     }
 
     /** La tinta piu' viva della copertina, schiarita quanto basta per leggersi sul nero. */
-    private fun dominant(b: Bitmap): Color {
+    fun dominant(b: Bitmap): Color {
         val s = Bitmap.createScaledBitmap(b, 24, 24, true)
         val weight = FloatArray(12); val sum = Array(12) { FloatArray(3) }; val hsv = FloatArray(3)
         for (y in 0 until 24) for (x in 0 until 24) {

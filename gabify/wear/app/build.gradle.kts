@@ -39,5 +39,8 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.wear.compose:compose-foundation:1.6.0")
     implementation("androidx.wear:wear:1.3.0")
+    implementation("androidx.wear:wear-input:1.1.0")
+    implementation("androidx.media3:media3-exoplayer:1.8.0")
+    implementation("androidx.media3:media3-session:1.8.0")
     implementation("com.google.android.gms:play-services-wearable:19.0.0")
 }

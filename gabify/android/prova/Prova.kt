@@ -53,7 +53,7 @@ class Prova : BroadcastReceiver() {
                 // si torna ai brani locali: l'interfaccia, aprendosi, deve trovarli in riproduzione
                 ui { b.setMediaItem(MediaItem.Builder().setMediaId(lib[1 % lib.size].mediaId).build()); b.prepare(); b.play() }; Thread.sleep(2000)
                 log("di nuovo " + ui { "${b.isPlaying} titolo=${b.mediaMetadata.title}" })
-                orologio { j -> ui(j) }
+                BibusMedia.appForTest = app; orologio { j -> ui(j) }
                 qualita(app) { j -> ui(j) }
                 ui { b.setMediaItem(MediaItem.Builder().setMediaId(lib[1 % lib.size].mediaId).build()); b.prepare(); b.play() }; Thread.sleep(1500)
             } catch (e: Throwable) { log("ERRORE $e"); Log.e("PROVA", "traccia", e) }
@@ -91,6 +91,12 @@ class Prova : BroadcastReceiver() {
         dico("""{"c":"suona","l":"libreria","id":"","mix":true}"""); dico("""{"c":"jump","v":0}""")
         ui { log("orologio fine suona=${Engine.player.isPlaying} indice=${Engine.player.currentMediaItemIndex} coda=${Engine.player.mediaItemCount}") }
         ui { Engine.player.shuffleModeEnabled = false }
+        val b = java.io.ByteArrayOutputStream()
+        val t = Core.tracks("library").first { it.optString("title") == "Brano 2" }
+        Sender.write(BibusMedia.appForTest!!, org.json.JSONArray().put(t.optString("id")).put("").put("").put(60).put("l"), b)
+        val d = java.io.DataInputStream(b.toByteArray().inputStream()); val h = ByteArray(d.readInt()); d.readFully(h); val o = org.json.JSONObject(String(h))
+        log("invio $o resto=${d.available()} giusto=${d.available() == o.getInt("size") + o.getInt("cover")} file=${java.io.File(t.optString("id")).length()}")
+        val x = java.io.ByteArrayOutputStream(); Sender.write(BibusMedia.appForTest!!, org.json.JSONArray().put("/data/data/altro").put("").put("").put(1).put("l"), x); log("invio vietato: " + String(x.toByteArray()).drop(4))
         Watch.spy = null; Watch.quiet()
     }
 }
