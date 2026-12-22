@@ -56,6 +56,7 @@ object Engine {
         if (::app.isInitialized) return
         app = ctx.applicationContext
         Core.attach(app)
+        main.post { try { Watch.init(app) } catch (_: Throwable) {} }
         work.execute { try { Core.base; readLikes(); readOptions() } catch (_: Throwable) {} }
     }
 
@@ -205,7 +206,7 @@ object Engine {
 
     fun readLikes() {
         likes = Core.list(Core.settings().optJSONObject("playlists")?.optJSONArray("Preferiti")).map { it.optString("id") }.toSet()
-        main.post { onLikes?.invoke() }
+        main.post { onLikes?.invoke(); Watch.changed() }
     }
 
     fun toggleLike() {
@@ -229,6 +230,7 @@ object Engine {
             .put("shuffle", p.shuffleModeEnabled).put("repeat", p.repeatMode)
             .put("error", error ?: JSONObject.NULL).toString()
         BibusMedia.send("state", snapshot)
+        Watch.changed()
     }
     fun state() = snapshot
     fun queue() = queueText

@@ -10,14 +10,14 @@ main = mains[0]
 pkg = re.search(r"^package\s+(\S+)", main.read_text(), re.M).group(1)
 print("package:", pkg, "->", main.parent)
 
-for name in ("BibusMedia", "BibusMediaService", "Engine", "Core", "Sound", "BibusArt"):
+for name in ("BibusMedia", "BibusMediaService", "Engine", "Core", "Sound", "BibusArt", "Watch"):
     (main.parent / (name + ".kt")).write_text((here / (name + ".kt")).read_text().replace("__PACKAGE__", pkg))
 main.write_text((here / "MainActivity.kt.tpl").read_text().replace("__PACKAGE__", pkg))
 
 mf = gen / "AndroidManifest.xml"
 x = mf.read_text()
 perms = ""
-for p in ("FOREGROUND_SERVICE", "FOREGROUND_SERVICE_MEDIA_PLAYBACK", "POST_NOTIFICATIONS", "WAKE_LOCK", "ACCESS_LOCAL_NETWORK"):
+for p in ("FOREGROUND_SERVICE", "FOREGROUND_SERVICE_MEDIA_PLAYBACK", "POST_NOTIFICATIONS", "WAKE_LOCK", "ACCESS_LOCAL_NETWORK", "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"):
     if p not in x:
         perms += f'    <uses-permission android:name="android.permission.{p}" />\n'
 x = x.replace('<uses-permission android:name="android.permission.INTERNET" />',
@@ -34,6 +34,12 @@ if "BibusMediaService" not in x:
                 <action android:name="android.intent.action.MEDIA_BUTTON" />
             </intent-filter>
         </receiver>
+        <service android:name="{pkg}.BibusWatchService" android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
+                <data android:scheme="wear" android:host="*" android:pathPrefix="/bibus/cmd" />
+            </intent-filter>
+        </service>
         <provider android:name="{pkg}.BibusArt" android:authorities="{pkg}.art" android:exported="true" />
         <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />
 """
@@ -41,6 +47,10 @@ if "BibusMediaService" not in x:
 mf.write_text(x)
 assert "BibusMediaService" in x and "FOREGROUND_SERVICE_MEDIA_PLAYBACK" in x
 print("manifest ok")
+
+# l'orologio riconosce il telefono da questa parola
+(gen / "res/values").mkdir(parents=True, exist_ok=True)
+(gen / "res/values/wear.xml").write_text('<?xml version="1.0" encoding="utf-8"?>\n<resources><string-array name="android_wear_capabilities"><item>bibus_telefono</item></string-array></resources>\n')
 
 # Android Auto e icone di notifica e catalogo
 (gen / "res/xml").mkdir(parents=True, exist_ok=True)
@@ -58,7 +68,7 @@ for name, path in {
 gradle = gen.parent.parent / "build.gradle.kts"
 g = gradle.read_text()
 if "media3" not in g:
-    g = g.replace("dependencies {", 'dependencies {\n    implementation("androidx.media3:media3-exoplayer:1.8.0")\n    implementation("androidx.media3:media3-session:1.8.0")', 1)
+    g = g.replace("dependencies {", 'dependencies {\n    implementation("androidx.media3:media3-exoplayer:1.8.0")\n    implementation("androidx.media3:media3-session:1.8.0")\n    implementation("com.google.android.gms:play-services-wearable:19.0.0")', 1)
     gradle.write_text(g)
 assert "media3-session" in g
 print("auto ok")

@@ -53,6 +53,7 @@ class Prova : BroadcastReceiver() {
                 // si torna ai brani locali: l'interfaccia, aprendosi, deve trovarli in riproduzione
                 ui { b.setMediaItem(MediaItem.Builder().setMediaId(lib[1 % lib.size].mediaId).build()); b.prepare(); b.play() }; Thread.sleep(2000)
                 log("di nuovo " + ui { "${b.isPlaying} titolo=${b.mediaMetadata.title}" })
+                orologio { j -> ui(j) }
                 qualita(app) { j -> ui(j) }
                 ui { b.setMediaItem(MediaItem.Builder().setMediaId(lib[1 % lib.size].mediaId).build()); b.prepare(); b.play() }; Thread.sleep(1500)
             } catch (e: Throwable) { log("ERRORE $e"); Log.e("PROVA", "traccia", e) }
@@ -79,5 +80,17 @@ class Prova : BroadcastReceiver() {
         giro("d", piatto, "qd.m4a")
         giro("e", """{"eqOn":true,"listen":false,"eq":[0,0,0,0,0,6,0,0,0,0]}""", "qb.flac")
         ui { Engine.options(org.json.JSONObject(piatto)) }
+    }
+
+    /** Comandi come se arrivassero dall'orologio, e cio' che gli verrebbe risposto. */
+    private fun orologio(ui: (() -> Unit) -> Unit) {
+        Watch.spy = { p, t -> log("orologio $p ${t.take(330)}") }
+        fun dico(c: String) { log("> $c"); Watch.command("finto", c); Thread.sleep(1800) }
+        dico("""{"c":"ciao"}"""); dico("""{"c":"toggle"}"""); dico("""{"c":"toggle"}"""); dico("""{"c":"next"}"""); dico("""{"c":"like"}""")
+        dico("""{"c":"vol","v":60}"""); dico("""{"c":"seek","v":20000}"""); dico("""{"c":"lista","l":"radice"}"""); dico("""{"c":"lista","l":"libreria"}""")
+        dico("""{"c":"suona","l":"libreria","id":"","mix":true}"""); dico("""{"c":"jump","v":0}""")
+        ui { log("orologio fine suona=${Engine.player.isPlaying} indice=${Engine.player.currentMediaItemIndex} coda=${Engine.player.mediaItemCount}") }
+        ui { Engine.player.shuffleModeEnabled = false }
+        Watch.spy = null; Watch.quiet()
     }
 }

@@ -132,6 +132,58 @@ jobs:
           path: gabify/firmato/*.apk
           if-no-files-found: error
 
+  orologio:
+    # stesso nome e stessa firma del telefono, altrimenti i due non si parlano
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: gabify
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '9.4.1' }
+      - run: |
+          cd wear
+          for n in 1 2 3; do gradle --no-daemon :app:assembleRelease && exit 0; sleep $((n * 30)); done
+          exit 1
+
+      # BIBUS_FIRMA = password e keystore in base64, separati da un a capo. Senza, la chiave e' provvisoria.
+      - name: Firma l'APK
+        env:
+          FIRMA: ${{ secrets.BIBUS_FIRMA }}
+        run: |
+          set -euo pipefail
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          apk=$(find wear/app/build/outputs/apk/release -name '*-unsigned.apk' | head -n 1)
+          key="$RUNNER_TEMP/bibus.keystore"
+          mkdir -p firmato
+          if [[ -n "$FIRMA" ]]; then
+            read -r -d '' PASS DATA <<< "$FIRMA" || true
+            echo "::add-mask::$PASS"
+            printf '%s' "$DATA" | tr -d '[:space:]' | base64 -d > "$key"
+            out=firmato/Bibus-orologio.apk
+          else
+            echo "::warning::Manca il segreto BIBUS_FIRMA: firmo con una chiave provvisoria, questo APK non si potra' aggiornare."
+            PASS=provvisoria
+            keytool -genkeypair -storetype PKCS12 -keystore "$key" -alias bibus -keyalg RSA -keysize 2048 -validity 30 -storepass "$PASS" -dname CN=Bibus-prova
+            out=firmato/Bibus-orologio-prova.apk
+          fi
+          export PASS
+          "$tools/zipalign" -p -f 4 "$apk" "$RUNNER_TEMP/allineato.apk"
+          "$tools/apksigner" sign --ks "$key" --ks-key-alias bibus --ks-pass env:PASS --out "$out" "$RUNNER_TEMP/allineato.apk"
+          rm -f "$key"
+          "$tools/apksigner" verify --print-certs "$out" | head -n 3
+          ls -la firmato
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bibus-orologio
+          path: gabify/firmato/*.apk
+          if-no-files-found: error
+
   pc:
     # con [android] nel messaggio del commit si compila solo il telefono
     if: ${{ !contains(github.event.head_commit.message, '[android]') }}

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="icona">#000000</color>
+    <style name="Bibus" parent="@android:style/Theme.DeviceDefault">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:windowSwipeToDismiss">false</item>
+    </style>
+    <string-array name="android_wear_capabilities"><item>bibus_orologio</item></string-array>
+</resources>

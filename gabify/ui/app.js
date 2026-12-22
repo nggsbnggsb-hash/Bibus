@@ -412,6 +412,7 @@ window.bibusEvent = async (type, s) => {
     return;
   }
   if (type === 'lan') return Sync.lan(s);
+  if (type === 'mode') { if (s && ui.shuffle !== s.shuffle) { ui.shuffle = s.shuffle; applyUi(); save(); } return; } // cambiato dall'orologio
   if (type !== 'state' || !s || !('count' in s)) return;
   if (s.rev !== engine.s.rev || (s.count && !queue.length)) { queue = engine.pull(); if (view === 'queue') render(); }
   // appena scelto un brano arrivano ancora notizie di quello vecchio: non torno indietro
@@ -671,6 +672,7 @@ function renderSettings() {
   content.className = '';
   const line = (label, ...el) => h('div', { className: 'line' }, h('label', { textContent: label }), ...el);
   const box = (title, ...el) => h('fieldset', {}, h('legend', { textContent: title }), ...el);
+  let watchState = ''; try { watchState = native?.watch?.() || ''; } catch {}
   const change = () => { applyUi(); applyEq(); save(); };
   const input = (type, value, set, extra = {}) => {
     const el = h('input', { type, ...extra });
@@ -741,6 +743,9 @@ function renderSettings() {
   content.replaceChildren(...[
     box(L('Lingua'), select(lang, [['it', 'Italiano'], ['en', 'English']], later(v => (ui.lang = v)))),
     box('Sync', Sync.box()),
+    ...(!watchState ? [] : [box(L('Orologio'),
+      h('p', { className: 'dim', textContent: watchState === 'ok' ? L('Bibus è collegato al tuo orologio.') : L('Bibus è sull’orologio. Per far partire la musica dal polso anche ad app chiusa, Android deve lasciarlo lavorare in background.') }),
+      watchState !== 'ok' && h('div', { className: 'line' }, h('button', { className: 'primary', textContent: L('Consenti'), onclick: () => native.freeWatch() })))]),
     box(L('Mascotte'),
       line(L('Mostra la mascotte'), buddyInput('on', 'checkbox')),
       line(L('Nome'), buddyInput('name', 'text', { maxLength: 16 })),
