@@ -206,7 +206,7 @@ private fun Player(focus: FocusRequester, library: () -> Unit) {
     fun turn(by: Int) { volume = true; shown++; now?.let { Phone.volume((Phone.now?.volume ?: it.volume) + by) } }
 
     Box(Modifier.fillMaxSize().onRotaryScrollEvent {
-        part += it.verticalScrollPixels / 14f
+        part += it.verticalScrollPixels / 22f
         val whole = part.toInt(); if (whole != 0) { part -= whole; turn(whole) }
         true
     }.focusRequester(focus).focusable(), Alignment.Center) {
@@ -225,7 +225,7 @@ private fun Player(focus: FocusRequester, library: () -> Unit) {
                         Label("Volume", 13.sp, color = Dim)
                         Label("${now?.volume ?: 0}", 24.sp, weight = FontWeight.Bold)
                     } else {
-                        Label(now?.title?.ifEmpty { null } ?: tr("Niente in coda", "Nothing queued"), 18.sp, Modifier.padding(horizontal = 34.dp).softEdges().basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1800), weight = FontWeight.Bold)
+                        Label(now?.title?.ifEmpty { null } ?: tr("Niente in coda", "Nothing queued"), 18.sp, Modifier.padding(horizontal = 32.dp).fillMaxWidth().softEdges().basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1800), weight = FontWeight.Bold)
                         Label(now?.artist?.ifEmpty { null } ?: tr("Scegli dalla raccolta", "Pick from your library"), 13.sp, Modifier.padding(horizontal = 40.dp).padding(top = 1.dp), Dim)
                     }
                 }

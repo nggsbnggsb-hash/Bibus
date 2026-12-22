@@ -10,10 +10,10 @@ for i in $(seq 40); do adb shell dumpsys window | grep -E "mCurrentFocus" | grep
 avvia; for i in $(seq 20); do adb shell dumpsys window | grep mCurrentFocus | grep -q $P && break; sleep 3; done; sleep 5; foto 1-lettore
 adb shell input rotaryencoder scroll --axis SCROLL,4 || adb shell input rotaryencoder scroll 4; sleep 1; foto 2-volume; sleep 3
 adb shell input tap 340 235; sleep 2; foto 3-avanti
-adb shell input tap 227 235; sleep 1; adb shell input tap 170 385; sleep 1; foto 4-pausa-cuore
+adb shell input tap 227 235; sleep 1; adb shell input tap 128 372; sleep 1; foto 4-pausa-cuore
 adb shell input swipe 380 200 60 200 200; sleep 3; foto 5-coda
 adb shell input swipe 380 200 60 200 200; sleep 2; foto 6-raccolta
-adb shell input tap 227 200; sleep 2; foto 7-brani; adb shell input swipe 227 330 227 130 300; sleep 2; foto 8-brani-giu
+adb shell input tap 227 295; sleep 2; foto 7-brani; adb shell input swipe 227 330 227 130 300; sleep 2; foto 8-brani-giu
 adb shell input tap 227 230; sleep 2; foto 9-scelto
 echo "== a riposo"; adb shell input keyevent 223; sleep 4; foto a-riposo; adb shell input keyevent 224; sleep 2
 echo "== senza telefono"; avvia --es stato vero; sleep 3; foto b-senza
