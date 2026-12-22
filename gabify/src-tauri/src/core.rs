@@ -57,6 +57,7 @@ pub fn start(dirs: Dirs) -> Result<Shared, String> {
         fresh: Mutex::default(),
         report: Mutex::default(),
         downloads: dirs.downloads,
+        sync: Mutex::default(),
     });
     tauri::async_runtime::spawn(server::serve(state.clone(), listener));
     let warm = state.http.clone();
@@ -66,6 +67,23 @@ pub fn start(dirs: Dirs) -> Result<Shared, String> {
 }
 
 impl App {
+    #[cfg(test)]
+    pub fn bare(file: PathBuf, settings: Settings) -> Self {
+        App {
+            settings: Mutex::new(settings),
+            file,
+            token: String::new(),
+            base: String::new(),
+            rp: RustyPipe::builder().no_storage().build().unwrap(),
+            http: reqwest::Client::new(),
+            streams: Mutex::default(),
+            fresh: Mutex::default(),
+            report: Mutex::default(),
+            downloads: PathBuf::new(),
+            sync: Mutex::default(),
+        }
+    }
+
     /// Risolve lo stream e restituisce l'etichetta di qualita'.
     pub async fn prepare(&self, id: &str, again: bool) -> Result<String, String> {
         let (quality, cookies) = {

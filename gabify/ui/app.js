@@ -601,12 +601,13 @@ function render() {
         settings.playlists[n] = []; save(); render();
       };
       input.onkeydown = e => e.key === 'Enter' && create();
-      actions.push(input, h('button', { textContent: L('Crea'), onclick: create }));
+      actions.push(input, h('button', { textContent: L('Crea'), onclick: create }), h('button', { textContent: 'Sync', onclick: Sync.open }));
     }
   }
   if (view === 'favorites' || view === 'queue' || (view === 'playlists' && openList)) {
     actions.push(h('button', { textContent: L('Scarica tutti'), onclick: () => download(baseList()) }));
   }
+  if (view === 'favorites') actions.push(h('button', { textContent: 'Sync', onclick: Sync.open }));
   $('actions').replaceChildren(...actions.filter(Boolean));
 
   if (view === 'playlists' && !openList) {
@@ -730,6 +731,7 @@ function renderSettings() {
   const buddyInput = (key, type, extra) => input(type, ui.buddy[key], v => (ui.buddy[key] = type === 'text' ? v.trim() || 'Bibo' : v), extra);
   content.replaceChildren(...[
     box(L('Lingua'), select(lang, [['it', 'Italiano'], ['en', 'English']], later(v => (ui.lang = v)))),
+    box('Sync', Sync.box()),
     box(L('Mascotte'),
       line(L('Mostra la mascotte'), buddyInput('on', 'checkbox')),
       line(L('Nome'), buddyInput('name', 'text', { maxLength: 16 })),

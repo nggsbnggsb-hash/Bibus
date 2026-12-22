@@ -98,6 +98,10 @@ object BibusMedia {
             ctx.getSharedPreferences("bibus", Context.MODE_PRIVATE).edit().putString("bg", color).apply()
         }
 
+        /** Come si presenta questo telefono agli altri dispositivi nel Sync. */
+        @JavascriptInterface
+        fun model(): String = android.provider.Settings.Global.getString(ctx.contentResolver, "device_name")?.takeIf { it.isNotBlank() } ?: Build.MODEL
+
         /** Orologio e icone di sistema leggibili sullo sfondo del tema, anche se il telefono e' in modalita' chiara. */
         @JavascriptInterface
         fun bars(dark: Boolean) = go {

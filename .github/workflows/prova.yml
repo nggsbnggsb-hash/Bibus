@@ -70,7 +70,7 @@ jobs:
           raw 44100 x44 -sample_fmt s16 x.wav
           ffmpeg -v error -i x.wav -af atrim=end_sample=176500 brani/qa1.flac; ffmpeg -v error -i x.wav -af atrim=start_sample=176500,asetpts=N/SR/TB brani/qa2.flac
           raw 96000 x96 -sample_fmt s32 -bits_per_raw_sample 24 brani/qb.flac
-          raw 48000 x48 -c:a libopus -b:a 160k brani/qc.webm; raw 44100 x44 -c:a aac -b:a 256k brani/qd.m4a
+          raw 48000 x48 -c:a libopus -b:a 160k brani/qc.webm; raw 44100 x44 -c:a aac -aac_pns 0 -b:a 256k brani/qd.m4a
           ls -la brani
       - uses: reactivecircus/android-emulator-runner@v2
         with:

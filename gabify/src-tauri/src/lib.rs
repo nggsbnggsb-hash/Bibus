@@ -4,6 +4,7 @@ mod core;
 mod download;
 mod library;
 mod server;
+mod sync;
 mod visionos;
 mod youtube;
 
@@ -52,6 +53,7 @@ pub struct App {
     fresh: Mutex<HashMap<String, (std::time::Instant, String)>>,
     report: Mutex<String>,
     downloads: PathBuf,
+    sync: Mutex<sync::Sync>,
 }
 pub type Shared = Arc<App>;
 
@@ -65,6 +67,7 @@ struct Boot {
 
 #[tauri::command]
 fn boot(s: State<Shared>) -> Boot {
+    s.sync.lock().unwrap().stale = false;
     Boot {
         base: s.base.clone(),
         token: s.token.clone(),
@@ -74,8 +77,13 @@ fn boot(s: State<Shared>) -> Boot {
 }
 
 #[tauri::command]
-fn save_settings(s: State<Shared>, settings: Settings) -> Result<(), String> {
+fn save_settings(s: State<Shared>, mut settings: Settings) -> Result<(), String> {
     let mut current = s.settings.lock().unwrap();
+    if s.sync.lock().unwrap().stale {
+        // appena sincronizzato: la pagina non ha ancora visto le playlist nuove
+        settings.playlists = current.playlists.clone();
+        settings.ui["saved"] = current.ui["saved"].clone();
+    }
     if current.quality != settings.quality || current.cookies != settings.cookies {
         s.streams.lock().unwrap().clear();
     }
@@ -164,6 +172,31 @@ async fn download(s: State<'_, Shared>, track: Track) -> Result<Track, String> {
     Ok(saved)
 }
 
+fn device_name(name: String) -> String {
+    let own = std::env::var("COMPUTERNAME").ok().or_else(|| std::fs::read_to_string("/etc/hostname").ok()).map(|n| n.trim().to_string());
+    [Some(name), own].into_iter().flatten().find(|n| !n.is_empty()).unwrap_or_else(|| "PC".into())
+}
+
+#[tauri::command]
+async fn sync_host(s: State<'_, Shared>, name: String) -> Result<sync::Invite, String> {
+    sync::host(s.inner().clone(), device_name(name)).await
+}
+
+#[tauri::command]
+async fn sync_join(s: State<'_, Shared>, name: String, code: String) -> Result<sync::Outcome, String> {
+    sync::join(s.inner().clone(), device_name(name), &code).await
+}
+
+#[tauri::command]
+fn sync_status(s: State<Shared>) -> sync::Status {
+    s.sync_status()
+}
+
+#[tauri::command]
+fn sync_stop(s: State<Shared>) {
+    s.sync_stop();
+}
+
 /// Scrittura atomica: un'interruzione a meta' non rovina le impostazioni.
 fn write_settings(file: &std::path::Path, settings: &Settings) -> Result<(), String> {
     let json = serde_json::to_string_pretty(settings).map_err(|e| e.to_string())?;
@@ -195,7 +228,7 @@ pub fn run() {
             app.manage(state);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![boot, save_settings, scan_library, search, radio, artist, search_artists, prepare, diagnose, download, set_icon])
+        .invoke_handler(tauri::generate_handler![boot, save_settings, scan_library, search, radio, artist, search_artists, prepare, diagnose, download, set_icon, sync_host, sync_join, sync_status, sync_stop])
         .run(tauri::generate_context!())
         .expect("errore nell'avvio di Bibus");
 }

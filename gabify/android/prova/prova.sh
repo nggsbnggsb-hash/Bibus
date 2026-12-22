@@ -21,6 +21,8 @@ stato
 tocca() { adb shell input tap $(($1*1080/300)) $(($2*2400/667)); }   # coordinate sulle foto larghe 300
 foto 4-app; tocca 110 565; sleep 3; foto 5-grande
 adb shell input keyevent 4; sleep 2; foto 6-dopo-indietro
+tocca 127 640; sleep 2; tocca 119 132; sleep 2; foto 6b-sync; tocca 70 158; sleep 3; foto 6c-codice; tocca 25 640; sleep 1
+adb shell cat /proc/net/tcp /proc/net/tcp6 | grep -i ":BACF" | head -2 | sed "s/^/ascolto sync: /"
 echo "== pausa e ripresa da tasto multimediale"; adb shell cmd media_session dispatch pause; sleep 1; stato | head -2; adb shell cmd media_session dispatch play; sleep 2; stato | head -2
 echo "== schermo spento"; adb shell input keyevent 26; sleep 14; stato | head -2; adb shell input keyevent 26; adb shell wm dismiss-keyguard; sleep 1
 adb shell cmd statusbar expand-notifications; sleep 2; foto 7-notifica-dopo; adb shell cmd statusbar collapse; echo "== indietro e chiusura"; adb shell input keyevent 3; sleep 4; stato | head -2
