@@ -50,6 +50,9 @@ class Prova : BroadcastReceiver() {
                     ui { b.setMediaItem(MediaItem.Builder().setMediaId(yt.mediaId).build()); b.prepare(); b.play() }; Thread.sleep(15000)
                     log("youtube " + ui { "${b.isPlaying} pos=${b.currentPosition} titolo=${b.mediaMetadata.title} errore=${b.playerError?.errorCodeName}" } + " " + Engine.state())
                 }
+                // si torna ai brani locali: l'interfaccia, aprendosi, deve trovarli in riproduzione
+                ui { b.setMediaItem(MediaItem.Builder().setMediaId(lib[1 % lib.size].mediaId).build()); b.prepare(); b.play() }; Thread.sleep(2000)
+                log("di nuovo " + ui { "${b.isPlaying} titolo=${b.mediaMetadata.title}" })
             } catch (e: Throwable) { log("ERRORE $e"); Log.e("PROVA", "traccia", e) }
             log("FINE")
         }

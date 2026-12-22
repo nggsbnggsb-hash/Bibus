@@ -41,7 +41,7 @@ jobs:
           key: prova-${{ hashFiles('gabify/src-tauri/Cargo.lock') }}-${{ github.sha }}
           restore-keys: prova-
       - run: |
-          sudo apt-get update && sudo apt-get install -y clang libclang-dev ffmpeg
+          sudo apt-get update && sudo apt-get install -y clang libclang-dev ffmpeg imagemagick
           command -v cargo-tauri || cargo install tauri-cli --version '^2' --locked
       - run: cargo tauri android init --ci && cargo tauri icon src-tauri/icons/icon.png
       - run: BIBUS_PROVA=1 python3 android/inject.py
