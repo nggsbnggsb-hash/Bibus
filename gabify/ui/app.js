@@ -278,9 +278,9 @@ function setFull(on) {
   fullOn = on;
   try { native?.setExpanded(on); } catch {}
   const id = ++moving;
-  sheet.forEach(a => a.cancel()); sheet = []; cover.hidden = true; p.classList.remove('landing');
+  sheet.forEach(a => a.cancel()); sheet = []; cover.hidden = true; cover.replaceChildren(); p.classList.remove('landing');
   const run = (el, frames, o) => { const a = el.animate(frames, { fill: 'both', ...o }); sheet.push(a); return a; };
-  const done = () => { if (id !== moving) return; const old = sheet; sheet = []; cover.hidden = true; p.classList.remove('landing'); old.forEach(a => a.cancel()); Glass.refresh(); };
+  const done = () => { if (id !== moving) return; const old = sheet; sheet = []; cover.hidden = true; cover.replaceChildren(); p.classList.remove('landing'); old.forEach(a => a.cancel()); Glass.refresh(); };
   if (calm()) { p.classList.toggle('full', on); return Glass.refresh(); }
   if (on) {
     p.classList.remove('full'); const m = places();
@@ -304,8 +304,16 @@ function setFull(on) {
     sheet.forEach(a => a.cancel()); sheet = [];
     const m = places(), T = 380, E = 'cubic-bezier(.3,.9,.25,1)', k = f.art.width / (m.art.width || 1);
     run(cover, [{ clipPath: WHOLE.replace(/0px\)$/, '40px)') }, { clipPath: pill(m) }], { duration: T, easing: E });
-    run(cover, [{ opacity: 1 }, { opacity: 1, offset: .3 }, { opacity: 0 }], { duration: T, easing: 'linear' });
-    if ($('art').hasAttribute('src')) run($('art'), [{ transformOrigin: '0 0', transform: `translate(${f.art.left - m.art.left}px,${f.art.top - m.art.top}px) scale(${k})`, borderRadius: f.ar / k + 'px' }, { transformOrigin: '0 0', transform: 'none', borderRadius: m.ar + 'px' }], { duration: T, easing: E });
+    const flat = document.documentElement.classList.contains('material'), round = Math.min(m.ar, m.art.width / 2);
+    if (flat) {
+      // Material: la lastra stessa diventa la barra piccola. Quella vera, con l'anello, si accende solo quando i due bordi coincidono
+      const tint = cover.appendChild(document.createElement('i')); tint.style.cssText = `position:absolute;inset:0;background:${getComputedStyle(p).backgroundColor}`;
+      run(tint, [{ opacity: 0 }, { opacity: 1, offset: .55 }, { opacity: 1 }], { duration: T, easing: 'linear' });
+      const own = getComputedStyle(p).boxShadow, clear = { backgroundColor: 'transparent', boxShadow: '0 3px 10px transparent' };
+      run(p, [clear, { ...clear, offset: .8 }, { backgroundColor: 'transparent', boxShadow: own }], { duration: T, easing: 'linear' });
+      run(document.querySelector('.now'), [{ opacity: 0 }, { opacity: 0, offset: .7 }, { opacity: 1 }], { duration: T, easing: 'linear', pseudoElement: '::before' });
+    } else run(cover, [{ opacity: 1 }, { opacity: 1, offset: .3 }, { opacity: 0 }], { duration: T, easing: 'linear' });
+    if ($('art').hasAttribute('src')) run($('art'), [{ transformOrigin: '0 0', transform: `translate(${f.art.left - m.art.left}px,${f.art.top - m.art.top}px) scale(${k})`, borderRadius: f.ar / k + 'px' }, { transformOrigin: '0 0', transform: 'none', borderRadius: round + 'px' }], { duration: T, easing: E });
     text.style.transformOrigin = `${m.title.left + m.title.width / 2 - m.text.left}px ${m.title.top + m.title.height / 2 - m.text.top}px`;
     run(text, [{ transform: mid(f.title, m.title, Math.min(1.6, f.title.height / m.title.height)) }, { transform: 'none' }], { duration: T, easing: E });
     // il bordo di vetro si accende solo quando la lastra e' quasi arrivata
@@ -600,7 +608,7 @@ function render() {
         if (!n || n in settings.playlists || n === '__proto__') return toast(L('Nome vuoto o già usato.'));
         settings.playlists[n] = []; save(); render();
       };
-      input.onkeydown = e => e.key === 'Enter' && create();
+      input.onkeydown = e => { if (e.key === 'Enter') create(); }; // con le graffe: restituire false annullerebbe il tasto
       actions.push(input, h('button', { textContent: L('Crea'), onclick: create }), h('button', { textContent: 'Sync', onclick: Sync.open }));
     }
   }
@@ -705,7 +713,7 @@ function renderSettings() {
     ui.theme = 'mio:' + n;
     save(); renderSettings(); toast(again ? L('Tema “{0}” aggiornato', n) : L('Tema “{0}” salvato', n), 2500);
   };
-  themeName.onkeydown = e => e.key === 'Enter' && saveTheme();
+  themeName.onkeydown = e => { if (e.key === 'Enter') saveTheme(); };
   if (ui.theme.startsWith('mio:')) themeName.value = ui.theme.slice(4);
   const check = (label, key) => line(label, input('checkbox', ui[key], v => (ui[key] = v)));
 

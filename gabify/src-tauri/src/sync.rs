@@ -3,6 +3,9 @@
 //!
 //! Il codice contiene l'indirizzo locale e un segreto usa e getta. Le chiavi nascono da SPAKE2: chi ascolta la rete non
 //! puo' provare i codici per conto suo, e dal vivo dopo pochi tentativi sbagliati l'ascolto si chiude.
+//!
+//! I due si cercano a vicenda: chi scrive il codice chiama l'indirizzo che contiene, e intanto chi lo mostra chiama i
+//! dispositivi della rete. Basta che passi una delle due direzioni, quindi il firewall di un PC non blocca il telefono.
 use crate::{youtube::valid_id, App, Shared, Track};
 use chacha20poly1305::{aead::Aead, ChaCha20Poly1305, KeyInit};
 use serde::{Deserialize, Serialize};
@@ -22,6 +25,8 @@ use tokio::{
 };
 
 const PORT: u16 = 47823;
+/// Dove chi scrive il codice aspetta di essere chiamato.
+const BACK: u16 = PORT + 4;
 const MAGIC: &[u8] = b"BIBUSSY1";
 const LIMIT: usize = 16 << 20;
 const LASTS: Duration = Duration::from_secs(300);
@@ -56,21 +61,64 @@ fn decode(code: &str) -> Option<SocketAddrV4> {
     Some(SocketAddrV4::new((net | host).into(), PORT + (v >> free & 3) as u16))
 }
 
-/// L'indirizzo sulla rete di casa, scartando VPN, container e rete mobile.
-fn local_ip() -> Option<Ipv4Addr> {
-    let skip = ["lo", "tun", "tap", "wg", "docker", "br-", "virbr", "veth", "vmnet", "vbox", "tailscale", "zt", "rmnet", "ccmni", "ppp", "vethernet"];
+/// Gli indirizzi sulla rete di casa, il migliore per primo, scartando VPN, container e rete mobile.
+fn local_ips() -> Vec<Ipv4Addr> {
+    let skip = ["lo", "tun", "tap", "wg", "docker", "podman", "br-", "virbr", "lxc", "incus", "waydroid", "veth", "vmnet", "vbox", "tailscale", "zt", "rmnet", "ccmni", "ppp", "vethernet"];
     let main = std::net::UdpSocket::bind("0.0.0.0:0").and_then(|s| s.connect("8.8.8.8:80").and(s.local_addr())).ok().map(|a| a.ip());
-    let mut found: Vec<Ipv4Addr> = if_addrs::get_if_addrs()
-        .ok()?
+    let mut found: Vec<(bool, Ipv4Addr)> = if_addrs::get_if_addrs()
+        .unwrap_or_default()
         .into_iter()
         .filter(|i| !skip.iter().any(|s| i.name.to_lowercase().starts_with(s)))
         .filter_map(|i| match i.ip() {
-            std::net::IpAddr::V4(ip) if ip.is_private() => Some(ip),
+            // su Linux le schede vere hanno un dispositivo dietro, quelle virtuali no
+            std::net::IpAddr::V4(ip) if ip.is_private() => Some((std::path::Path::new("/sys/class/net").join(&i.name).join("device").exists(), ip)),
             _ => None,
         })
         .collect();
-    found.sort_by_key(|ip| (Some((*ip).into()) != main, ip.octets()[0] != 192));
-    found.first().copied()
+    found.sort_by_key(|(real, ip)| (Some((*ip).into()) != main, !real, ip.octets()[0] != 192));
+    found.into_iter().map(|(_, ip)| ip).collect()
+}
+
+fn same_net(a: Ipv4Addr, b: Ipv4Addr) -> bool {
+    a.octets()[..3] == b.octets()[..3]
+}
+
+/// Chiama a ripetizione tutti i vicini finche' uno risponde: e' chi sta scrivendo il codice.
+async fn search(mine: &[Ipv4Addr]) -> TcpStream {
+    loop {
+        let mut calls = tokio::task::JoinSet::new();
+        for ip in mine {
+            let [a, b, c, d] = ip.octets();
+            for n in (1..255).filter(|n| *n != d) {
+                calls.spawn(timeout(Duration::from_millis(1200), TcpStream::connect((Ipv4Addr::new(a, b, c, n), BACK))));
+            }
+        }
+        while let Some(r) = calls.join_next().await {
+            if let Ok(Ok(Ok(io))) = r {
+                return io;
+            }
+        }
+        tokio::time::sleep(Duration::from_millis(800)).await;
+    }
+}
+
+/// Chiama l'indirizzo del codice, riprovando.
+async fn call(at: SocketAddrV4) -> TcpStream {
+    loop {
+        if let Ok(Ok(io)) = timeout(Duration::from_secs(4), TcpStream::connect(at)).await {
+            return io;
+        }
+        tokio::time::sleep(Duration::from_millis(500)).await;
+    }
+}
+
+async fn answer(l: &Option<TcpListener>) -> TcpStream {
+    loop {
+        match l {
+            Some(l) => if let Ok((io, _)) = l.accept().await { return io },
+            None => std::future::pending().await,
+        }
+    }
 }
 
 // ---------- contenuto ----------
@@ -391,14 +439,15 @@ impl App {
 /// Mostra un codice e aspetta l'altro dispositivo, per cinque minuti e una volta sola.
 pub async fn host(app: Shared, name: String) -> Result<Invite, String> {
     app.sync_stop();
-    let ip = local_ip().ok_or("Collega questo dispositivo al Wi-Fi (o alla rete di casa) e riprova.")?;
-    host_at(app, name, ip).await
+    let mine = local_ips();
+    let ip = *mine.first().ok_or(NO_NET)?;
+    host_at(app, name, ip, mine).await
 }
 
-async fn host_at(app: Shared, name: String, ip: Ipv4Addr) -> Result<Invite, String> {
+async fn host_at(app: Shared, name: String, ip: Ipv4Addr, near: Vec<Ipv4Addr>) -> Result<Invite, String> {
     let mut open = None;
     for slot in 0..4 {
-        if let Ok(l) = TcpListener::bind((ip, PORT + slot)).await {
+        if let Ok(l) = TcpListener::bind((Ipv4Addr::UNSPECIFIED, PORT + slot)).await {
             open = Some((slot, l));
             break;
         }
@@ -409,7 +458,7 @@ async fn host_at(app: Shared, name: String, ip: Ipv4Addr) -> Result<Invite, Stri
     let me = app.clone();
     let key = code.clone();
     let task = async move {
-        let result = timeout(LASTS, listen(&me, &listener, &key, &name)).await.unwrap_or_else(|_| Err("Codice scaduto.".into()));
+        let result = timeout(LASTS, listen(&me, &listener, &near, &key, &name)).await.unwrap_or_else(|_| Err("Codice scaduto.".into()));
         me.sync.lock().unwrap().status = match result {
             Ok(o) => Status::Done(o),
             Err(error) => Status::Failed { error },
@@ -422,10 +471,13 @@ async fn host_at(app: Shared, name: String, ip: Ipv4Addr) -> Result<Invite, Stri
     Ok(Invite { code, seconds: LASTS.as_secs() })
 }
 
-async fn listen(app: &App, listener: &TcpListener, code: &str, name: &str) -> Result<Outcome, String> {
+async fn listen(app: &App, listener: &TcpListener, near: &[Ipv4Addr], code: &str, name: &str) -> Result<Outcome, String> {
     let mut wrong = 0;
     while wrong < 5 {
-        let Ok((io, _)) = listener.accept().await else { continue };
+        let io = tokio::select! {
+            r = listener.accept() => match r { Ok((io, _)) => io, Err(_) => continue },
+            io = search(near), if !near.is_empty() => io,
+        };
         match timeout(Duration::from_secs(20), serve(app, io, code, name)).await {
             Ok(Ok(Some(o))) => return Ok(o),
             Ok(Ok(None)) => wrong += 1,
@@ -455,29 +507,62 @@ async fn serve(app: &App, mut io: TcpStream, code: &str, name: &str) -> Result<O
     app.finish(&hello.id, hello.name, &merged, local).map(Some)
 }
 
+const NO_NET: &str = "Collega questo dispositivo al Wi-Fi (o alla rete di casa) e riprova.";
+const WRONG: &str = "Codice sbagliato: ricontrollalo.";
+
 /// Si collega al dispositivo che mostra il codice.
 pub async fn join(app: Shared, name: String, code: &str) -> Result<Outcome, String> {
     app.sync_stop();
     let code = clean(code);
     let at = decode(&code).ok_or("Il codice non è completo: ricontrollalo.")?;
-    let away = "Non trovo l’altro dispositivo. Devono essere sulla stessa rete Wi-Fi e il codice deve essere ancora a schermo. Se non va, prova al contrario: mostra il codice qui e scrivilo di là.";
-    let mut io = timeout(Duration::from_secs(6), TcpStream::connect(at)).await.map_err(|_| away)?.map_err(|_| away)?;
-    let talk = async {
-        let (state, mine) = pake(&code, false);
-        put(&mut io, &[MAGIC, &mine].concat()).await.map_err(|_| away)?;
-        let first = get(&mut io, 96).await?;
-        let (id, theirs) = first.split_at_checked(32).ok_or("Risposta non valida.")?;
-        let base = app.base(&String::from_utf8_lossy(id));
-        let secret = state.finish(theirs).map_err(|_| "Risposta non valida.")?;
-        let mut ch = Channel::new(io, &secret, false);
-        let (data, local) = app.snapshot();
-        ch.put(&Hello { id: app.device_id(), name, data, base }).await?;
-        let reply: Reply = ch.get().await?.ok_or("Codice sbagliato: ricontrollalo.")?;
-        let done = app.finish(&reply.id, reply.name, &checked(reply.data), local)?;
-        ch.put(&true).await?;
-        Ok(done)
+    let back = TcpListener::bind((Ipv4Addr::UNSPECIFIED, BACK)).await.ok();
+    let find = async {
+        let mut last = None;
+        // qualche giro: puo' bussare anche qualcuno che non c'entra
+        for _ in 0..6 {
+            let io = tokio::select! { io = call(at) => io, io = answer(&back) => io };
+            // si parla su una linea sola: se l'altro ha richiamato nel frattempo si riaggancia subito, cosi' torna su questa
+            let busy = async { loop { drop(answer(&back).await) } };
+            let chat = timeout(Duration::from_secs(15), talk(&app, io, &name, &code));
+            match tokio::select! { r = chat => r, () = busy => unreachable!() } {
+                Ok(Ok(o)) => return Ok(o),
+                Ok(Err(e)) if e == WRONG => return Err(e),
+                Ok(Err(e)) => last = Some(e),
+                Err(_) => last = Some("L’altro dispositivo non risponde.".into()),
+            }
+            tokio::time::sleep(Duration::from_millis(300)).await;
+        }
+        Err(last.unwrap_or_default())
     };
-    timeout(Duration::from_secs(20), talk).await.map_err(|_| "L’altro dispositivo non risponde.".to_string())?
+    // il tempo vale solo per trovarsi: uno scambio iniziato ha i suoi limiti
+    timeout(Duration::from_secs(20), find).await.unwrap_or_else(|_| {
+        let mine = local_ips();
+        Err(if mine.is_empty() {
+            NO_NET
+        } else if !mine.iter().any(|ip| same_net(*ip, *at.ip())) {
+            "I due dispositivi sono su reti diverse. Collegali allo stesso Wi-Fi (non quello per gli ospiti) e spegni eventuali VPN."
+        } else {
+            "Non trovo l’altro dispositivo. Controlla che il codice sia ancora a schermo e che nessuno dei due usi una VPN o il Wi-Fi per gli ospiti. Se non va, prova al contrario: mostra il codice qui e scrivilo di là."
+        }.into())
+    })
+}
+
+async fn talk(app: &App, mut io: TcpStream, name: &str, code: &str) -> Result<Outcome, String> {
+    let lost = |_| "Connessione interrotta.".to_string();
+    let (state, mine) = pake(code, false);
+    put(&mut io, &[MAGIC, &mine].concat()).await.map_err(lost)?;
+    let first = get(&mut io, 96).await?;
+    let (id, theirs) = first.split_at_checked(32).ok_or("Risposta non valida.")?;
+    let base = app.base(&String::from_utf8_lossy(id));
+    let secret = state.finish(theirs).map_err(|_| "Risposta non valida.")?;
+    let mut ch = Channel::new(io, &secret, false);
+    let (data, local) = app.snapshot();
+    ch.put(&Hello { id: app.device_id(), name: name.into(), data, base }).await?;
+    let reply: Reply = ch.get().await?.ok_or(WRONG)?;
+    let done = app.finish(&reply.id, reply.name, &checked(reply.data), local)?;
+    // da qui in poi e' fatta anche se la conferma si perde: la volta dopo si rimette tutto in pari
+    let _ = ch.put(&true).await;
+    Ok(done)
 }
 
 #[cfg(test)]
@@ -531,7 +616,7 @@ mod tests {
         let edit = |a: &Shared, f: &dyn Fn(&mut Value)| f(&mut a.settings.lock().unwrap().playlists);
         let run = |h: &Shared, g: &Shared| {
             tauri::async_runtime::block_on(async {
-                let inv = host_at(h.clone(), "Host".into(), Ipv4Addr::LOCALHOST).await.unwrap();
+                let inv = host_at(h.clone(), "Host".into(), Ipv4Addr::LOCALHOST, vec![]).await.unwrap();
                 let mut bad = inv.code.clone().into_bytes();
                 let last = bad.len() - 1;
                 bad[last] = if bad[last] == b'0' { b'1' } else { b'0' };
@@ -575,7 +660,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("bibus-sync-x-{}", std::process::id()));
         let (a, b) = (app(&dir.join("a"), json!({})), app(&dir.join("b"), json!({})));
         tauri::async_runtime::block_on(async {
-            let inv = host_at(a.clone(), "A".into(), Ipv4Addr::LOCALHOST).await.unwrap();
+            let inv = host_at(a.clone(), "A".into(), Ipv4Addr::LOCALHOST, vec![]).await.unwrap();
             let mut bad = inv.code.into_bytes();
             bad[7] = if bad[7] == b'0' { b'1' } else { b'0' };
             for _ in 0..5 {
@@ -585,5 +670,33 @@ mod tests {
             assert!(matches!(a.sync_status(), Status::Failed { .. }));
         });
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// Prova su due reti vere (vedi android/prova/reti.sh): BIBUS_RUOLO=mostra|scrivi, il codice passa da un file.
+    #[test]
+    #[ignore]
+    fn due_macchine() {
+        let (role, file) = (std::env::var("BIBUS_RUOLO").unwrap(), std::env::var("BIBUS_CODICE").unwrap());
+        let dir = PathBuf::from(format!("{file}.{role}"));
+        let a = app(&dir, json!({ "playlists": { "Preferiti": [t(&role)] }, "ui": {} }));
+        tauri::async_runtime::block_on(async {
+            println!("{role}: rete {:?}", local_ips());
+            if role == "mostra" {
+                let inv = host(a.clone(), role.clone()).await.unwrap();
+                std::fs::write(&file, inv.code).unwrap();
+                for _ in 0..400 {
+                    match a.sync_status() {
+                        Status::Waiting => tokio::time::sleep(Duration::from_millis(100)).await,
+                        s => return println!("mostra: {}", json!(s)),
+                    }
+                }
+                println!("mostra: nessuno");
+            } else {
+                while !std::path::Path::new(&file).exists() { tokio::time::sleep(Duration::from_millis(50)).await; }
+                let at = std::time::Instant::now();
+                let r = join(a.clone(), role.clone(), &std::fs::read_to_string(&file).unwrap()).await;
+                println!("scrivi: {r:?} in {:.1}s", at.elapsed().as_secs_f32());
+            }
+        });
     }
 }

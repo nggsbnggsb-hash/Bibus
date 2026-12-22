@@ -164,7 +164,7 @@ const Buddy = (() => {
   function build() {
     const vibe = h('input', { type: 'checkbox', checked: ui.buddy.vibe, onchange: () => { ui.buddy.vibe = vibe.checked; save(); applyEq(); apply(); if (vibe.checked) { listening = true; speak(audio.paused ? S().silent : S().listen, [S().thanks, bye, true]); } } });
     const name = h('input', { type: 'text', className: 'bname', value: ui.buddy.name, maxLength: 16, ariaLabel: L('Nome della mascotte'), onchange: () => { ui.buddy.name = name.value.trim() || 'Bibo'; name.value = ui.buddy.name; save(); apply(); } });
-    name.onkeydown = e => e.key === 'Enter' && name.blur();
+    name.onkeydown = e => { if (e.key === 'Enter') name.blur(); };
     const pet = h('button', { type: 'button', className: 'pet', ariaLabel: ui.buddy.name, onclick: poke });
     pet.innerHTML = `<svg viewBox="0 0 120 120" aria-hidden="true"><defs><radialGradient id="pg" cx=".36" cy=".3" r=".85"><stop offset="0" class="g0"/><stop offset=".5" class="g1"/><stop offset="1" class="g2"/></radialGradient></defs>
       <path class="skin" d="M63 9c5 13 40 30 40 63c0 25-19 40-43 40S17 97 17 72c0-30 34-42 46-63z" fill="url(#pg)"/>

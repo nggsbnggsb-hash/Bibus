@@ -55,7 +55,7 @@ const Intro = (() => {
       }
       s.restore();
     }
-    const say = el('div', 'iaSay'), phrase = 'i want wings', sub = el('div', 'iaSub', 'wings applied'); say.append(el('b', ''), sub); box.append(say);
+    const say = el('div', 'iaSay'), phrase = 'i want wings', sub = el('div', 'iaSub', 'listen freely'); say.append(el('b', ''), sub); box.append(say);
     const line = say.firstChild, sparks = Array.from({ length: 46 }, (_, i) => [Math.abs(seedOf(i)) * 2 - 1, Math.abs(seedOf(i + 99)), Math.abs(seedOf(i + 7))]);
     let begun = 0, sig = '';
     const frame = ts => {

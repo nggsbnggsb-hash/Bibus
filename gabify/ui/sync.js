@@ -58,7 +58,7 @@ const Sync = (() => {
     const box = h('input', { type: 'text', className: 'syncin', value: typed, placeholder: 'XXXX-XXXX', autocomplete: 'off', spellcheck: false, maxLength: 20, disabled: busy });
     box.setAttribute('autocapitalize', 'characters'); box.setAttribute('aria-label', L('Codice dell’altro dispositivo'));
     box.oninput = () => (typed = box.value);
-    box.onkeydown = e => e.key === 'Enter' && join();
+    box.onkeydown = e => { if (e.key === 'Enter') join(); }; // con le graffe: restituire false annullerebbe ogni altro tasto
     node.replaceChildren(...[
       say(L('Unisce preferiti, playlist e temi salvati con un altro dispositivo. Servono Bibus aperto su entrambi e la stessa rete Wi-Fi.')),
       h('div', { className: 'line' }, h('button', { className: 'primary', textContent: L('Mostra un codice'), onclick: show, disabled: busy })),
