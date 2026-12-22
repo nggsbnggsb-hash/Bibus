@@ -1,5 +1,5 @@
 """Dopo `cargo tauri android init`: aggiunge notifica multimediale (HyperOS ne ricava l'isola) al progetto generato."""
-import pathlib, re, sys
+import os, pathlib, re, sys
 
 here = pathlib.Path(__file__).resolve().parent
 gen = pathlib.Path("src-tauri/gen/android/app/src/main")
@@ -113,3 +113,8 @@ if "Icona_scura" not in x:
 import xml.dom.minidom
 xml.dom.minidom.parse(str(mf))
 print("icone ok")
+
+if os.environ.get("BIBUS_PROVA"):
+    (main.parent / "Prova.kt").write_text((here / "prova/Prova.kt").read_text().replace("__PACKAGE__", pkg))
+    mf.write_text(mf.read_text().replace("</application>", f'        <receiver android:name="{pkg}.Prova" android:exported="true" />\n    </application>', 1))
+    print("build di prova")
