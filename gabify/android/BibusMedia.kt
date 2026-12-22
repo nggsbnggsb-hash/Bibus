@@ -46,6 +46,12 @@ object BibusMedia {
         ) act.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7)
     }
 
+    /** Da Android 17 parlare con gli altri dispositivi del Wi-Fi richiede un permesso: senza, le connessioni cadono nel silenzio. */
+    private const val LAN = "android.permission.ACCESS_LOCAL_NETWORK"
+    const val LAN_REQUEST = 8
+    private fun lanOk(ctx: Context) = Build.VERSION.SDK_INT < 37 || ctx.checkSelfPermission(LAN) == PackageManager.PERMISSION_GRANTED
+    fun lanAnswer(act: Activity) = send("lan", if (lanOk(act)) "true" else "false")
+
     fun detach(act: Activity) {
         if (activity !== act) return
         activity = null; webView = null
@@ -101,6 +107,20 @@ object BibusMedia {
         /** Come si presenta questo telefono agli altri dispositivi nel Sync. */
         @JavascriptInterface
         fun model(): String = android.provider.Settings.Global.getString(ctx.contentResolver, "device_name")?.takeIf { it.isNotBlank() } ?: Build.MODEL
+
+        /** Vero se la rete locale e' gia' permessa; altrimenti chiede, e la risposta arriva alla pagina con l'evento `lan`. */
+        @JavascriptInterface
+        fun lan(): Boolean {
+            if (lanOk(ctx)) return true
+            go { activity?.requestPermissions(arrayOf(LAN), LAN_REQUEST) ?: send("lan", "false") }
+            return false
+        }
+
+        /** Dopo un rifiuto Android non mostra piu' la domanda: resta la pagina dell'app nelle impostazioni. */
+        @JavascriptInterface
+        fun appSettings() = go {
+            activity?.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", ctx.packageName, null)))
+        }
 
         /** Orologio e icone di sistema leggibili sullo sfondo del tema, anche se il telefono e' in modalita' chiara. */
         @JavascriptInterface

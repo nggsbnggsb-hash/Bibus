@@ -52,6 +52,11 @@ class MainActivity : TauriActivity() {
     fastestDisplay()
   }
 
+  override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
+    super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+    if (requestCode == BibusMedia.LAN_REQUEST) BibusMedia.lanAnswer(this)
+  }
+
   override fun onDestroy() {
     BibusMedia.detach(this)
     super.onDestroy()

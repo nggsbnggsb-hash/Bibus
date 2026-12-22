@@ -72,7 +72,28 @@ jobs:
           raw 96000 x96 -sample_fmt s32 -bits_per_raw_sample 24 brani/qb.flac
           raw 48000 x48 -c:a libopus -b:a 160k brani/qc.webm; raw 44100 x44 -c:a aac -aac_pns 0 -b:a 256k brani/qd.m4a
           ls -la brani
+      - name: Programma del PC per il Sync e immagine di Android 17
+        id: pc
+        run: |
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev >/dev/null
+          (cd src-tauri && cargo test --release --lib --no-run 2>&1 | tee /tmp/t.txt | tail -3)
+          cp "src-tauri/$(grep -oE 'target/release/deps/bibus_lib-[0-9a-f]+' /tmp/t.txt | tail -1)" prova-pc || cp "$(grep -oE '/[^ )]*deps/bibus_lib-[0-9a-f]+' /tmp/t.txt | tail -1)" prova-pc
+          S="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          "$S" --list 2>/dev/null | grep -E "system-images;android-3[67].*x86_64" | awk '{print $1}' | sort -u
+          I=$("$S" --list 2>/dev/null | grep -oE "system-images;android-37[^;]*;google_apis[^;]*;x86_64" | sort -u | head -1)
+          echo "scelta: $I"; echo "api=$(cut -d';' -f2 <<<"$I" | sed 's/android-//')" >> "$GITHUB_OUTPUT"; echo "target=$(cut -d';' -f3 <<<"$I")" >> "$GITHUB_OUTPUT"
       - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ steps.pc.outputs.api }}
+          target: ${{ steps.pc.outputs.target }}
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          working-directory: gabify
+          script: bash android/prova/sync.sh prova.apk ./prova-pc
+      - if: ${{ !contains(github.event.head_commit.message, '[solosync]') }}
+        uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
           target: google_apis

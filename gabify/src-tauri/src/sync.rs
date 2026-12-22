@@ -682,9 +682,13 @@ mod tests {
         tauri::async_runtime::block_on(async {
             println!("{role}: rete {:?}", local_ips());
             if role == "mostra" {
-                let inv = host(a.clone(), role.clone()).await.unwrap();
+                // sull'emulatore il PC si raggiunge a un indirizzo suo (10.0.2.2)
+                let inv = match std::env::var("BIBUS_IP") {
+                    Ok(ip) => host_at(a.clone(), role.clone(), ip.parse().unwrap(), vec![]).await,
+                    Err(_) => host(a.clone(), role.clone()).await,
+                }.unwrap();
                 std::fs::write(&file, inv.code).unwrap();
-                for _ in 0..400 {
+                for _ in 0..2400 {
                     match a.sync_status() {
                         Status::Waiting => tokio::time::sleep(Duration::from_millis(100)).await,
                         s => return println!("mostra: {}", json!(s)),

@@ -28,6 +28,8 @@ const EN = {
   'Vale una volta sola, ancora per {0}.': 'Works once, for another {0}.',
   'Sull’altro dispositivo apri Personalizza → Sync e scrivi:': 'On the other device open Customize → Sync and type:',
   'Codice dell’altro dispositivo': 'Code from the other device',
+  'Android blocca il Wi-Fi a Bibus. Consenti «Dispositivi nelle vicinanze» nelle autorizzazioni dell’app e riprova.': 'Android is blocking Wi-Fi access for Bibus. Allow “Nearby devices” in the app’s permissions and try again.',
+  'Apri le autorizzazioni': 'Open permissions',
   'Mostra un codice': 'Show a code',
   'Usa il codice': 'Use code',
   'Un attimo…': 'One moment…',

@@ -411,6 +411,7 @@ window.bibusEvent = async (type, s) => {
     try { settings.playlists = (await invoke('boot')).settings.playlists; settings.playlists.Preferiti ??= []; render(); } catch {}
     return;
   }
+  if (type === 'lan') return Sync.lan(s);
   if (type !== 'state' || !s || !('count' in s)) return;
   if (s.rev !== engine.s.rev || (s.count && !queue.length)) { queue = engine.pull(); if (view === 'queue') render(); }
   // appena scelto un brano arrivano ancora notizie di quello vecchio: non torno indietro
