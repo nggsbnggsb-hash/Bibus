@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -163,14 +164,16 @@ private fun clock(): String {
 fun Bibus(ambient: Boolean, close: () -> Unit) {
     val now = Deck.now
     var open by remember { mutableStateOf<Voice?>(null) }
+    val pages = rememberPagerState { 3 } // sta qui: tornando da un elenco si ritrova la pagina di prima
+    val go = rememberCoroutineScope()
     // se il telefono si allontana e poi torna, ci si riaggancia da soli
     LaunchedEffect(Phone.line) { while (Phone.line != Line.OK) { delay(4000); Phone.find() } }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         when {
             ambient -> Resting(now)
             open == null && !Deck.here && Phone.line != Line.OK && (now == null || Phone.line != Line.SEARCHING) -> Lost(Phone.line, close)
-            open != null -> { BackHandler { open = null }; Dismissable({ open = null }) { Songs(open!!) { open = null } } }
-            else -> Pages(close) { open = it }
+            open != null -> { BackHandler { open = null }; Dismissable({ open = null }) { Songs(open!!) { open = null; go.launch { pages.scrollToPage(0) } } } }
+            else -> Pages(pages, close) { open = it }
         }
     }
 }
@@ -180,8 +183,7 @@ private fun Dismissable(onDismissed: () -> Unit, content: @Composable BoxScope.(
     BasicSwipeToDismissBox(onDismissed = onDismissed) { behind -> if (!behind) Box(Modifier.fillMaxSize().background(Color.Black), content = content) }
 
 @Composable
-private fun Pages(close: () -> Unit, open: (Voice) -> Unit) {
-    val pages = rememberPagerState { 3 }
+private fun Pages(pages: PagerState, close: () -> Unit, open: (Voice) -> Unit) {
     val swipe = rememberSwipeToDismissBoxState()
     val go = rememberCoroutineScope()
     val focus = remember { List(3) { FocusRequester() } }

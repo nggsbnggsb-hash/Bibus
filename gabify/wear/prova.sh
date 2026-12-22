@@ -15,10 +15,10 @@ avvia; for i in $(seq 20); do adb shell dumpsys window | grep mCurrentFocus | gr
 adb shell input rotaryencoder scroll --axis SCROLL,4; sleep 1; foto 2-volume; sleep 3
 sinistra; sinistra; foto 3-raccolta
 su 250; su 200; foto 4-raccolta-giu; t 227 305 3; foto 5-elenco
-echo "== scarica un brano, poi tutti"; su 230; foto 6-elenco-giu; t 385 170 2; foto 7-arriva; sleep 7; foto 8-arrivato
+echo "== scarica un brano, poi tutti"; su 230; foto 6-elenco-giu; t 380 292 2; foto 7-arriva; sleep 7; foto 8-arrivato
 adb shell input swipe 227 130 227 400 200; adb shell input swipe 227 130 227 400 200; sleep 2; t 325 290 3; foto 8b-tutti; sleep 45; foto 8c-tutti-arrivati
 adb shell input keyevent 4; sleep 2; foto 8d-raccolta
-echo "== passa all'orologio"; adb shell input keyevent 4; sleep 2; foto 9-lettore; t 227 28 4; foto a-qui; stato qui; sleep 4; stato "qui, dopo"
+echo "== passa all'orologio"; adb shell input swipe 60 200 380 200 200; sleep 1; adb shell input swipe 60 200 380 200 200; sleep 2; foto 9-lettore; t 227 28 4; foto a-qui; stato qui; sleep 4; stato "qui, dopo"
 t 340 235 5; foto b-avanti; stato avanti
 adb shell input keyevent 223; sleep 6; stato "schermo spento"; foto c-riposo; adb shell input keyevent 224; sleep 2
 adb shell input keyevent 3; sleep 4; stato "app chiusa"; adb shell am start -n $P/.MainActivity >/dev/null; sleep 4
