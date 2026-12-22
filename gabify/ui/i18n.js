@@ -30,6 +30,7 @@ const EN = {
   'Qualità YouTube': 'YouTube quality', 'Massima': 'Highest', 'Preferisci Opus': 'Prefer Opus', 'Preferisci AAC': 'Prefer AAC', 'Risparmio dati': 'Data saver', 'percorso, facoltativo': 'path, optional',
   'Radio automatica': 'Automatic radio', 'Equalizzatore': 'Equalizer', 'Piatto': 'Flat', 'Bassi': 'Bass', 'Voce': 'Voice', 'Brillante': 'Bright',
   'Con l’equalizzatore spento l’audio non viene elaborato. Dopo averlo spento, riavvia l’app per tornare al percorso diretto.': 'With the equalizer off, audio isn’t processed. After turning it off, restart the app to go back to the direct path.',
+  'Con equalizzatore e Vibing spenti l’audio non viene elaborato e i file a 24 bit restano tali.': 'With equalizer and Vibing off, audio isn’t processed and 24-bit files stay 24-bit.',
   'Scorciatoie': 'Shortcuts', 'Premi un tasto…': 'Press a key…', 'Avanti 10s': 'Forward 10s', 'Indietro 10s': 'Back 10s',
   'CSS personalizzato (cambia qualsiasi cosa)': 'Custom CSS (change anything)', 'Cartelle musicali': 'Music folders', 'Una cartella per riga': 'One folder per line',
   'Esporta / importa aspetto': 'Export / import look', 'Esporta': 'Export', 'Importa': 'Import', 'Premi Esporta, oppure incolla qui un tema e premi Importa': 'Press Export, or paste a theme here and press Import', 'JSON non valido.': 'Invalid JSON.',

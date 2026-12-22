@@ -7,7 +7,9 @@ import android.os.Bundle
 import android.webkit.WebView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
+import androidx.media3.common.util.UnstableApi
 
+@androidx.annotation.OptIn(UnstableApi::class)
 class MainActivity : TauriActivity() {
   /** Colore di sfondo dell'ultimo tema usato: cosi' l'avvio non lampeggia. */
   private fun background(): Int = try {
@@ -46,6 +48,11 @@ class MainActivity : TauriActivity() {
   override fun onResume() {
     super.onResume()
     fastestDisplay()
+  }
+
+  override fun onDestroy() {
+    BibusMedia.detach(this)
+    super.onDestroy()
   }
 
   override fun onWebViewCreate(webView: WebView) {

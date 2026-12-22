@@ -2,27 +2,41 @@ package __PACKAGE__
 
 import android.Manifest
 import android.app.Activity
-import android.content.Intent
+import android.content.ComponentName
+import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import com.google.common.util.concurrent.ListenableFuture
+import org.json.JSONArray
 import org.json.JSONObject
 
-/** Ponte tra la pagina web (JS) e le notifiche/isola di Android. */
+/** Ponte tra la pagina web (JS) e il motore audio di Android. */
+@UnstableApi
 object BibusMedia {
-    @Volatile var state: JSONObject = JSONObject()
     @Volatile var webView: WebView? = null
     @Volatile var activity: Activity? = null
     @Volatile var expanded = false
     var onExpanded: ((Boolean) -> Unit)? = null
     private val main = Handler(Looper.getMainLooper())
+    private var link: ListenableFuture<MediaController>? = null
+
+    /** Lingua scelta nell'app, per notifica e Android Auto. */
+    fun language(ctx: Context): String = ctx.getSharedPreferences("bibus", Context.MODE_PRIVATE).getString("lang", null) ?: java.util.Locale.getDefault().language
 
     fun attach(act: Activity, view: WebView) {
         activity = act
         webView = view
+        val app = act.applicationContext
+        Engine.init(app)
+        // finche' l'interfaccia e' aperta il servizio resta collegato: puo' cosi' andare in primo piano quando suona
+        if (link == null) link = MediaController.Builder(app, SessionToken(app, ComponentName(app, BibusMediaService::class.java))).buildAsync()
         // la barra di Android compariva sopra l'animazione d'avvio: le liste hanno gia' la loro
         view.isVerticalScrollBarEnabled = false
         view.isHorizontalScrollBarEnabled = false
@@ -32,39 +46,60 @@ object BibusMedia {
         ) act.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7)
     }
 
-    /** Comando arrivato dalla notifica: lo passo alla pagina. */
+    fun detach(act: Activity) {
+        if (activity !== act) return
+        activity = null; webView = null
+        link?.let { MediaController.releaseFuture(it) }
+        link = null
+    }
+
+    /** Novita' dal motore: `state` con lo stato completo, `likes` quando cambiano i preferiti. */
+    fun send(type: String, json: String = "null") {
+        if (webView == null) return
+        val js = "window.bibusEvent && window.bibusEvent('$type',$json)"
+        main.post { try { webView?.evaluateJavascript(js, null) } catch (_: Throwable) {} }
+    }
+
+    /** Azione per la pagina (tasto indietro). */
     fun sendAction(action: String) {
         val v = webView ?: return
         val js = "window.bibusAction && window.bibusAction(" + JSONObject.quote(action) + ")"
         main.post { try { v.evaluateJavascript(js, null) } catch (_: Throwable) {} }
     }
 
-    class Bridge(private val ctx: android.content.Context) {
-        @JavascriptInterface
-        fun update(json: String) {
-            val s = try { JSONObject(json) } catch (_: Throwable) { return }
-            state = s
-            val running = BibusMediaService.instance
-            if (running != null) running.refresh()
-            else if (s.optBoolean("playing")) {
-                try {
-                    val i = Intent(ctx, BibusMediaService::class.java)
-                    if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
-                } catch (_: Throwable) {}
-            }
-        }
+    class Bridge(private val ctx: Context) {
+        private fun go(f: () -> Unit) { Engine.main.post { try { f() } catch (e: Throwable) { android.util.Log.e("Bibus", "motore", e) } } }
+
+        @JavascriptInterface fun load(queue: String, index: Int, at: Double, play: Boolean) = go { Engine.load(Core.list(JSONArray(queue)), index, at.toLong(), play) }
+        @JavascriptInterface fun edit(queue: String, index: Int) = go { Engine.edit(Core.list(JSONArray(queue)), index) }
+        @JavascriptInterface fun jump(index: Int) = go { Engine.jump(index) }
+        @JavascriptInterface fun play() = go { Engine.start() }
+        @JavascriptInterface fun pause() = go { Engine.player.pause() }
+        @JavascriptInterface fun next() = go { Engine.player.seekToNext(); Engine.start() }
+        @JavascriptInterface fun prev() = go { Engine.player.seekToPrevious(); Engine.start() }
+        @JavascriptInterface fun seek(ms: Double) = go { Engine.player.seekTo(ms.toLong()) }
+        @JavascriptInterface fun state(): String = Engine.state()
+        @JavascriptInterface fun queue(): String = Engine.queue()
+        @JavascriptInterface fun likes() { Engine.work.execute { try { Engine.readLikes() } catch (_: Throwable) {} } }
 
         @JavascriptInterface
-        fun stop() { BibusMediaService.instance?.shutdown() }
+        fun options(json: String) = go {
+            val o = JSONObject(json)
+            ctx.getSharedPreferences("bibus", Context.MODE_PRIVATE).edit().putString("lang", o.optString("lang", "it")).apply()
+            Engine.options(o)
+        }
+
+        /** Campioni per Vibing. */
+        @JavascriptInterface fun samples(): String = android.util.Base64.encodeToString(Sound.recent(), android.util.Base64.NO_WRAP)
 
         /** Ricorda lo sfondo del tema per il prossimo avvio. */
         @JavascriptInterface
         fun background(color: String) {
-            ctx.getSharedPreferences("bibus", android.content.Context.MODE_PRIVATE).edit().putString("bg", color).apply()
+            ctx.getSharedPreferences("bibus", Context.MODE_PRIVATE).edit().putString("bg", color).apply()
         }
 
         private val icons = listOf("scura", "chiara", "scura_wings", "chiara_wings", "ascii")
-        private fun alias(name: String) = android.content.ComponentName(ctx.packageName, BibusMedia::class.java.name.substringBeforeLast('.') + ".Icona_" + name)
+        private fun alias(name: String) = ComponentName(ctx.packageName, BibusMedia::class.java.name.substringBeforeLast('.') + ".Icona_" + name)
 
         /** Icona attiva nel launcher. */
         @JavascriptInterface

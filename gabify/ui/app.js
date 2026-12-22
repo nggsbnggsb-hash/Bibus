@@ -1,7 +1,8 @@
 'use strict';
 const { invoke } = window.__TAURI__.core;
 const $ = id => document.getElementById(id);
-const audio = $('audio');
+const engine = window.BibusNative?.load ? new NativeAudio(window.BibusNative) : null;
+const audio = engine || $('audio');
 
 const DEFAULT_UI = {
   theme: 'viola', colors: { bg: '#0f0f14', surface: '#1a1a23', text: '#f2f2f7', accent: '#8b5cf6' },
@@ -54,9 +55,14 @@ const artUrl = t => t.source === 'local' ? url('cover', { p: t.id }) : t.cover;
 const hd = (u, px) => !u ? u : u.replace(/=w\d+-h\d+[^/]*$/, `=w${px}-h${px}-l90-rj`).replace(/=s\d+[^/]*$/, `=s${px}`).replace(/(i\.ytimg\.com\/vi\/[^/]+\/)[^/?]+\.jpg.*$/, px > 480 ? '$1hq720.jpg' : '$1hqdefault.jpg');
 const same = (a, b) => a && b && a.id === b.id && a.source === b.source;
 
+/* preferenze che riguardano il motore nativo */
+function tune() {
+  engine?.options({ shuffle: ui.shuffle, repeat: ui.repeat, autoRadio: ui.autoRadio, eqOn: ui.eqOn, eq: ui.eq, listen: !!(ui.buddy.on && ui.buddy.vibe), lang });
+}
 function save() {
+  tune();
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => invoke('save_settings', { settings }).catch(toast), 250);
+  saveTimer = setTimeout(() => invoke('save_settings', { settings }).then(() => engine?.n.likes()).catch(toast), 250);
 }
 
 function mergeUi(saved) {
@@ -153,6 +159,7 @@ function applyUi() {
 
 /* ---------- equalizzatore: la catena WebAudio nasce solo se attivato ---------- */
 function applyEq() {
+  if (engine) return tune();
   if (!audioCtx) {
     if (!ui.eqOn && !(ui.buddy.on && ui.buddy.vibe && !audio.captureStream)) return; // audio diretto, nessuna elaborazione
     audioCtx = new AudioContext({ latencyHint: 'playback' });
@@ -194,6 +201,12 @@ function download(tracks) {
 
 async function play(i, resumeAt = 0) {
   if (i < 0 || i >= queue.length) return;
+  if (engine) {
+    index = i; tune();
+    const real = downloaded(queue[i]) || queue[i];
+    showNow(real, real.source === 'local' ? real.quality : L('Carico…')); render();
+    return engine.start(queue, i, resumeAt);
+  }
   const token = ++playToken;
   index = i;
   const t = downloaded(queue[i]) || queue[i]; // se già scaricato, usa il file
@@ -221,7 +234,7 @@ function playList(list, i) {
 }
 let syncTimer;
 function syncNative() {
-  if (!native) return;
+  if (!native?.update) return;
   clearTimeout(syncTimer);
   syncTimer = setTimeout(() => {
     const t = queue[index];
@@ -348,6 +361,7 @@ function showNow(t, quality) {
 }
 async function next(auto = false) {
   if (!queue.length) return;
+  if (engine) return engine.n.next();
   if (auto && ui.repeat === 'one') return play(index);
   retried = false;
   if (ui.shuffle && queue.length > 1) {
@@ -367,6 +381,7 @@ async function next(auto = false) {
   }
 }
 function prev() {
+  if (engine) return engine.n.prev();
   if (audio.currentTime > 3 || index <= 0) audio.currentTime = 0;
   else { retried = false; play(index - 1); }
 }
@@ -378,6 +393,27 @@ function toggle() {
 function seekBy(s) { if (Number.isFinite(audio.duration)) audio.currentTime = Math.min(audio.duration, Math.max(0, audio.currentTime + s)); }
 function setVolume(v) { ui.volume = Math.min(1, Math.max(0, v)); $('volume').value = audio.volume = ui.volume; fill($('volume')); save(); }
 
+/* novita' dal motore: cambio brano, coda allungata dalla radio, comandi da notifica o auto */
+window.bibusEvent = async (type, s) => {
+  if (!engine) return;
+  if (type === 'likes') { // il cuore premuto fuori dalla pagina: rileggo le playlist dal nucleo
+    try { settings.playlists = (await invoke('boot')).settings.playlists; settings.playlists.Preferiti ??= []; render(); } catch {}
+    return;
+  }
+  if (type !== 'state' || !s || !('count' in s)) return;
+  if (s.rev !== engine.s.rev || (s.count && !queue.length)) { queue = engine.pull(); if (view === 'queue') render(); }
+  // appena scelto un brano arrivano ancora notizie di quello vecchio: non torno indietro
+  if (s.count && s.index !== index && Date.now() < engine.hold) return;
+  const t = queue[s.index] && (downloaded(queue[s.index]) || queue[s.index]);
+  if (s.count && t && (s.index !== index || s.id !== engine.s.id)) { index = s.index; showNow(t, t.source === 'local' ? t.quality : s.label || L('Carico…')); render(); }
+  if (t && t.source !== 'local' && s.label) $('badge').textContent = s.label;
+  engine.take(s);
+  if (s.error && s.error.n !== engine.lastError) {
+    engine.lastError = s.error.n; $('badge').textContent = L('Errore');
+    toast(`${L('Impossibile riprodurre questo brano (codice {0}).', s.error.code)}\n${rustText(s.error.detail)}`, 30000);
+  }
+};
+document.addEventListener('visibilitychange', () => { if (engine && !document.hidden) try { window.bibusEvent('state', JSON.parse(engine.n.state())); } catch {} });
 audio.addEventListener('ended', () => next(true));
 audio.addEventListener('play', () => { $('play').textContent = '⏸'; $('play').dataset.s = 'playing'; document.body.classList.add('sounding'); syncNative(); Buddy.track(); });
 audio.addEventListener('pause', () => { $('play').textContent = '▶'; $('play').dataset.s = 'paused'; document.body.classList.remove('sounding'); syncNative(); Buddy.track(); });
@@ -386,7 +422,7 @@ for (const ev of ['seeked', 'loadedmetadata']) audio.addEventListener(ev, syncNa
 let ahead = '';
 function prefetch() {
   const n = queue[index + 1];
-  if (audio.currentTime < 6 || ui.shuffle || ui.repeat === 'one' || !n || n.source !== 'youtube' || ahead === n.id || downloaded(n)) return;
+  if (engine || audio.currentTime < 6 || ui.shuffle || ui.repeat === 'one' || !n || n.source !== 'youtube' || ahead === n.id || downloaded(n)) return;
   ahead = n.id;
   invoke('prepare', { id: n.id }).catch(() => {});
 }
@@ -525,10 +561,11 @@ function row(t, list, i) {
             if (k === index) return toast(L('È il brano in riproduzione.'));
             queue.splice(k, 1);
             if (k < index) index--;
+            engine?.edit(queue, index);
           } else { settings.playlists[openList] = settings.playlists[openList].filter(x => !same(x, t)); save(); }
           render();
         })
-      : icon('⇥', L('Riproduci dopo'), () => { queue.splice(index + 1, 0, t); toast(L('Aggiunto alla coda')); }));
+      : icon('⇥', L('Riproduci dopo'), () => { queue.splice(index + 1, 0, t); engine?.edit(queue, index); toast(L('Aggiunto alla coda')); }));
 }
 
 const MOTTO = 'Everyone is a slave to something. At least you can listen to music freely now, and not be a slave to this.';
@@ -736,7 +773,7 @@ function renderSettings() {
       check(L('Equalizzatore'), 'eqOn'),
       line('Preset', ...Object.entries(PRESETS).map(([n, g]) => h('button', { textContent: L(n), onclick: () => { ui.eq = [...g]; change(); renderSettings(); } }))),
       eq,
-      h('p', { className: 'dim', textContent: L('Con l’equalizzatore spento l’audio non viene elaborato. Dopo averlo spento, riavvia l’app per tornare al percorso diretto.') })),
+      h('p', { className: 'dim', textContent: engine ? L('Con equalizzatore e Vibing spenti l’audio non viene elaborato e i file a 24 bit restano tali.') : L('Con l’equalizzatore spento l’audio non viene elaborato. Dopo averlo spento, riavvia l’app per tornare al percorso diretto.') })),
     ...(PHONE ? [] : [box(L('Scorciatoie'), ...Object.entries(KEY_NAMES).map(([k, label]) => {
       const b = h('button', { textContent: ui.keys[k] });
       b.onclick = () => (b.textContent = L('Premi un tasto…'));
@@ -840,6 +877,7 @@ const start = async () => {
   applyUi();
   go('library');
   scan();
+  if (engine) { tune(); try { window.bibusEvent('state', JSON.parse(engine.n.state())); } catch {} } // magari stava gia' suonando
   // si mostra solo quando font, sfondo e colori ci sono tutti
   const scene = /url\("?([^")]+)/.exec(getComputedStyle($('scene')).backgroundImage)?.[1], ready = [document.fonts?.ready];
   if (scene) { const i = new Image(); i.src = scene; ready.push(i.decode().catch(() => {})); }

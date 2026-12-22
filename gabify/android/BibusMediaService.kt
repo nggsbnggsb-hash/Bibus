@@ -1,165 +1,191 @@
 package __PACKAGE__
 
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.app.PendingIntent
-import android.app.Service
-import android.content.Context
 import android.content.Intent
-import android.content.pm.ServiceInfo
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.graphics.drawable.Icon
-import android.media.MediaMetadata
-import android.media.session.MediaSession
-import android.media.session.PlaybackState
-import android.os.Build
-import android.os.Handler
-import android.os.IBinder
-import android.os.Looper
-import java.net.HttpURLConnection
-import java.net.URL
+import android.net.Uri
+import android.os.Bundle
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.CommandButton
+import androidx.media3.session.DefaultMediaNotificationProvider
+import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaLibraryService
+import androidx.media3.session.MediaSession
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionError
+import androidx.media3.session.SessionResult
+import com.google.common.collect.ImmutableList
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
+import com.google.common.util.concurrent.SettableFuture
+import org.json.JSONObject
 
-class BibusMediaService : Service() {
-    companion object {
-        @Volatile var instance: BibusMediaService? = null
-        private const val CHANNEL = "bibus_playback"
-        private const val ID = 4242
-        private val ACTIONS = listOf("prev", "toggle", "next")
-    }
-
-    private lateinit var session: MediaSession
-    private lateinit var nm: NotificationManager
-    private val main = Handler(Looper.getMainLooper())
-    private var art: Bitmap? = null
-    private var artUrl = ""
-    private var foreground = false
-    private var lastKey = ""
-
-    private fun tr(it: String, en: String) = if (BibusMedia.state.optString("lang") == "en") en else it
-
-    override fun onBind(intent: Intent?): IBinder? = null
+/** Notifica, isola di HyperOS, cuffie, orologio e Android Auto passano tutti da questa sessione. */
+@UnstableApi
+class BibusMediaService : MediaLibraryService() {
+    private var session: MediaLibrarySession? = null
+    private val like = SessionCommand("bibus.like", Bundle.EMPTY)
+    private var lists = HashMap<String, List<JSONObject>>()
 
     override fun onCreate() {
         super.onCreate()
-        instance = this
-        nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        if (Build.VERSION.SDK_INT >= 26) {
-            nm.createNotificationChannel(NotificationChannel(CHANNEL, tr("Riproduzione", "Playback"), NotificationManager.IMPORTANCE_LOW).apply {
-                setShowBadge(false)
-            })
+        Engine.init(this)
+        setMediaNotificationProvider(DefaultMediaNotificationProvider.Builder(this).build().apply { setSmallIcon(R.drawable.ic_bibus_note) })
+        val b = MediaLibrarySession.Builder(this, Engine.player, Callback())
+        packageManager.getLaunchIntentForPackage(packageName)?.let {
+            b.setSessionActivity(PendingIntent.getActivity(this, 0, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         }
-        session = MediaSession(this, "Bibus").apply {
-            setCallback(object : MediaSession.Callback() {
-                override fun onPlay() = BibusMedia.sendAction("play")
-                override fun onPause() = BibusMedia.sendAction("pause")
-                override fun onSkipToNext() = BibusMedia.sendAction("next")
-                override fun onSkipToPrevious() = BibusMedia.sendAction("prev")
-                override fun onSeekTo(pos: Long) = BibusMedia.sendAction("seek:" + (pos / 1000.0))
-            })
-            isActive = true
-        }
+        session = b.build()
+        Engine.onReplaced = { session?.player = it; it.addListener(heart) }
+        Engine.onLikes = { buttons() }
+        Engine.player.addListener(heart)
+        buttons()
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val a = intent?.action
-        if (a != null && a in ACTIONS) BibusMedia.sendAction(a)
-        refresh()
-        return START_NOT_STICKY
+    private val heart = object : Player.Listener {
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = buttons()
     }
 
-    private fun pi(action: String, code: Int): PendingIntent {
-        val i = Intent(this, BibusMediaService::class.java).setAction(action)
-        val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0)
-        return PendingIntent.getService(this, code, i, flags)
+    private fun buttons() {
+        val id = Engine.track(Engine.player.currentMediaItem)?.optString("id")
+        val on = id != null && id in Engine.likes
+        session?.setMediaButtonPreferences(ImmutableList.of(
+            CommandButton.Builder(if (on) CommandButton.ICON_HEART_FILLED else CommandButton.ICON_HEART_UNFILLED)
+                .setDisplayName(tr("Preferito", "Favorite")).setSessionCommand(like).build()
+        ))
     }
 
-    private fun loadArt(url: String) {
-        if (url == artUrl) return
-        artUrl = url
-        art = null
-        if (url.isEmpty()) return
-        Thread {
-            try {
-                val c = URL(url).openConnection() as HttpURLConnection
-                c.connectTimeout = 8000; c.readTimeout = 8000
-                val raw = c.inputStream.use { BitmapFactory.decodeStream(it) } ?: return@Thread
-                val s = 512f / maxOf(raw.width, raw.height)
-                val bmp = if (s < 1f) Bitmap.createScaledBitmap(raw, (raw.width * s).toInt(), (raw.height * s).toInt(), true) else raw
-                if (url == artUrl) { art = bmp; main.post { refresh() } }
-            } catch (_: Throwable) {}
-        }.start()
-    }
+    private fun tr(it: String, en: String) = if (BibusMedia.language(this) == "en") en else it
 
-    fun refresh() {
-        val st = BibusMedia.state
-        val title = st.optString("title").ifEmpty { "Bibus" }
-        val artist = st.optString("artist")
-        val playing = st.optBoolean("playing")
-        val pos = (st.optDouble("position", 0.0) * 1000).toLong()
-        val dur = (st.optDouble("duration", 0.0) * 1000).toLong()
-        loadArt(st.optString("art"))
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = session
 
-        session.setMetadata(MediaMetadata.Builder()
-            .putString(MediaMetadata.METADATA_KEY_TITLE, title)
-            .putString(MediaMetadata.METADATA_KEY_ARTIST, artist)
-            .putString(MediaMetadata.METADATA_KEY_ALBUM, st.optString("album"))
-            .putLong(MediaMetadata.METADATA_KEY_DURATION, dur)
-            .apply { art?.let { putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, it) } }
-            .build())
-        session.setPlaybackState(PlaybackState.Builder()
-            .setActions(PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or
-                PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS or PlaybackState.ACTION_SEEK_TO)
-            .setState(if (playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED, pos, if (playing) 1f else 0f)
-            .build())
-
-        val open = packageManager.getLaunchIntentForPackage(packageName)?.let {
-            PendingIntent.getActivity(this, 0, it, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        }
-        val prev = pi("prev", 1); val toggle = pi("toggle", 2); val next = pi("next", 3)
-        val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL) else Notification.Builder(this)
-        b.setSmallIcon(android.R.drawable.ic_media_play)
-            .setContentTitle(title).setContentText(artist)
-            .setLargeIcon(art)
-            .setContentIntent(open)
-            .setOngoing(playing).setShowWhen(false).setOnlyAlertOnce(true)
-            .setVisibility(Notification.VISIBILITY_PUBLIC)
-            .addAction(Notification.Action.Builder(Icon.createWithResource(this, android.R.drawable.ic_media_previous), tr("Precedente", "Previous"), prev).build())
-            .addAction(Notification.Action.Builder(
-                Icon.createWithResource(this, if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play),
-                if (playing) tr("Pausa", "Pause") else "Play", toggle).build())
-            .addAction(Notification.Action.Builder(Icon.createWithResource(this, android.R.drawable.ic_media_next), tr("Successivo", "Next"), next).build())
-            .setStyle(Notification.MediaStyle().setMediaSession(session.sessionToken).setShowActionsInCompactView(0, 1, 2))
-        // Niente extra "miui.focus": HyperOS crea da solo l'isola musicale dalla MediaSession,
-        // e un layout personalizzato sopra al suo lasciava un riquadro nero.
-        val n = b.build()
-        // ripubblico solo se cambia qualcosa di visibile: evita aggiornamenti inutili dell'isola
-        val key = "${st.optString("lang")}|$title|$artist|$playing|${art?.hashCode()}"
-        if (foreground && key == lastKey) return
-        lastKey = key
-        if (!foreground) {
-            try {
-                if (Build.VERSION.SDK_INT >= 29) startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
-                else startForeground(ID, n)
-                foreground = true
-            } catch (_: Throwable) { stopSelf() }
-        } else {
-            nm.notify(ID, n)
-        }
-    }
-
-    fun shutdown() {
-        main.post {
-            try { if (Build.VERSION.SDK_INT >= 24) stopForeground(Service.STOP_FOREGROUND_REMOVE) else stopForeground(true) } catch (_: Throwable) {}
-            foreground = false
-            stopSelf()
-        }
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        Engine.remember()
+        if (!isPlaybackOngoing) pauseAllPlayersAndStopSelf()
     }
 
     override fun onDestroy() {
-        instance = null
-        try { session.release() } catch (_: Throwable) {}
+        Engine.remember()
+        Engine.onReplaced = null; Engine.onLikes = null
+        Engine.player.removeListener(heart)
+        session?.release(); session = null
         super.onDestroy()
+    }
+
+    // ---------- catalogo ----------
+    private fun <T> later(job: () -> T): ListenableFuture<T> {
+        val f = SettableFuture.create<T>()
+        Engine.work.execute { try { f.set(job()) } catch (e: Throwable) { f.setException(e) } }
+        return f
+    }
+
+    private fun folder(id: String, title: String, type: Int, icon: Int? = null) = MediaItem.Builder().setMediaId(id).setMediaMetadata(
+        MediaMetadata.Builder().setTitle(title).setIsBrowsable(true).setIsPlayable(false).setMediaType(type)
+            .setArtworkUri(icon?.let { Uri.parse("android.resource://$packageName/$it") }).build()
+    ).build()
+
+    private fun playlists() = Core.settings().optJSONObject("playlists") ?: JSONObject()
+
+    private fun tracks(parent: String): List<JSONObject> = when {
+        parent == "libreria" -> Core.tracks("library")
+        parent == "preferiti" -> Core.list(playlists().optJSONArray("Preferiti")).asReversed()
+        parent.startsWith("playlist/") -> Core.list(playlists().optJSONArray(parent.removePrefix("playlist/")))
+        parent.startsWith("cerca/") -> find(parent.removePrefix("cerca/"))
+        else -> emptyList()
+    }
+
+    /** Prima i brani tuoi, poi YouTube Music. */
+    private fun find(q: String): List<JSONObject> {
+        val words = q.lowercase().split(' ').filter { it.isNotBlank() }
+        val mine = try { Core.tracks("library").filter { t -> val s = (t.optString("title") + " " + t.optString("artist")).lowercase(); words.isNotEmpty() && words.all { it in s } } } catch (_: Throwable) { emptyList() }
+        return mine + (try { Core.tracks("search", "query" to q) } catch (e: Throwable) { if (mine.isEmpty()) throw e else emptyList() })
+    }
+
+    private fun page(all: List<MediaItem>, page: Int, size: Int) = ImmutableList.copyOf(all.drop((page.toLong() * size).coerceAtMost(all.size.toLong()).toInt()).take(size))
+
+    private fun children(parent: String): List<MediaItem> = when (parent) {
+        "radice" -> listOf(
+            folder("preferiti", tr("Preferiti", "Favorites"), MediaMetadata.MEDIA_TYPE_PLAYLIST, R.drawable.ic_bibus_heart),
+            folder("playlist", "Playlist", MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS, R.drawable.ic_bibus_list),
+            folder("libreria", tr("Scaricati", "Downloaded"), MediaMetadata.MEDIA_TYPE_FOLDER_MIXED, R.drawable.ic_bibus_down),
+        )
+        "playlist" -> playlists().keys().asSequence().filter { it != "Preferiti" }.map { folder("playlist/$it", it, MediaMetadata.MEDIA_TYPE_PLAYLIST) }.toList()
+        // l'identificativo ricorda l'elenco: scegliendo un brano si mette in coda tutto il resto
+        else -> tracks(parent).also { synchronized(lists) { lists[parent] = it } }.mapIndexed { i, t -> Engine.item(t, "$parent\n$i\n${t.optString("id")}") }
+    }
+
+    private fun expand(items: List<MediaItem>, start: Int, at: Long): MediaSession.MediaItemsWithStartPosition {
+        val one = items.singleOrNull()
+        val said = one?.requestMetadata?.searchQuery
+        if (one != null && said != null) { // "Ok Google, metti … su Bibus"
+            val r = if (said.isBlank()) tracks("preferiti").ifEmpty { tracks("libreria") } else find(said)
+            return MediaSession.MediaItemsWithStartPosition(r.map { Engine.item(it) }, 0, C.TIME_UNSET)
+        }
+        val key = one?.mediaId?.split('\n')
+        if (key?.size == 3) {
+            val all = synchronized(lists) { lists[key[0]] } ?: tracks(key[0])
+            val i = all.indexOfFirst { it.optString("id") == key[2] }
+            if (i >= 0) return MediaSession.MediaItemsWithStartPosition(all.map { Engine.item(it) }, i, at)
+        }
+        // i brani gia' completi passano cosi' come sono
+        return MediaSession.MediaItemsWithStartPosition(items.map { m -> Engine.track(m)?.let { Engine.item(it) } ?: m }, start, at)
+    }
+
+    private val known = setOf("com.google.android.projection.gearhead", "com.google.android.googlequicksearchbox", "com.google.android.wearable.app", "com.android.systemui", "com.miui.systemAdSolution", "miui.systemui.plugin")
+
+    private inner class Callback : MediaLibrarySession.Callback {
+        override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
+            // libreria e coda sono personali: solo il sistema, l'auto, l'orologio e noi stessi
+            if (!(controller.isTrusted || controller.packageName == packageName || controller.packageName in known || session.isMediaNotificationController(controller))) return MediaSession.ConnectionResult.reject()
+            return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+                .setAvailableSessionCommands(MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon().add(like).build()).build()
+        }
+
+        override fun onCustomCommand(session: MediaSession, controller: MediaSession.ControllerInfo, customCommand: SessionCommand, args: Bundle): ListenableFuture<SessionResult> {
+            if (customCommand.customAction != like.customAction) return Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
+            Engine.toggleLike()
+            return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+        }
+
+        override fun onGetLibraryRoot(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, params: LibraryParams?): ListenableFuture<LibraryResult<MediaItem>> =
+            Futures.immediateFuture(LibraryResult.ofItem(folder("radice", "Bibus", MediaMetadata.MEDIA_TYPE_FOLDER_MIXED), params))
+
+        override fun onGetChildren(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, parentId: String, page: Int, pageSize: Int, params: LibraryParams?): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> =
+            later { LibraryResult.ofItemList(page(children(parentId), page, pageSize), params) }
+
+        override fun onGetItem(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, mediaId: String): ListenableFuture<LibraryResult<MediaItem>> = later {
+            val key = mediaId.split('\n')
+            val t = if (key.size == 3) tracks(key[0]).firstOrNull { it.optString("id") == key[2] } else null
+            if (t != null) LibraryResult.ofItem(Engine.item(t, mediaId), null) else LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
+        }
+
+        override fun onSearch(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, query: String, params: LibraryParams?): ListenableFuture<LibraryResult<Void>> {
+            Engine.work.execute {
+                val n = try { children("cerca/$query").size } catch (_: Throwable) { 0 }
+                Engine.main.post { session.notifySearchResultChanged(browser, query, n, params) }
+            }
+            return Futures.immediateFuture(LibraryResult.ofVoid(params))
+        }
+
+        override fun onGetSearchResult(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, query: String, page: Int, pageSize: Int, params: LibraryParams?): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = later {
+            val p = "cerca/$query"
+            val all = synchronized(lists) { lists[p] }?.mapIndexed { i, t -> Engine.item(t, "$p\n$i\n${t.optString("id")}") } ?: children(p)
+            LibraryResult.ofItemList(page(all, page, pageSize), params)
+        }
+
+        override fun onSetMediaItems(mediaSession: MediaSession, controller: MediaSession.ControllerInfo, mediaItems: List<MediaItem>, startIndex: Int, startPositionMs: Long): ListenableFuture<MediaSession.MediaItemsWithStartPosition> =
+            later { expand(mediaItems, startIndex, startPositionMs) }.also { it.addListener({ Engine.rev++ }, Engine.work) }
+
+        override fun onAddMediaItems(mediaSession: MediaSession, controller: MediaSession.ControllerInfo, mediaItems: List<MediaItem>): ListenableFuture<List<MediaItem>> =
+            later { Engine.rev++; expand(mediaItems, 0, C.TIME_UNSET).mediaItems }
+
+        override fun onPlaybackResumption(mediaSession: MediaSession, controller: MediaSession.ControllerInfo, isForPlayback: Boolean): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = later {
+            val r = Engine.remembered() ?: throw UnsupportedOperationException("nessuna coda da riprendere")
+            Engine.rev++
+            MediaSession.MediaItemsWithStartPosition(r.first.map { Engine.item(it) }, r.second, r.third)
+        }
     }
 }

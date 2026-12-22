@@ -10,25 +10,58 @@ main = mains[0]
 pkg = re.search(r"^package\s+(\S+)", main.read_text(), re.M).group(1)
 print("package:", pkg, "->", main.parent)
 
-for name in ("BibusMedia", "BibusMediaService"):
+for name in ("BibusMedia", "BibusMediaService", "Engine", "Core", "Sound", "BibusArt"):
     (main.parent / (name + ".kt")).write_text((here / (name + ".kt")).read_text().replace("__PACKAGE__", pkg))
 main.write_text((here / "MainActivity.kt.tpl").read_text().replace("__PACKAGE__", pkg))
 
 mf = gen / "AndroidManifest.xml"
 x = mf.read_text()
 perms = ""
-for p in ("FOREGROUND_SERVICE", "FOREGROUND_SERVICE_MEDIA_PLAYBACK", "POST_NOTIFICATIONS"):
+for p in ("FOREGROUND_SERVICE", "FOREGROUND_SERVICE_MEDIA_PLAYBACK", "POST_NOTIFICATIONS", "WAKE_LOCK"):
     if p not in x:
         perms += f'    <uses-permission android:name="android.permission.{p}" />\n'
 x = x.replace('<uses-permission android:name="android.permission.INTERNET" />',
               '<uses-permission android:name="android.permission.INTERNET" />\n' + perms, 1)
 if "BibusMediaService" not in x:
-    svc = (f'        <service android:name="{pkg}.BibusMediaService" android:exported="false" '
-           'android:foregroundServiceType="mediaPlayback" />\n')
+    svc = f"""        <service android:name="{pkg}.BibusMediaService" android:exported="true" android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaLibraryService" />
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
+        <receiver android:name="androidx.media3.session.MediaButtonReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
+            </intent-filter>
+        </receiver>
+        <provider android:name="{pkg}.BibusArt" android:authorities="{pkg}.art" android:exported="true" />
+        <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />
+"""
     x = x.replace("</application>", svc + "    </application>", 1)
 mf.write_text(x)
 assert "BibusMediaService" in x and "FOREGROUND_SERVICE_MEDIA_PLAYBACK" in x
 print("manifest ok")
+
+# Android Auto e icone di notifica e catalogo
+(gen / "res/xml").mkdir(parents=True, exist_ok=True)
+(gen / "res/xml/automotive_app_desc.xml").write_text('<?xml version="1.0" encoding="utf-8"?>\n<automotiveApp><uses name="media" /></automotiveApp>\n')
+(gen / "res/drawable").mkdir(parents=True, exist_ok=True)
+for name, path in {
+    "note": "M12,3v10.55A4,4 0,1 0,14 17V7h4V3z",
+    "heart": "M12,21.35l-1.45,-1.32C5.4,15.36 2,12.28 2,8.5 2,5.42 4.42,3 7.5,3c1.74,0 3.41,0.81 4.5,2.09C13.09,3.81 14.76,3 16.5,3 19.58,3 22,5.42 22,8.5c0,3.78 -3.4,6.86 -8.55,11.54z",
+    "list": "M3,6h12v2H3zM3,10h12v2H3zM3,14h8v2H3zM17,6v8.18A3,3 0,1 0,19 17V8h3V6z",
+    "down": "M5,20h14v-2H5zM19,9h-4V3H9v6H5l7,7z",
+}.items():
+    (gen / f"res/drawable/ic_bibus_{name}.xml").write_text(
+        '<?xml version="1.0" encoding="utf-8"?>\n<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" '
+        f'android:viewportWidth="24" android:viewportHeight="24"><path android:fillColor="#FFFFFFFF" android:pathData="{path}" /></vector>\n')
+gradle = gen.parent.parent / "build.gradle.kts"
+g = gradle.read_text()
+if "media3" not in g:
+    g = g.replace("dependencies {", 'dependencies {\n    implementation("androidx.media3:media3-exoplayer:1.8.0")\n    implementation("androidx.media3:media3-session:1.8.0")', 1)
+    gradle.write_text(g)
+assert "media3-session" in g
+print("auto ok")
 
 # sfondo scuro fin dal primo fotogramma, prima che parta la pagina
 for theme in gen.glob("res/values*/themes.xml"):
@@ -41,8 +74,8 @@ for theme in gen.glob("res/values*/themes.xml"):
 # la build release riduce il codice Java/Kotlin: i metodi chiamati dalla pagina vanno tenuti
 rules = gen.parent.parent / "proguard-rules.pro"
 text = rules.read_text() if rules.exists() else ""
-if "BibusMedia" not in text:
-    rules.write_text(text + f"\n-keep class {pkg}.BibusMedia** {{ *; }}\n-keepclassmembers class * {{ @android.webkit.JavascriptInterface <methods>; }}\n")
+if "JavascriptInterface <methods>" not in text or pkg not in text:
+    rules.write_text(text + f"\n-keep class {pkg}.** {{ *; }}\n-keepclassmembers class * {{ @android.webkit.JavascriptInterface <methods>; }}\n")
 print("temi e regole ok")
 
 # icone: una voce del launcher per ognuna, ne resta accesa una sola (BibusMedia.setIcon)

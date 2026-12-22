@@ -32,6 +32,7 @@ const Vibe = (() => {
   const reset = () => { acc = { level: 0, bright: 0, noise: 0, flux: 0, hits: 0, n: 0 }; };
   reset();
   function connect() {
+    if (engine) { an ||= new NativeEar(engine.n); ctx = { get sampleRate() { return an.rate; } }; freq ||= new Float32Array(1024); wave ||= new Float32Array(2048); prev ||= new Float32Array(1024); return true; }
     // con la catena WebAudio gia' attiva mi aggancio li'; altrimenti ascolto una copia, senza toccare l'audio che esce
     const via = mediaNode || 'copy', id = via === 'copy' ? audio.currentSrc : 'chain';
     if (tapped === id && an) return true;

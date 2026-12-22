@@ -77,6 +77,16 @@ jobs:
           gradle=src-tauri/gen/android/app/build.gradle.kts
           sed -i 's/manifestPlaceholders\["usesCleartextTraffic"\] = "false"/manifestPlaceholders["usesCleartextTraffic"] = "true"/g' "$gradle"
 
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            gabify/src-tauri/target
+          key: rust-android-${{ hashFiles('gabify/src-tauri/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: |
+            rust-android-${{ hashFiles('gabify/src-tauri/Cargo.lock') }}-
+            rust-android-
+
       - name: Compila APK ARM64 ottimizzato
         run: |
           # Maven a volte risponde 429: Rust resta compilato, si ripete solo Gradle
@@ -123,6 +133,8 @@ jobs:
           if-no-files-found: error
 
   pc:
+    # con [android] nel messaggio del commit si compila solo il telefono
+    if: ${{ !contains(github.event.head_commit.message, '[android]') }}
     strategy:
       fail-fast: false
       matrix:

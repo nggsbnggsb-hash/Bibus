@@ -1,3 +1,6 @@
+#[cfg(target_os = "android")]
+mod android;
+mod core;
 mod download;
 mod library;
 mod server;
@@ -76,17 +79,15 @@ fn save_settings(s: State<Shared>, settings: Settings) -> Result<(), String> {
     if current.quality != settings.quality || current.cookies != settings.cookies {
         s.streams.lock().unwrap().clear();
     }
-    let json = serde_json::to_string_pretty(&settings).map_err(|e| e.to_string())?;
-    let tmp = s.file.with_extension("tmp");
-    std::fs::write(&tmp, json).and_then(|_| std::fs::rename(&tmp, &s.file)).map_err(|e| e.to_string())?;
+    write_settings(&s.file, &settings)?;
     *current = settings;
     Ok(())
 }
 
 #[tauri::command]
 async fn scan_library(s: State<'_, Shared>) -> Result<Vec<Track>, String> {
-    let dirs = s.settings.lock().unwrap().folders.clone();
-    tauri::async_runtime::spawn_blocking(move || library::scan(&dirs))
+    let s = s.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || s.scan())
         .await
         .map_err(|e| e.to_string())
 }
@@ -114,23 +115,7 @@ async fn artist(s: State<'_, Shared>, name: String) -> Result<youtube::Profile, 
 /// Risolve lo stream e restituisce l'etichetta di qualità.
 #[tauri::command]
 async fn prepare(s: State<'_, Shared>, id: String, again: Option<bool>) -> Result<String, String> {
-    let (quality, cookies) = {
-        let c = s.settings.lock().unwrap();
-        (c.quality.clone(), c.cookies.clone())
-    };
-    let key = format!("{quality}|{cookies}");
-    if again != Some(true) {
-        let recent = s.fresh.lock().unwrap().get(&id).is_some_and(|(at, k)| at.elapsed().as_secs() < 3 * 3600 && *k == key);
-        if let Some(st) = s.streams.lock().unwrap().get(&id).filter(|_| recent) {
-            return Ok(st.label.clone()); // gia' pronto: parte subito
-        }
-    }
-    let stream = youtube::resolve(&s.rp, &s.http, &id, &quality, &cookies).await?;
-    let label = stream.label.clone();
-    s.fresh.lock().unwrap().insert(id.clone(), (std::time::Instant::now(), key));
-    s.report.lock().unwrap().clear();
-    s.streams.lock().unwrap().insert(id, stream);
-    Ok(label)
+    s.prepare(&id, again == Some(true)).await
 }
 
 /// Icona della finestra e della barra (su Android ci pensa il launcher, vedi BibusMedia.kt).
@@ -174,10 +159,16 @@ async fn download(s: State<'_, Shared>, track: Track) -> Result<Track, String> {
     let mut settings = s.settings.lock().unwrap();
     if !settings.folders.iter().any(|f| s.downloads.starts_with(f)) {
         settings.folders.push(s.downloads.clone());
-        let json = serde_json::to_string_pretty(&*settings).map_err(|e| e.to_string())?;
-        std::fs::write(&s.file, json).map_err(|e| e.to_string())?;
+        write_settings(&s.file, &settings)?;
     }
     Ok(saved)
+}
+
+/// Scrittura atomica: un'interruzione a meta' non rovina le impostazioni.
+fn write_settings(file: &std::path::Path, settings: &Settings) -> Result<(), String> {
+    let json = serde_json::to_string_pretty(settings).map_err(|e| e.to_string())?;
+    let tmp = file.with_extension("tmp");
+    std::fs::write(&tmp, json).and_then(|_| std::fs::rename(&tmp, file)).map_err(|e| e.to_string())
 }
 
 fn random_token() -> String {
@@ -189,51 +180,18 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
-            let dir = app.path().app_config_dir()?;
-            std::fs::create_dir_all(&dir)?;
-            let file = dir.join("settings.json");
-            // prima l'app si chiamava Gabify: alla prima apertura ne riprendo le impostazioni
-            if !file.exists() {
-                let _ = std::fs::copy(dir.with_file_name("com.gabibbus.gabify").join("settings.json"), &file);
-            }
-            let mut settings: Settings = match std::fs::read_to_string(&file) {
-                Ok(text) => serde_json::from_str(&text).unwrap_or_else(|_| {
-                    // file modificato a mano e rotto: conservane una copia
-                    let _ = std::fs::copy(&file, file.with_extension("json.bak"));
-                    Settings::default()
-                }),
-                Err(_) => Settings {
-                    folders: app.path().audio_dir().into_iter().collect(),
-                    ..Default::default()
-                },
-            };
-            if settings.quality.is_empty() {
-                settings.quality = "max".into();
-            }
-            let cache = app.path().app_cache_dir()?;
-            std::fs::create_dir_all(&cache)?;
+            let paths = app.path();
             // su Android la cartella privata dell'app non richiede permessi
             #[cfg(desktop)]
-            let downloads = app.path().audio_dir().or_else(|_| app.path().app_data_dir())?.join("Bibus");
+            let downloads = paths.audio_dir().or_else(|_| paths.app_data_dir())?.join("Bibus");
             #[cfg(mobile)]
-            let downloads = app.path().app_data_dir()?.join("Musica");
-            let listener = std::net::TcpListener::bind("127.0.0.1:0")?;
-            listener.set_nonblocking(true)?;
-            let state: Shared = Arc::new(App {
-                settings: Mutex::new(settings),
-                file,
-                token: random_token(),
-                base: format!("http://{}", listener.local_addr()?),
-                rp: RustyPipe::builder().storage_dir(cache).build()?,
-                http: reqwest::Client::builder().connect_timeout(std::time::Duration::from_secs(10)).build()?,
-                streams: Mutex::new(HashMap::new()),
-                fresh: Mutex::default(),
-                report: Mutex::default(),
+            let downloads = paths.app_data_dir()?.join("Musica");
+            let state = core::start(core::Dirs {
+                config: paths.app_config_dir()?,
+                cache: paths.app_cache_dir()?,
                 downloads,
-            });
-            tauri::async_runtime::spawn(server::serve(state.clone(), listener));
-            let warm = state.http.clone();
-            tauri::async_runtime::spawn(async move { visionos::warm(&warm).await });
+                music: paths.audio_dir().ok(),
+            })?;
             app.manage(state);
             Ok(())
         })
