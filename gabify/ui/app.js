@@ -31,7 +31,7 @@ const PHONE = /Android/i.test(navigator.userAgent) || location.hash === '#phone'
 document.documentElement.classList.toggle('phone', PHONE);
 const native = PHONE ? window.BibusNative : null;
 let boot, settings, ui;
-let library = [], results = [], queue = [], index = -1, view = 'library', openList = null;
+let scanned = false, library = [], results = [], queue = [], index = -1, view = 'library', openList = null;
 let artistHits = [];
 let prevView = 'library', artistName = '', artistInfo = null, artistTracks = [];
 const artistCache = new Map();
@@ -83,7 +83,7 @@ function paint() {
     : { ...ui.colors, on: luma(ui.colors.accent) > 0.45 ? '#0a0d14' : '#ffffff' };
   for (const [k, v] of Object.entries(c)) st.setProperty((k in ui.colors || k === 'on' ? '--' : '--m-') + k, v);
   st.background = c.bg; st.colorScheme = dark ? 'dark' : 'light';
-  try { native?.background?.(ui.intro === 'off' ? c.bg : '#000000'); } catch {}
+  try { native?.background?.(ui.intro === 'off' ? c.bg : '#000000'); native?.bars?.(luma(c.text) < .5); } catch {}
   const skin = material() ? '' : ui.skin, tall = innerHeight > innerWidth ? 'tall' : 'wide';
   const fonts = { aero: ['hind-latin-400', 'hind-latin-600'], chrome: ['saira-latin-400', 'saira-latin-600', 'unbounded-latin-800'] }[skin] || [];
   try { localStorage.bibusBoot = JSON.stringify({ bg: c.bg, intro: ui.intro, preload: [...(skin ? [['image', `skins/${skin}-${tall}.webp`]] : []), ...fonts.map(f => ['font', `fonts/${f}-normal.woff2`])] }); } catch {}
@@ -540,7 +540,7 @@ function row(t, list, i) {
   const liked = favorites().some(f => same(f, t));
   const art = hd(artUrl(t), ui.layout === 'grid' ? 544 : 226);
   const thumb = art ? h('img', { className: 'thumb', loading: 'lazy', decoding: 'async', src: art, alt: '' }) : h('div', { className: 'thumb' });
-  thumb.onerror = () => thumb.removeAttribute('src');
+  thumb.onerror = () => thumb.replaceWith(h('div', { className: 'thumb' }));
   const removable = view === 'queue' || (view === 'playlists' && openList);
   return h('div', { className: 'row' + (same(t, queue[index]) ? ' playing' : ''), onclick: () => view === 'queue' ? play(queue.indexOf(t)) : playList(list, i) },
     h('div', { className: 'cover' }, thumb, h('i', { className: 'bars' })),
@@ -615,7 +615,7 @@ function render() {
     content.className = ui.layout === 'grid' ? 'grid' : '';
     content.replaceChildren(...(view === 'artist' ? [hero()] : view === 'search' && artistHits.length ? [artistStrip()] : []), ...list.map((t, i) => row(t, list, i)));
   }
-  if (!content.querySelector('.row')) {
+  if (!content.querySelector('.row') && !(view === 'library' && !scanned)) {
     content.className = '';
     content.append(h('div', { className: 'empty', textContent: view === 'library' && PHONE ? L('Nessun brano scaricato. Cerca una canzone e tocca la freccia per averla qui.') : view === 'library' ? L('Nessun brano. Aggiungi una cartella con la tua musica.') : view === 'search' ? L('Cerca un brano.') : L('Qui non c’è ancora nulla.') }));
   }
@@ -626,7 +626,8 @@ function render() {
 }
 
 async function scan() {
-  try { library = await invoke('scan_library'); render(); } catch (e) { toast(e); }
+  try { library = await invoke('scan_library'); } catch (e) { toast(e); }
+  scanned = true; render();
 }
 async function addFolder() {
   try {

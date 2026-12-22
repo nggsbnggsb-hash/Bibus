@@ -8,20 +8,20 @@ adb logcat -c
 foto() { adb exec-out screencap -p > $O/$1.png; echo "FOTO:$1:$(convert $O/$1.png -resize 300x -quality 45 jpg:- | base64 -w0)"; }
 stato() { adb shell dumpsys media_session | grep -A25 "$P" | grep -E "state=|metadata|active=|queueTitle" | head -8; }
 # primo avvio: crea le cartelle, poi arrivano i brani
-adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 9; foto 1-avvio
+adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 9; sleep 6; foto 1-avvio
 adb shell mkdir -p $D; for f in brani/*; do adb push "$f" $D/ >/dev/null; done; adb shell ls $D
 echo "== catalogo con interfaccia chiusa (come da auto)"; adb shell am force-stop $P; sleep 1
 adb shell am broadcast -n $P/.Prova --es cerca "Daft Punk" >/dev/null
 for i in $(seq 40); do sleep 2; adb logcat -d -s PROVA:I | grep -q FINE && break; done
 adb logcat -d -s PROVA | tee $O/prova.txt; stato; adb shell dumpsys activity services $P | grep -E "isForeground|foregroundServiceType" | head
 adb shell cmd statusbar expand-notifications; sleep 2; foto 2-notifica; adb shell cmd statusbar collapse
-echo "== interfaccia mentre suona"; adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 9; foto 3-app-mentre-suona
+echo "== interfaccia mentre suona"; adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 9; sleep 5
 stato
 tocca() { adb shell input tap $(($1*1080/300)) $(($2*2400/667)); }   # coordinate sulle foto larghe 300
-tocca 110 565; sleep 3; foto 4-grande
-adb shell input keyevent 4; sleep 2; foto 5-dopo-indietro
+foto 4-app; tocca 110 565; sleep 3; foto 5-grande
+adb shell input keyevent 4; sleep 2; foto 6-dopo-indietro
 echo "== pausa e ripresa da tasto multimediale"; adb shell cmd media_session dispatch pause; sleep 1; stato | head -2; adb shell cmd media_session dispatch play; sleep 2; stato | head -2
 echo "== schermo spento"; adb shell input keyevent 26; sleep 14; stato | head -2; adb shell input keyevent 26; adb shell wm dismiss-keyguard; sleep 1
-foto 6-riacceso; echo "== indietro e chiusura"; adb shell input keyevent 3; sleep 4; stato | head -2
-adb logcat -d > $O/tutto.txt; echo "== errori"; grep -vE "D AndroidRuntime|I AndroidRuntime" $O/tutto.txt | grep -E "FATAL|AndroidRuntime|panicked|F DEBUG|F libc|Fatal signal|ExoPlayerImplInternal|AudioTrack.*(rror|fail)|am_kill|Killing.*bibus|ForegroundServ|Bibus   :|UnsatisfiedLink|ANR in $P" | cut -c1-260 | head -60
+adb shell cmd statusbar expand-notifications; sleep 2; foto 7-notifica-dopo; adb shell cmd statusbar collapse; echo "== indietro e chiusura"; adb shell input keyevent 3; sleep 4; stato | head -2
+adb logcat -d > $O/tutto.txt; echo "== copertine"; grep -iE "BibusArt|BitmapLoad|Failed to load bitmap|NotificationProvider|decodeStream" $O/tutto.txt | head; echo "== errori"; grep -vE "D AndroidRuntime|I AndroidRuntime" $O/tutto.txt | grep -E "FATAL|AndroidRuntime|panicked|F DEBUG|F libc|Fatal signal|ExoPlayerImplInternal|AudioTrack.*(rror|fail)|am_kill|Killing.*bibus|Bibus   :|UnsatisfiedLink|ANR in $P" | cut -c1-260 | head -60
 adb shell pidof $P >/dev/null && echo "processo vivo" || echo "PROCESSO MORTO"

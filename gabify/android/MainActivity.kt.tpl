@@ -6,6 +6,7 @@ import android.os.Build
 import android.os.Bundle
 import android.webkit.WebView
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.media3.common.util.UnstableApi
 
@@ -18,7 +19,8 @@ class MainActivity : TauriActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     window.setBackgroundDrawable(ColorDrawable(background()))
-    enableEdgeToEdge()
+    // icone di sistema chiare sull'avvio scuro; poi le regola il tema
+    enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
     super.onCreate(savedInstanceState)
     fastestDisplay()
     // il tasto indietro chiude il player a schermo intero (solo quando e' aperto)

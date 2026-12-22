@@ -98,6 +98,12 @@ object BibusMedia {
             ctx.getSharedPreferences("bibus", Context.MODE_PRIVATE).edit().putString("bg", color).apply()
         }
 
+        /** Orologio e icone di sistema leggibili sullo sfondo del tema, anche se il telefono e' in modalita' chiara. */
+        @JavascriptInterface
+        fun bars(dark: Boolean) = go {
+            activity?.window?.let { w -> androidx.core.view.WindowCompat.getInsetsController(w, w.decorView).apply { isAppearanceLightStatusBars = dark; isAppearanceLightNavigationBars = dark } }
+        }
+
         private val icons = listOf("scura", "chiara", "scura_wings", "chiara_wings", "ascii")
         private fun alias(name: String) = ComponentName(ctx.packageName, BibusMedia::class.java.name.substringBeforeLast('.') + ".Icona_" + name)
 
