@@ -258,7 +258,7 @@ window.bibusAction = a => {
   else if (a === 'toggle') toggle();
   else if (a === 'next') next();
   else if (a === 'prev') prev();
-  else if (a === 'collapse') { if (Buddy.isOpen()) Buddy.close(); else setFull(false); }
+  else if (a === 'collapse') { if (Sync.scanning()) Sync.closeScan(); else if (Buddy.isOpen()) Buddy.close(); else setFull(false); }
   else if (a.startsWith('seek:')) { const v = parseFloat(a.slice(5)); if (Number.isFinite(v)) audio.currentTime = v; }
 };
 /* Il mini player diventa il player grande: la lastra si allarga dalla sua posizione, copertina e titolo volano al loro posto. */
@@ -413,7 +413,6 @@ window.bibusEvent = async (type, s) => {
     return;
   }
   if (type === 'lan') return Sync.lan(s);
-  if (type === 'scan') return Sync.scanned(s);
   if (type === 'watch') { if (view === 'settings' && !$('syncbox')?.contains(document.activeElement)) { const y = $('content').scrollTop; renderSettings(); $('content').scrollTop = y; } return; }
   if (type === 'mode') { if (s && ui.shuffle !== s.shuffle) { ui.shuffle = s.shuffle; applyUi(); save(); } return; } // cambiato dall'orologio
   if (type !== 'state' || !s || !('count' in s)) return;

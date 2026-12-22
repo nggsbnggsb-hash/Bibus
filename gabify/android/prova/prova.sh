@@ -21,7 +21,13 @@ stato
 tocca() { adb shell input tap $(($1*1080/300)) $(($2*2400/667)); }   # coordinate sulle foto larghe 300
 foto 4-app; tocca 110 565; sleep 3; foto 5-grande
 adb shell input keyevent 4; sleep 2; foto 6-dopo-indietro
-tocca 127 640; sleep 2; tocca 119 132; sleep 2; foto 6b-sync; tocca 70 158; sleep 2; foto 6c-codice; sleep 5; foto 6d-codice; adb logcat -d | grep -iE "Console|chromium" | tail -5 | cut -c1-300; tocca 25 640; sleep 1
+tocca 127 640; sleep 2; tocca 119 132; sleep 2; foto 6b-sync
+echo "== scanner QR"
+testo() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; local b=$(adb shell cat /sdcard/u.xml | tr '>' '\n' | grep -iE "text=\"($1)\"" | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | tail -1 | tr -c '0-9' ' '); set -- $b; [ -n "$4" ] && adb shell input tap $((($1+$3)/2)) $((($2+$4)/2)) && echo "toccato $b" || echo "NON TROVATO"; }
+camera() { adb shell dumpsys media.camera | grep -iE "Camera ID:.*open|Client Package Name|Device .* is (open|closed)" | sort -u | head -4; }
+testo "Scan QR|Scansiona QR"; sleep 3; foto 6s1-permesso; testo "While using the app"; sleep 6; foto 6s2-scanner; echo "camera aperta: $(camera)"
+adb shell input keyevent 4; sleep 3; foto 6s3-indietro; echo "camera dopo: $(camera)"; adb shell dumpsys package $P | grep "CAMERA: granted"
+tocca 70 158; sleep 2; foto 6c-codice; sleep 5; foto 6d-codice; adb logcat -d | grep -iE "Console|chromium" | tail -5 | cut -c1-300; tocca 25 640; sleep 1
 adb shell cat /proc/net/tcp /proc/net/tcp6 | grep -i ":BACF" | head -2 | sed "s/^/ascolto sync: /"
 echo "== pausa e ripresa da tasto multimediale"; adb shell cmd media_session dispatch pause; sleep 1; stato | head -2; adb shell cmd media_session dispatch play; sleep 2; stato | head -2
 echo "== schermo spento"; adb shell input keyevent 26; sleep 14; stato | head -2; adb shell input keyevent 26; adb shell wm dismiss-keyguard; sleep 1

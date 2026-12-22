@@ -17,11 +17,11 @@ main.write_text((here / "MainActivity.kt.tpl").read_text().replace("__PACKAGE__"
 mf = gen / "AndroidManifest.xml"
 x = mf.read_text()
 perms = ""
-for p in ("FOREGROUND_SERVICE", "FOREGROUND_SERVICE_MEDIA_PLAYBACK", "POST_NOTIFICATIONS", "WAKE_LOCK", "ACCESS_LOCAL_NETWORK", "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS", "FOREGROUND_SERVICE_DATA_SYNC"):
+for p in ("FOREGROUND_SERVICE", "FOREGROUND_SERVICE_MEDIA_PLAYBACK", "POST_NOTIFICATIONS", "WAKE_LOCK", "ACCESS_LOCAL_NETWORK", "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS", "FOREGROUND_SERVICE_DATA_SYNC", "CAMERA"):
     if p not in x:
         perms += f'    <uses-permission android:name="android.permission.{p}" />\n'
 x = x.replace('<uses-permission android:name="android.permission.INTERNET" />',
-              '<uses-permission android:name="android.permission.INTERNET" />\n' + perms, 1)
+              '<uses-permission android:name="android.permission.INTERNET" />\n' + perms + '    <uses-feature android:name="android.hardware.camera" android:required="false" />\n    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />\n', 1)
 if "BibusMediaService" not in x:
     svc = f"""        <service android:name="{pkg}.BibusMediaService" android:exported="true" android:foregroundServiceType="mediaPlayback">
             <intent-filter>
@@ -42,7 +42,6 @@ if "BibusMediaService" not in x:
         </service>
         <service android:name="{pkg}.BibusSendService" android:exported="false" android:foregroundServiceType="dataSync" />
         <provider android:name="{pkg}.BibusArt" android:authorities="{pkg}.art" android:exported="true" />
-        <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="barcode_ui" />
         <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />
 """
     x = x.replace("</application>", svc + "    </application>", 1)
@@ -72,7 +71,7 @@ for name, path in {
 gradle = gen.parent.parent / "build.gradle.kts"
 g = gradle.read_text()
 if "media3" not in g:
-    g = g.replace("dependencies {", 'dependencies {\n    implementation("androidx.media3:media3-exoplayer:1.8.0")\n    implementation("androidx.media3:media3-session:1.8.0")\n    implementation("com.google.android.gms:play-services-wearable:19.0.0")\n    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")', 1)
+    g = g.replace("dependencies {", 'dependencies {\n    implementation("androidx.media3:media3-exoplayer:1.8.0")\n    implementation("androidx.media3:media3-session:1.8.0")\n    implementation("com.google.android.gms:play-services-wearable:19.0.0")', 1)
     gradle.write_text(g)
 assert "media3-session" in g
 print("auto ok")

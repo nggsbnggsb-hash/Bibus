@@ -93,7 +93,7 @@ jobs:
           ram-size: 6144M
           cores: 4
           disk-size: 6000M
-          emulator-options: -no-window -gpu swiftshader -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swiftshader -noaudio -no-boot-anim -camera-back emulated
           working-directory: gabify
           script: bash android/prova/sync.sh prova.apk ./prova-pc
       - if: ${{ !contains(github.event.head_commit.message, '[solosync]') }}
@@ -103,7 +103,7 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated
           working-directory: gabify
           script: bash android/prova/prova.sh prova.apk
       - if: always()

@@ -53,15 +53,55 @@ const Sync = (() => {
     try { await allowed(); await flush(); const o = await invoke('sync_join', { name: name(), code: typed }); busy = false; return await done(o); } catch (e) { trouble = rustText(e); }
     busy = false; draw();
   }
-  // il telefono legge il QR con la fotocamera; la risposta arriva con l'evento `scan`
-  function scan() { trouble = ''; try { native.scan(); } catch (e) { toast(e); } }
-  function scanned(s) {
-    if (!s) return; // annullata
-    if (s.error) { trouble = L('Lo scanner non è disponibile: scrivi il codice a mano.'); return draw(); }
-    const m = /^BIBUS:([0-9A-Z]{8,12})$/.exec(String(s.text || '').trim().toUpperCase());
-    if (!m) { trouble = L('Questo QR non è di Bibus.'); return draw(); }
-    typed = m[1].match(/.{1,4}/g).join('-'); join();
+  /* Scanner: fotocamera nella pagina (il permesso lo chiede Android alla prima apertura), lettura con jsQR sul telefono. */
+  let eye = null; // { stream, node } mentre la fotocamera e' aperta
+  const decoder = () => window.jsQR ? Promise.resolve() : new Promise((ok, no) => document.head.append(h('script', { src: 'jsqr.js', onload: ok, onerror: () => no(Error('jsqr')) })));
+  async function scan() {
+    if (eye || busy) return;
+    trouble = ''; denied = false; draw();
+    const video = h('video', { muted: true, playsInline: true, autoplay: true }), hint = h('p', { textContent: L('Inquadra il QR mostrato dall’altro dispositivo.') });
+    const me = eye = { stream: null, node: h('div', { className: 'syncscan' }, video, h('i'), h('div', {}, hint, h('button', { textContent: L('Annulla'), onclick: close }))) };
+    me.node.setAttribute('role', 'dialog'); me.node.setAttribute('aria-label', L('Scansiona QR'));
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } } });
+      if (eye !== me) return s.getTracks().forEach(t => t.stop());
+      me.stream = s; video.srcObject = s;
+      document.body.append(me.node); try { native.setExpanded(true); } catch {} // il tasto indietro ora chiude lo scanner
+      s.getVideoTracks()[0].applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
+      await Promise.all([decoder(), video.play()]);
+    } catch (e) {
+      if (eye !== me) return;
+      close();
+      denied = e?.name === 'NotAllowedError';
+      trouble = denied ? L('Bibus non può usare la fotocamera. Consentila nelle autorizzazioni dell’app e riprova.') : L('La fotocamera non si apre ({0}): scrivi il codice a mano.', e?.name || e);
+      return draw();
+    }
+    const c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true }), N = c.width = c.height = 560;
+    let turn = 0;
+    const look = () => {
+      if (eye !== me) return;
+      if (video.videoWidth) {
+        // a turno intero e sempre piu' ravvicinato, per i QR lontani
+        const q = Math.min(video.videoWidth, video.videoHeight) * [1, .7, .45][turn++ % 3];
+        x.drawImage(video, (video.videoWidth - q) / 2, (video.videoHeight - q) / 2, q, q, 0, 0, N, N);
+        const r = jsQR(x.getImageData(0, 0, N, N).data, N, N, { inversionAttempts: 'dontInvert' });
+        const m = r?.data && /^BIBUS:([0-9A-Z]{8,12})$/.exec(r.data.trim().toUpperCase());
+        if (m) { close(); typed = m[1].match(/.{1,4}/g).join('-'); return join(); }
+        if (r?.data) hint.textContent = L('Questo QR non è di Bibus.');
+      }
+      setTimeout(look, 60);
+    };
+    look();
   }
+  function close() {
+    const e = eye; eye = null;
+    if (!e) return;
+    e.stream?.getTracks().forEach(t => t.stop());
+    if (e.node.isConnected) { e.node.remove(); try { native.setExpanded(false); } catch {} }
+  }
+  // fuori dall'app la fotocamera si spegne
+  document.addEventListener('visibilitychange', () => { if (document.hidden && eye?.stream) close(); });
+
   // sempre nero su bianco, con il suo margine: cosi' si legge con qualsiasi tema
   function picture() {
     const n = qr.length, d = qr.map((r, y) => [...r].map((c, x) => c === '1' ? `M${x + 4} ${y + 4}h1v1h-1z` : '').join('')).join('');
@@ -85,7 +125,7 @@ const Sync = (() => {
     box.onkeydown = e => { if (e.key === 'Enter') join(); }; // con le graffe: restituire false annullerebbe ogni altro tasto
     node.replaceChildren(...[
       say(L('Unisce preferiti, playlist e temi salvati con un altro dispositivo. Servono Bibus aperto su entrambi e la stessa rete Wi-Fi.')),
-      h('div', { className: 'line' }, h('button', { className: 'primary', textContent: L('Mostra QR e codice'), onclick: show, disabled: busy }), native?.scan && h('button', { textContent: L('Scansiona QR'), onclick: scan, disabled: busy })),
+      h('div', { className: 'line' }, h('button', { className: 'primary', textContent: L('Mostra QR e codice'), onclick: show, disabled: busy }), native && navigator.mediaDevices && h('button', { textContent: L('Scansiona QR'), onclick: scan, disabled: busy })),
       h('div', { className: 'line' }, box, h('button', { textContent: busy ? L('Un attimo…') : L('Usa il codice'), onclick: join, disabled: busy })),
       trouble && h('p', { className: 'syncbad', role: 'alert', textContent: trouble }),
       denied && native.appSettings && h('div', { className: 'line' }, h('button', { textContent: L('Apri le autorizzazioni'), onclick: () => native.appSettings() })),
@@ -94,7 +134,7 @@ const Sync = (() => {
   }
   return {
     box() { node = h('div', { id: 'syncbox' }); draw(); return node; },
-    scanned,
+    scanning: () => !!eye, closeScan: close,
     lan(ok) { asked?.(ok === true); },
     open() { go('settings'); const c = $('content'), f = $('syncbox')?.closest('fieldset'); if (f) c.scrollTop += f.getBoundingClientRect().top - c.getBoundingClientRect().top - 8; },
   };
