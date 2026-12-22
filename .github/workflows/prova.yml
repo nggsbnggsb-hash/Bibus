@@ -88,7 +88,9 @@ jobs:
           target: ${{ steps.pc.outputs.target }}
           arch: x86_64
           profile: pixel_6
-          ram-size: 4096M
+          ram-size: 6144M
+          cores: 4
+          disk-size: 6000M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           working-directory: gabify
           script: bash android/prova/sync.sh prova.apk ./prova-pc

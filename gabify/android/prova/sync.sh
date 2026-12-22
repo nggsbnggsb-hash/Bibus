@@ -2,7 +2,15 @@
 # Sync vero tra l'app in un emulatore Android 17 e il programma del PC (il runner): permesso di rete compreso.
 P=com.gabibbus.bibus; O=esito; mkdir -p $O
 echo "== Android $(adb shell getprop ro.build.version.release) API $(adb shell getprop ro.build.version.sdk) schermo $(adb shell wm size)"
-adb install -r "$1" || exit 1
+# il sistema appena nato a volte riparte da capo: si aspetta che stia in piedi per un po'
+fermo=0; for i in $(seq 60); do
+  a=$(adb shell pidof system_server 2>/dev/null | tr -d '\r'); sleep 5; b=$(adb shell pidof system_server 2>/dev/null | tr -d '\r')
+  if [ -n "$a" ] && [ "$a" = "$b" ] && adb shell pm path android 2>/dev/null | grep -q package: && [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; then fermo=$((fermo + 1)); else fermo=0; echo "sistema non pronto ($a/$b)"; fi
+  [ $fermo -ge 6 ] && break
+done
+for i in 1 2 3 4 5; do adb install -r --no-incremental "$1" && ok=1 && break; sleep 15; done
+[ "$ok" = 1 ] || { adb logcat -d -b crash | tail -30; exit 1; }
+adb shell input keyevent 82; adb shell wm dismiss-keyguard; adb shell settings put system screen_off_timeout 1800000
 adb shell pm grant $P android.permission.POST_NOTIFICATIONS
 foto() { adb exec-out screencap -p > $O/s$1.png; echo "FOTO:s$1:$(convert $O/s$1.png -resize 300x -quality 45 jpg:- | base64 -w0)"; }
 tocca() { adb shell input tap $(($1*1080/300)) $(($2*2400/667)); }
