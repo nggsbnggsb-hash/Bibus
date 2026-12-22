@@ -168,7 +168,8 @@ fn extra(s: &str) -> bool {
     let p = plain(s);
     let w: Vec<&str> = p.split(' ').collect();
     ["feat", "ft", "featuring", "with", "con", "prod"].contains(&w[0])
-        || w.iter().any(|x| ["remaster", "remastered", "version", "edit", "mono", "stereo", "deluxe", "bonus", "ost", "soundtrack", "from", "official", "video", "audio", "lyrics", "explicit", "visual"].contains(x)) && kinds(&p).is_empty()
+        || w.iter().any(|x| ["remaster", "remastered", "version", "edit", "mono", "stereo", "deluxe", "bonus", "ost", "soundtrack", "from", "official", "video", "audio", "lyrics", "explicit", "visual"].contains(x))
+        || !kinds(&p).is_empty() // "Live at …", "PNAU Remix": conta il tipo, che si confronta a parte, non come e' scritto
 }
 
 /// Versioni diverse da quella di sempre: se una delle due lo dice e l'altra no, non e' lo stesso brano.
@@ -402,6 +403,7 @@ mod tests {
             (w("Blinding Lights", "The Weeknd", 200), t("Blinding Lights", "The Weeknd", 201)),
             (w("Perché", "Artie 5ive;Rondodasosa", 150), t("PERCHÈ (feat. Rondodasosa)", "Artie 5ive", 151)),
             (w("Song (feat. X)", "A$AP Rocky", 0), t("Song", "A$AP Rocky, X", 100)),
+            (w("Hotel California - Live On MTV, 1994", "Eagles", 432), t("Hotel California (Live)", "Eagles", 433)),
             (w("Smooth Operator - Single Version", "Sade", 258), t("Smooth Operator", "Sade", 259)),
         ] { assert!(score(&a, &b).is_some_and(|s| s > 0.8), "{a:?} {b:?} {:?}", score(&a, &b)) }
         for (a, b) in [

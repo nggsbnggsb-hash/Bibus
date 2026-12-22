@@ -61,7 +61,7 @@ legend+*{clear:both}
 .syncbad{font-weight:600}
 .impsteps{margin:4px 0 10px 20px;line-height:1.55}
 .implist{max-height:46vh;overflow:auto;margin:8px 0}
-.improw{display:flex;align-items:center;gap:12px;min-height:48px}
+.improw{display:flex;align-items:center;gap:12px;min-height:56px}
 .improw>:nth-child(2){flex:1;min-width:0}
 .improw>span{white-space:nowrap;font-size:.85em}
 .impbar{height:8px;border-radius:4px;margin:14px 0 8px;background:linear-gradient(90deg,var(--accent) var(--p,0%),color-mix(in srgb,var(--text) 15%,transparent) 0);transition:--p .4s}
