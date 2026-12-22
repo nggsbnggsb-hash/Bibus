@@ -5,6 +5,7 @@ mod download;
 mod library;
 mod server;
 mod sync;
+mod import;
 mod visionos;
 mod youtube;
 
@@ -18,7 +19,7 @@ use std::{
 };
 use tauri::{Manager, State};
 
-#[derive(Serialize, Deserialize, Clone, Default)]
+#[derive(Debug, Serialize, Deserialize, Clone, Default)]
 pub struct Track {
     pub id: String,
     pub source: String,
@@ -54,6 +55,7 @@ pub struct App {
     report: Mutex<String>,
     downloads: PathBuf,
     sync: Mutex<sync::Sync>,
+    import: Mutex<import::Import>,
 }
 pub type Shared = Arc<App>;
 
@@ -197,6 +199,40 @@ fn sync_stop(s: State<Shared>) {
     s.sync_stop();
 }
 
+#[tauri::command]
+async fn import_read(s: State<'_, Shared>, files: Vec<(String, String)>) -> Result<Vec<import::Found>, String> {
+    use base64::Engine;
+    let files = files.into_iter().map(|(n, d)| Ok((n, base64::engine::general_purpose::STANDARD.decode(d).map_err(|e| e.to_string())?))).collect::<Result<_, String>>()?;
+    import::load(s.inner(), files)
+}
+
+#[tauri::command]
+async fn import_start(s: State<'_, Shared>, picks: Vec<(usize, String)>) -> Result<(), String> {
+    import::start(s.inner().clone(), picks)
+}
+
+#[tauri::command]
+fn import_news(s: State<Shared>) -> import::News {
+    import::news(s.inner())
+}
+
+#[tauri::command]
+fn import_stop(s: State<Shared>) {
+    import::stop(s.inner());
+}
+
+/// Apre Exportify nel browser del PC (sul telefono ci pensa Android).
+#[tauri::command]
+fn open_exportify() -> Result<(), String> {
+    #[cfg(desktop)]
+    {
+        let url = "https://exportify.net";
+        let (cmd, args): (&str, Vec<&str>) = if cfg!(windows) { ("rundll32", vec!["url.dll,FileProtocolHandler", url]) } else if cfg!(target_os = "macos") { ("open", vec![url]) } else { ("xdg-open", vec![url]) };
+        std::process::Command::new(cmd).args(args).spawn().map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
 /// Scrittura atomica: un'interruzione a meta' non rovina le impostazioni.
 fn write_settings(file: &std::path::Path, settings: &Settings) -> Result<(), String> {
     let json = serde_json::to_string_pretty(settings).map_err(|e| e.to_string())?;
@@ -228,7 +264,7 @@ pub fn run() {
             app.manage(state);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![boot, save_settings, scan_library, search, radio, artist, search_artists, prepare, diagnose, download, set_icon, sync_host, sync_join, sync_status, sync_stop])
+        .invoke_handler(tauri::generate_handler![boot, save_settings, scan_library, search, radio, artist, search_artists, prepare, diagnose, download, set_icon, sync_host, sync_join, sync_status, sync_stop, import_read, import_start, import_news, import_stop, open_exportify])
         .run(tauri::generate_context!())
         .expect("errore nell'avvio di Bibus");
 }

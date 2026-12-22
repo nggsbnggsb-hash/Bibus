@@ -58,6 +58,7 @@ pub fn start(dirs: Dirs) -> Result<Shared, String> {
         report: Mutex::default(),
         downloads: dirs.downloads,
         sync: Mutex::default(),
+        import: Mutex::default(),
     });
     tauri::async_runtime::spawn(server::serve(state.clone(), listener));
     let warm = state.http.clone();
@@ -81,6 +82,7 @@ impl App {
             report: Mutex::default(),
             downloads: PathBuf::new(),
             sync: Mutex::default(),
+        import: Mutex::default(),
         }
     }
 

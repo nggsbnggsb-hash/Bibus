@@ -23,6 +23,12 @@ pub async fn search(rp: &RustyPipe, query: &str) -> Result<Vec<Track>, String> {
     Ok(r.items.items.into_iter().map(to_track).collect())
 }
 
+/// Video musicali: remix, live e brani che non hanno una versione ufficiale.
+pub async fn search_videos(rp: &RustyPipe, query: &str) -> Result<Vec<Track>, String> {
+    let r = rp.query().music_search_videos(query).await.map_err(|e| e.to_string())?;
+    Ok(r.items.items.into_iter().map(to_track).collect())
+}
+
 /// Brani simili (la "radio" di YouTube Music).
 pub async fn radio(rp: &RustyPipe, id: &str) -> Result<Vec<Track>, String> {
     let r = rp.query().music_radio_track(id).await.map_err(|e| e.to_string())?;

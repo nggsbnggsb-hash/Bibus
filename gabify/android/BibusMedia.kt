@@ -128,6 +128,12 @@ object BibusMedia {
         @JavascriptInterface
         fun watch(): String = if (!Watch.near) { if (Watch.name.isEmpty()) "" else "muto:" + Watch.name } else if (Watch.free(ctx)) "ok" else "limitata"
 
+        /** Exportify nel browser del telefono. */
+        @JavascriptInterface
+        fun exportify() = go {
+            activity?.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://exportify.net")))
+        }
+
         @JavascriptInterface
         fun callWatch() = go { Watch.call() }
 

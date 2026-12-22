@@ -612,7 +612,7 @@ function render() {
         settings.playlists[n] = []; save(); render();
       };
       input.onkeydown = e => { if (e.key === 'Enter') create(); }; // con le graffe: restituire false annullerebbe il tasto
-      actions.push(input, h('button', { textContent: L('Crea'), onclick: create }), h('button', { textContent: 'Sync', onclick: Sync.open }));
+      actions.push(input, h('button', { textContent: L('Crea'), onclick: create }), h('button', { textContent: L('Da Spotify'), title: L('Importa da Spotify'), onclick: Import.open }), h('button', { textContent: 'Sync', onclick: Sync.open }));
     }
   }
   if (view === 'favorites' || view === 'queue' || (view === 'playlists' && openList)) {
@@ -744,6 +744,7 @@ function renderSettings() {
   content.replaceChildren(...[
     box(L('Lingua'), select(lang, [['it', 'Italiano'], ['en', 'English']], later(v => (ui.lang = v)))),
     box('Sync', Sync.box()),
+    box(L('Importa da Spotify'), Import.box()),
     ...(!watchState ? [] : [box(L('Orologio'),
       h('p', { className: 'dim', textContent: watchState.startsWith('muto:') ? L('{0} è collegato, ma Bibus lì non risponde. Aprilo sull’orologio e premi Cerca.', watchState.slice(5)) : watchState === 'ok' ? L('Bibus è collegato al tuo orologio.') : L('Bibus è sull’orologio. Per far partire la musica dal polso anche ad app chiusa, Android deve lasciarlo lavorare in background.') }),
       watchState.startsWith('muto:') && h('div', { className: 'line' }, h('button', { textContent: L('Cerca'), onclick: () => { native.callWatch(); setTimeout(() => view === 'settings' && renderSettings(), 3000); } })),
