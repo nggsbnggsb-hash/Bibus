@@ -1,0 +1,63 @@
+/* Testi nel player grande. La copertina va in alto, le parole prendono il centro. */
+#lyrics,#lyricsBtn{display:none}
+.phone #player.full #lyricsBtn{display:grid;place-items:center;position:absolute;z-index:2;top:calc(var(--sat) + 8px);right:14px;width:44px;height:44px;min-height:0;padding:0;border-radius:50%;background:var(--tint);border:1px solid var(--edge);color:var(--text)}
+.phone #player.full #lyricsBtn svg{width:22px;height:22px}
+.phone #player.full.lyr #lyricsBtn{background:var(--text);border-color:transparent;color:var(--bg)}
+.material.phone #player.full #lyricsBtn{width:48px;height:48px;border:0;background:color-mix(in srgb,var(--text) 10%,transparent)}
+.material.phone #player.full.lyr #lyricsBtn{background:var(--accent);color:var(--on)}
+[data-skin=angel].phone #player.full #lyricsBtn{border-radius:0;background:rgba(0,0,0,.6);border-color:rgba(255,255,255,.4);color:#fff}
+[data-skin=angel].phone #player.full.lyr #lyricsBtn{background:#fff;color:#000}
+
+/* intestazione piccola */
+.phone #player.full.lyr{justify-content:flex-start;gap:0;overflow:hidden;padding-top:calc(var(--sat) + 6px)}
+.phone #player.full.lyr .now{display:flex;flex:none;flex-direction:row;align-items:center;gap:12px;width:100%;height:48px;padding:0 44px;text-align:left}
+.phone #player.full.lyr #art{width:44px;height:44px;margin:0;border-radius:min(var(--radius),10px);box-shadow:none}
+.phone #player.full.lyr .now>div{flex:1;min-width:0;max-width:none}
+.phone #player.full.lyr #nowTitle{display:block;font-size:1.05em;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0}
+.phone #player.full.lyr #nowArtist{font-size:.9em;line-height:1.3;margin:0}
+.phone #player.full.lyr :is(#badge,#like,.wing){display:none}
+.phone #player.full.lyr .center{flex:none;padding-top:10px}
+[data-skin=angel].phone #player.full.lyr #nowTitle{font-size:1.9em;line-height:.95;text-shadow:var(--prism)}
+
+/* foglio dei testi */
+.phone #player.full.lyr #lyrics{--lit:var(--text);--low:color-mix(in srgb,var(--text) 34%,transparent);display:block;position:relative;flex:1;align-self:stretch;min-height:0;margin:8px -28px 0;padding:34px 28px 0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;-webkit-mask:linear-gradient(transparent,#000 44px,#000 calc(100% - 70px),transparent);mask:linear-gradient(transparent,#000 44px,#000 calc(100% - 70px),transparent)}
+#lyrics::-webkit-scrollbar{display:none}
+#lyrics::after{content:"";display:block;height:58%}
+.ln{margin:0 0 .72em;font-size:clamp(26px,7.5vw,34px);font-weight:750;line-height:1.24;letter-spacing:-.015em;text-align:left;overflow-wrap:anywhere;transform-origin:0 50%;scale:.96;transition:scale .55s cubic-bezier(.2,.9,.25,1),opacity .55s;color:var(--low);cursor:pointer}
+.ln.r{text-align:right;transform-origin:100% 50%}
+.ln.rtl{direction:rtl;text-align:right;transform-origin:100% 50%}
+.ln.past{opacity:.42}
+.ln.sing{scale:1;opacity:1}
+.ln .g{white-space:nowrap}
+/* ogni parola si riempie da sinistra con un bordo morbido; --f va da 0 a 1 */
+.ln b{--f:0;--soft:.75em;--to:90deg;font-weight:inherit;padding:.1em 0;margin:-.1em 0;color:transparent;background:linear-gradient(var(--to),var(--lit) calc(var(--f)*(100% + var(--soft)) - var(--soft)),var(--low) calc(var(--f)*(100% + var(--soft))));-webkit-background-clip:text;background-clip:text}
+.ln.rtl b{--to:-90deg}
+.ln .g b{display:inline-block;translate:0 calc(var(--f)*-.05em)}
+.ln.past b{--f:1}
+.ln .g b.held{scale:calc(1 + var(--h)*.045);filter:drop-shadow(0 0 .32em color-mix(in srgb,var(--lit) calc(var(--h)*75%),transparent))}
+.ln small{display:block;font-size:.62em;font-weight:650;letter-spacing:0;margin-top:.25em}
+#lyrics.free .ln.past{opacity:.75}
+/* pause strumentali: tre punti che si accendono */
+.ln.gap{display:flex;gap:.34em;height:1em;align-items:center;opacity:0;transition:opacity .4s,scale .5s;cursor:default}
+.ln.gap.sing{opacity:1}
+.ln.gap i{--f:0;width:.36em;height:.36em;border-radius:50%;background:var(--lit);opacity:calc(.25 + var(--f)*.75);scale:calc(.85 + var(--f)*.25)}
+.ln.gap.sing{animation:lnBreath 2.4s ease-in-out infinite alternate}
+@keyframes lnBreath{from{scale:.94}to{scale:1.06}}
+/* senza tempi: si legge e basta */
+#lyrics.still .ln{font-size:clamp(20px,5.4vw,24px);font-weight:600;line-height:1.4;margin-bottom:.45em;scale:1;color:var(--text);cursor:default}
+.lynote{margin:26px 0 0;font-size:.85em;opacity:.55;text-align:left}
+#lyrics.still .lynote:first-child{margin:0 0 20px}
+.lymsg{display:grid;justify-items:center;gap:16px;padding-top:24vh;text-align:center;font-size:1.1em}
+.lymsg i{display:flex;gap:9px}
+.lymsg i::before,.lymsg i::after,.lymsg i u{content:"";width:11px;height:11px;border-radius:50%;background:var(--text);animation:lyWait .9s ease-in-out infinite alternate}
+.lymsg i u{animation-delay:.18s}.lymsg i::after{animation-delay:.36s}
+@keyframes lyWait{from{opacity:.2;scale:.8}to{opacity:.9;scale:1}}
+
+/* Angel: le stesse scritte alte e strette del tema */
+[data-skin=angel] .ln{font:700 clamp(46px,13.4vw,62px)/.98 "Bibus Angel",Tinos,serif;letter-spacing:.002em;margin-bottom:.42em}
+[data-skin=angel] .ln.sing:not(.gap){filter:drop-shadow(-1.2px 0 rgba(70,225,255,.6)) drop-shadow(1.2px 0 rgba(255,96,64,.55)) drop-shadow(0 0 13px rgba(255,255,255,.3))}
+[data-skin=angel] .ln small{font-size:.6em}
+[data-skin=angel] .ln.gap i{border-radius:0}
+[data-skin=angel] #lyrics.still .ln{font:400 clamp(21px,5.6vw,25px)/1.4 Tinos,serif}
+[data-skin=chrome] .ln{letter-spacing:-.03em}
+@media(prefers-reduced-motion:reduce){.ln,.ln.sing{scale:1;transition:opacity .2s;animation:none!important}.ln .g b,.ln .g b.held{translate:none;scale:none}}

@@ -260,7 +260,8 @@ async fn ask(http: &reqwest::Client, url: &str, q: &[(&str, String)]) -> Result<
     let r = http.get(url).query(q).header("User-Agent", AGENT).header("Accept", "application/json").timeout(WAIT).send().await.map_err(|e| e.to_string())?;
     match r.status().as_u16() {
         200 => r.text().await.map(Some).map_err(|e| e.to_string()),
-        400 | 404 => Ok(None),
+        // 401: BetterLyrics risponde cosi' per i brani che non ha gia' pronti
+        400 | 401 | 404 => Ok(None),
         n => Err(format!("{n}")),
     }
 }
@@ -401,6 +402,17 @@ mod tests {
         assert_eq!(n("Vetro (feat. Marea)", "Lena Corvi"), ("Vetro".into(), "Lena Corvi".into()));
         assert_eq!(n("Vetro (Notte Remix)", "Marea").0, "Vetro (Notte Remix)");
         assert_eq!(n("Est - Ovest", "Marea").0, "Est - Ovest");
+    }
+
+    #[test]
+    fn testo_accanto_al_file() {
+        let d = std::env::temp_dir().join(format!("bibus-lrc-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(d.join("a.lrc"), "[00:01.00]una riga").unwrap();
+        let l = local(&d.join("a.flac"));
+        let _ = std::fs::remove_dir_all(&d);
+        assert_eq!(l.unwrap().kind, "line");
+        if let Ok(p) = std::env::var("BIBUS_FLAC") { assert_eq!(local(Path::new(&p)).unwrap().kind, "word"); }
     }
 
     /// Solo conteggi, mai il testo. `cargo test testi_dal_vero -- --ignored --nocapture`

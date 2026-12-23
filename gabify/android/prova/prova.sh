@@ -28,6 +28,11 @@ camera() { adb shell dumpsys media.camera | grep -iE "Camera ID:.*open|Client Pa
 tocca 160 177; sleep 4; foto 6s1-permesso; testo "While using the app"; sleep 1; adb shell dumpsys window | grep -m1 mCurrentFocus; if adb shell dumpsys window | grep mCurrentFocus | grep -qi permission; then adb shell input keyevent 61; adb shell input keyevent 66; fi; sleep 6; foto 6s2-scanner; echo "camera aperta: $(camera)"
 [ -n "$(adb shell dumpsys window | grep mCurrentFocus | grep $P)" ] && adb shell input keyevent 4; sleep 3; foto 6s3-indietro; echo "camera dopo: $(camera)"; adb shell dumpsys package $P | grep "CAMERA: granted"
 tocca 72 177; sleep 2; foto 6c-codice; sleep 5; foto 6d-codice; adb logcat -d | grep -iE "Console|chromium" | tail -5 | cut -c1-300; tocca 25 640; sleep 1
+echo "== testi"; acceso() { adb shell dumpsys window windows | grep -A25 "$P/" | grep -c "KEEP_SCREEN_ON"; }
+tocca 110 566; sleep 3; foto 6t1-grande; tocca 274 40; sleep 4; foto 6t2-testo; sleep 1; foto 6t3-testo; echo "schermo tenuto acceso: $(acceso)"
+adb shell dumpsys gfxinfo $P reset >/dev/null; sleep 8; adb shell dumpsys gfxinfo $P | grep -E "Total frames|Janky frames:|50th|90th" | head -4
+tocca 90 330; sleep 2; foto 6t4-tocco-riga; stato | head -1
+adb shell input keyevent 4; sleep 2; foto 6t5-indietro; echo "dopo: $(acceso)"; adb shell input keyevent 4; sleep 2; foto 6t6-mini
 adb shell cat /proc/net/tcp /proc/net/tcp6 | grep -i ":BACF" | head -2 | sed "s/^/ascolto sync: /"
 echo "== pausa e ripresa da tasto multimediale"; adb shell cmd media_session dispatch pause; sleep 1; stato | head -2; adb shell cmd media_session dispatch play; sleep 2; stato | head -2
 echo "== schermo spento"; adb shell input keyevent 26; sleep 14; stato | head -2; adb shell input keyevent 26; adb shell wm dismiss-keyguard; sleep 1

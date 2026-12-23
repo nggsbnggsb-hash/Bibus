@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="buddy.css">
 <link rel="stylesheet" href="angel.css">
 <link rel="stylesheet" href="material.css">
+<link rel="stylesheet" href="lyrics.css">
 <style id="userCss"></style>
 </head>
 <body>
@@ -40,12 +41,14 @@
   <div id="sheet" hidden></div>
   <footer id="player">
     <button id="collapse" aria-label="Chiudi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+    <button id="lyricsBtn" title="Testo della canzone" aria-label="Testo della canzone" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 10.7h10M4 15.3h7M4 20h4M17.5 18.5V11l3.5 1.5"/><circle cx="15.7" cy="18.5" r="1.8"/></svg></button>
     <div class="now">
       <i class="wing l"></i><i class="wing r"></i>
       <img id="art" alt="">
       <div><div id="nowTitle">Niente in riproduzione</div><div id="nowArtist" class="dim"></div><span id="badge"></span></div>
       <button id="like" title="Preferito" aria-label="Preferito">♡</button>
     </div>
+    <div id="lyrics"></div>
     <div class="center">
       <div class="controls">
         <button id="shuffle" title="Casuale"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h3l10 12h5M3 18h3l10-12h5M18 3l3 3-3 3M18 15l3 3-3 3"/></svg></button>
@@ -69,6 +72,7 @@
 <script src="engine.js"></script>
 <script src="material.js"></script>
 <script src="app.js"></script>
+<script src="lyrics.js"></script>
 <script src="sync.js"></script>
 <script src="import.js"></script>
 <script src="buddy.js"></script>

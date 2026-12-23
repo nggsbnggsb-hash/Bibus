@@ -124,6 +124,13 @@ object BibusMedia {
             activity?.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", ctx.packageName, null)))
         }
 
+        /** Con i testi aperti e la musica che va lo schermo resta acceso. */
+        @JavascriptInterface
+        fun awake(on: Boolean) = go {
+            val f = android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+            activity?.window?.let { if (on) it.addFlags(f) else it.clearFlags(f) }
+        }
+
         /** Orologio: "muto:nome" se e' collegato ma Bibus la' non risponde, "" se non ce n'e' uno con Bibus, "limitata" se Android puo' bloccare l'avvio dal polso, "ok" altrimenti. */
         @JavascriptInterface
         fun watch(): String = if (!Watch.near) { if (Watch.name.isEmpty()) "" else "muto:" + Watch.name } else if (Watch.free(ctx)) "ok" else "limitata"

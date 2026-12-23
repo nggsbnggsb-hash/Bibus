@@ -55,7 +55,7 @@ jobs:
           mkdir -p brani
           for i in 1 2 3; do
             ffmpeg -v error -f lavfi -i "color=c=$( [ $i = 1 ] && echo red || echo blue ):s=600x600" -frames:v 1 c$i.jpg
-            ffmpeg -v error -f lavfi -i "sine=$((220 * i))" -i c$i.jpg -map 0 -map 1 -t 60 -ar 44100 -ac 2 -c:v copy -disposition:v attached_pic -metadata title="Brano $i" -metadata artist="Prova" brani/$i.flac
+            ffmpeg -v error -f lavfi -i "sine=$((220 * i))" -i c$i.jpg -map 0 -map 1 -t 60 -ar 44100 -ac 2 -c:v copy -disposition:v attached_pic -metadata title="Brano $i" -metadata artist="Prova" -metadata LYRICS="$(for k in $(seq 1 14); do printf "[00:%02d.00]<00:%02d.00>riga <00:%02d.80>numero <00:%02d.60>%d <00:%02d.20>di <00:%02d.60>prova<00:%02d.50>\n" $((k*4-3)) $((k*4-3)) $((k*4-3)) $((k*4-2)) $k $((k*4-1)) $((k*4-1)) $((k*4)); done)" brani/$i.flac
           done
           ffmpeg -v error -f lavfi -i "sine=500:r=96000" -t 60 -sample_fmt s32 -metadata title="Brano 4 24bit" -metadata artist="Prova" brani/4.flac
           # musica finta per misurare la qualita': toni e rumore, uguali nei due formati

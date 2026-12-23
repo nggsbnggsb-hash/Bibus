@@ -123,7 +123,7 @@ function applyLang() {
   if (ui.lang) lang = ui.lang;
   document.documentElement.lang = lang;
   document.querySelectorAll('#nav [data-view] span').forEach(s => (s.textContent = L(NAV[s.parentElement.dataset.view])));
-  for (const [id, k] of Object.entries({ shuffle: 'Casuale', prev: 'Precedente', play: 'Play/Pausa', next: 'Successivo', repeat: 'Ripeti', like: 'Preferito', collapse: 'Chiudi', seek: 'Posizione', volume: 'Volume' })) $(id).title = $(id).ariaLabel = L(k);
+  for (const [id, k] of Object.entries({ shuffle: 'Casuale', prev: 'Precedente', play: 'Play/Pausa', next: 'Successivo', repeat: 'Ripeti', like: 'Preferito', collapse: 'Chiudi', lyricsBtn: 'Testo della canzone', seek: 'Posizione', volume: 'Volume' })) $(id).title = $(id).ariaLabel = L(k);
   if (!queue[index]) $('nowTitle').textContent = L('Niente in riproduzione');
 }
 function applyUi() {
@@ -258,7 +258,7 @@ window.bibusAction = a => {
   else if (a === 'toggle') toggle();
   else if (a === 'next') next();
   else if (a === 'prev') prev();
-  else if (a === 'collapse') { if (Sync.scanning()) Sync.closeScan(); else if (Buddy.isOpen()) Buddy.close(); else setFull(false); }
+  else if (a === 'collapse') { if (Sync.scanning()) Sync.closeScan(); else if (Buddy.isOpen()) Buddy.close(); else if (Lyrics.isOpen()) Lyrics.close(); else setFull(false); }
   else if (a.startsWith('seek:')) { const v = parseFloat(a.slice(5)); if (Number.isFinite(v)) audio.currentTime = v; }
 };
 /* Il mini player diventa il player grande: la lastra si allarga dalla sua posizione, copertina e titolo volano al loro posto. */
@@ -272,7 +272,7 @@ function places() {
 }
 const pill = m => `inset(${m.p.top}px ${innerWidth - m.p.right}px ${innerHeight - m.p.bottom}px ${m.p.left}px round ${m.r}px)`, WHOLE = 'inset(0px 0px 0px 0px round 0px)';
 const mid = (a, b, t) => `translate(${a.left + a.width / 2 - b.left - b.width / 2}px,${a.top + a.height / 2 - b.top - b.height / 2}px) scale(${t})`;
-const extras = () => [$('collapse'), $('like'), document.querySelector('.seek'), document.querySelector('.controls')];
+const extras = () => [$('collapse'), $('lyricsBtn'), $('lyrics'), $('like'), document.querySelector('.seek'), document.querySelector('.controls')];
 function setFull(on) {
   const p = $('player'), text = document.querySelector('.now>div'), cover = $('sheet');
   if (on === fullOn) return;
@@ -282,7 +282,7 @@ function setFull(on) {
   sheet.forEach(a => a.cancel()); sheet = []; cover.hidden = true; cover.replaceChildren(); p.classList.remove('landing');
   const run = (el, frames, o) => { const a = el.animate(frames, { fill: 'both', ...o }); sheet.push(a); return a; };
   const done = () => { if (id !== moving) return; const old = sheet; sheet = []; cover.hidden = true; cover.replaceChildren(); p.classList.remove('landing'); old.forEach(a => a.cancel()); Glass.refresh(); };
-  if (calm()) { p.classList.toggle('full', on); return Glass.refresh(); }
+  if (calm()) { p.classList.toggle('full', on); if (!on) Lyrics.drop(); return Glass.refresh(); }
   if (on) {
     p.classList.remove('full'); const m = places();
     p.classList.add('full'); const f = places();
@@ -301,7 +301,7 @@ function setFull(on) {
   cover.style.backdropFilter = cover.style.webkitBackdropFilter = look.backdropFilter || look.webkitBackdropFilter || '';
   Promise.all(extras().map(el => run(el, [{ opacity: 1 }, { opacity: 0 }], { duration: 80, easing: 'linear' }).finished)).then(() => {
     if (id !== moving) return;
-    p.classList.remove('full'); p.classList.add('landing'); cover.hidden = false;
+    p.classList.remove('full'); Lyrics.drop(); p.classList.add('landing'); cover.hidden = false;
     sheet.forEach(a => a.cancel()); sheet = [];
     const m = places(), T = 380, E = 'cubic-bezier(.3,.9,.25,1)', k = f.art.width / (m.art.width || 1);
     run(cover, [{ clipPath: WHOLE.replace(/0px\)$/, '40px)') }, { clipPath: pill(m) }], { duration: T, easing: E });
@@ -367,6 +367,7 @@ function showNow(t, quality) {
   }
   syncNative();
   Buddy.track();
+  Lyrics.track();
   if ('mediaSession' in navigator) {
     navigator.mediaSession.metadata = new MediaMetadata({ title: t.title, artist: t.artist, album: t.album, artwork: art ? [{ src: hd(art, 544) }] : [] });
   }
