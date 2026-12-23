@@ -1,4 +1,5 @@
 #!/bin/bash
+adb shell settings put global hide_error_dialogs 1
 # Gira dentro l'emulatore di GitHub Actions (vedi .github/workflows/prova.yml)
 P=com.gabibbus.bibus; O=esito; mkdir -p $O
 adb install -r "$1" || exit 1
@@ -28,7 +29,7 @@ camera() { adb shell dumpsys media.camera | grep -iE "Camera ID:.*open|Client Pa
 tocca 160 177; sleep 4; foto 6s1-permesso; testo "While using the app"; sleep 1; adb shell dumpsys window | grep -m1 mCurrentFocus; if adb shell dumpsys window | grep mCurrentFocus | grep -qi permission; then adb shell input keyevent 61; adb shell input keyevent 66; fi; sleep 6; foto 6s2-scanner; echo "camera aperta: $(camera)"
 [ -n "$(adb shell dumpsys window | grep mCurrentFocus | grep $P)" ] && adb shell input keyevent 4; sleep 3; foto 6s3-indietro; echo "camera dopo: $(camera)"; adb shell dumpsys package $P | grep "CAMERA: granted"
 tocca 72 177; sleep 2; foto 6c-codice; sleep 5; foto 6d-codice; adb logcat -d | grep -iE "Console|chromium" | tail -5 | cut -c1-300; tocca 25 640; sleep 1
-echo "== testi"; acceso() { adb shell dumpsys window windows | grep -A25 "$P/" | grep -c "KEEP_SCREEN_ON"; }
+echo "== testi"; adb shell settings put global hide_error_dialogs 1; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null; if adb shell dumpsys window | grep mCurrentFocus | grep -q "Not Responding"; then tocca 100 378; sleep 3; fi; acceso() { adb shell dumpsys window windows | grep -A25 "$P/" | grep -c "KEEP_SCREEN_ON"; }
 tocca 110 566; sleep 3; foto 6t1-grande; tocca 274 40; sleep 4; foto 6t2-testo; sleep 1; foto 6t3-testo; echo "schermo tenuto acceso: $(acceso)"
 adb shell dumpsys gfxinfo $P reset >/dev/null; sleep 8; adb shell dumpsys gfxinfo $P | grep -E "Total frames|Janky frames:|50th|90th" | head -4
 tocca 90 330; sleep 2; foto 6t4-tocco-riga; stato | head -1
