@@ -3,7 +3,7 @@ name: prova su emulatore
 on:
   workflow_dispatch:
   push:
-    branches: [v11, v12-angel, v12.1-testi, v12.2-testi-pc]
+    branches: [v11, v12-angel, v12.1-testi, v12.2-testi-pc, v12.3-ripresa]
 
 permissions:
   contents: read

@@ -1,5 +1,6 @@
 //! YouTube Music: ricerca con rustypipe; stream con client visionOS, yt-dlp o rustypipe.
 use crate::{visionos, Track};
+use std::collections::HashMap;
 use rustypipe::{
     client::RustyPipe,
     model::{AudioCodec, TrackItem},
@@ -58,6 +59,8 @@ pub struct Profile {
     pub description: String,
     pub subscribers: Option<u64>,
     pub tracks: Vec<Track>,
+    /// elenchi completi di brani e video: li' ci sono le durate, che nel profilo mancano
+    pub lists: Vec<String>,
 }
 
 /// Profilo di un artista: cerca per nome il canale piu' pertinente e ne legge la pagina.
@@ -73,8 +76,36 @@ pub async fn artist(rp: &RustyPipe, name: &str) -> Result<Profile, String> {
         image: image.map(|c| c.url.clone()).unwrap_or_default(),
         description: a.description.unwrap_or_default(),
         subscribers: a.subscriber_count,
+        lists: [a.tracks_playlist_id, a.videos_playlist_id].into_iter().flatten().collect(),
         tracks: a.tracks.into_iter().map(to_track).collect(),
     })
+}
+
+/// Durate dei brani che ne sono privi: prima dagli elenchi dell'artista (una richiesta per tutti), poi uno a uno.
+pub async fn lengths(rp: &RustyPipe, lists: Vec<String>, ids: Vec<String>) -> HashMap<String, u32> {
+    let mut out = HashMap::new();
+    let mut jobs = tokio::task::JoinSet::new();
+    for l in lists.into_iter().take(2) {
+        let rp = rp.clone();
+        jobs.spawn(async move { rp.query().music_playlist(l.strip_prefix("VL").unwrap_or(&l)).await.map(|p| p.tracks.items).unwrap_or_default() });
+    }
+    while let Some(r) = jobs.join_next().await {
+        for t in r.unwrap_or_default() {
+            if let Some(d) = t.duration.filter(|d| *d > 0) { out.insert(t.id, d); }
+        }
+    }
+    let mut left = ids.into_iter().filter(|i| valid_id(i) && !out.contains_key(i)).take(60).collect::<Vec<_>>().into_iter();
+    let mut jobs = tokio::task::JoinSet::new();
+    loop {
+        while jobs.len() < 6 {
+            let Some(id) = left.next() else { break };
+            let rp = rp.clone();
+            jobs.spawn(async move { let d = rp.query().music_details(&id).await.ok().and_then(|d| d.track.duration); (id, d) });
+        }
+        let Some(r) = jobs.join_next().await else { break };
+        if let Ok((id, Some(d))) = r { out.insert(id, d); }
+    }
+    out
 }
 
 pub fn valid_id(id: &str) -> bool {

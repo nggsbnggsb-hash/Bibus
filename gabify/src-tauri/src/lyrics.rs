@@ -51,6 +51,44 @@ impl Lyrics {
     }
 }
 
+/* ---------- lettere sosia ---------- */
+
+/// Certi testi in rete hanno qualche lettera cirillica o greca identica a una latina (la \u{435} al posto della e):
+/// alla vista e' uguale, ma i font la disegnano con un altro carattere.
+fn twin(c: char) -> Option<char> {
+    const FROM: &str = "\u{430}\u{435}\u{43e}\u{440}\u{441}\u{443}\u{445}\u{456}\u{458}\u{455}\u{501}\u{51b}\u{51d}\u{4bb}\u{410}\u{412}\u{415}\u{41a}\u{41c}\u{41d}\u{41e}\u{420}\u{421}\u{422}\u{425}\u{406}\u{408}\u{405}\u{3bf}\u{391}\u{392}\u{395}\u{396}\u{397}\u{399}\u{39a}\u{39c}\u{39d}\u{39f}\u{3a1}\u{3a4}\u{3a7}\u{450}\u{451}";
+    const TO: &str = "aeopcyxijsdqwhABEKMHOPCTXIJSoABEZHIKMNOPTXèë";
+    FROM.chars().position(|f| f == c).and_then(|i| TO.chars().nth(i))
+}
+
+fn latin(c: char) -> bool {
+    c.is_alphabetic() && ((c as u32) < 0x370 || (0x1e00..0x1f00).contains(&(c as u32)))
+}
+
+/// Spazi strani in spazi normali, accenti staccati ricomposti e, se `twins`, lettere sosia riportate a latine.
+/// Una parola che e' davvero in un altro alfabeto non si tocca.
+fn neat(s: &str, twins: bool) -> String {
+    use unicode_normalization::UnicodeNormalization;
+    let s: String = s.nfc().filter(|c| !matches!(c, '\u{200b}'..='\u{200f}' | '\u{2060}' | '\u{feff}' | '\u{ad}')).map(|c| if c.is_whitespace() { ' ' } else { c }).collect();
+    if !twins { return s; }
+    s.split_inclusive(|c: char| !c.is_alphabetic()).map(|w| {
+        if w.chars().all(|c| !c.is_alphabetic() || latin(c) || twin(c).is_some()) { w.chars().map(|c| twin(c).unwrap_or(c)).collect() } else { w.to_string() }
+    }).collect()
+}
+
+impl Lyrics {
+    fn tidy(mut self) -> Self {
+        let (mut ours, mut other) = (0, 0);
+        for c in self.lines.iter().flat_map(|l| l.x.chars()).filter(|c| c.is_alphabetic()) { if latin(c) { ours += 1 } else { other += 1 } }
+        let twins = ours > other * 3;
+        for l in &mut self.lines {
+            l.x = neat(&l.x, twins);
+            for w in l.w.iter_mut().chain(&mut l.b) { w.x = neat(&w.x, twins); }
+        }
+        self
+    }
+}
+
 /* ---------- LRC ---------- */
 
 /// "mm:ss.xx", "h:mm:ss.xxx", "12.3" o "12.3s" in secondi
@@ -329,6 +367,10 @@ fn local(path: &Path) -> Option<Lyrics> {
 
 impl App {
     pub async fn lyrics(&self, t: Track) -> Result<Lyrics, String> {
+        self.find_lyrics(t).await.map(Lyrics::tidy)
+    }
+
+    async fn find_lyrics(&self, t: Track) -> Result<Lyrics, String> {
         use sha2::Digest;
         let key: String = sha2::Sha256::digest(format!("1|{}|{}|{}", flat(&t.title), flat(&t.artist), t.duration)).iter().take(16).map(|b| format!("{b:02x}")).collect();
         let file = self.cache.join("testi").join(key + ".json");
@@ -393,6 +435,48 @@ mod tests {
         assert_eq!(l[0].b.iter().map(|w| w.x.as_str()).collect::<Vec<_>>(), ["(oh", "oh)"]);
         assert_eq!(Lyrics::new("x", l).unwrap().kind, "word");
         assert!(ttml("<tt><p>").is_none_or(|l| l.is_empty()));
+    }
+
+    #[test]
+    fn lettere_sosia() {
+        let l = |x: &str| Lyrics { kind: "plain".into(), from: String::new(), lines: vec![Line { x: x.into(), ..Default::default() }] }.tidy().lines.remove(0).x;
+        assert_eq!(l("la lun\u{435} \u{435} il\u{2005}m\u{430}re, perche\u{301} no"), "la lune e il mare, perché no");
+        assert_eq!(l("io dico привет a tutti quanti stasera"), "io dico привет a tutti quanti stasera");
+        assert_eq!(l("он поёт"), "он поёт"); // un testo davvero russo resta com'e'
+        assert_eq!("aeo".chars().count(), "\u{430}\u{435}\u{43e}".chars().filter_map(twin).count());
+        assert_eq!(twin('\u{451}'), Some('ë'));
+        assert_eq!(twin('\u{3a7}'), Some('X'));
+    }
+
+    /// Che caratteri fuori dal comune ci sono nei testi veri (solo codici e quantita') e quante durate si recuperano.
+    /// `cargo test testi_dal_vero_artista -- --ignored --nocapture`
+    #[tokio::test]
+    #[ignore]
+    async fn testi_dal_vero_artista() {
+        let http = reqwest::Client::new();
+        let rp = rustypipe::client::RustyPipe::builder().no_storage().build().unwrap();
+        for name in ["Artie 5ive", "Pinguini Tattici Nucleari", "The Weeknd"] {
+            let at = std::time::Instant::now();
+            let p = crate::youtube::artist(&rp, name).await.unwrap();
+            let (n, none, ta) = (p.tracks.len(), p.tracks.iter().filter(|t| t.duration == 0).count(), at.elapsed().as_millis());
+            let ids: Vec<String> = p.tracks.iter().filter(|t| t.duration == 0).map(|t| t.id.clone()).collect();
+            let at = std::time::Instant::now();
+            let only = crate::youtube::lengths(&rp, p.lists.clone(), vec![]).await;
+            let tl = at.elapsed().as_millis();
+            let all = crate::youtube::lengths(&rp, p.lists.clone(), ids.clone()).await;
+            println!("DURATE {name}: brani {n}, senza durata {none}, profilo {ta}ms, elenchi {:?} -> {} in {tl}ms, tutti -> {} in {}ms", p.lists.len(), ids.iter().filter(|i| only.contains_key(*i)).count(), ids.iter().filter(|i| all.contains_key(*i)).count(), at.elapsed().as_millis() - tl);
+        }
+        for q in ["Artie 5ive", "Artie 5ive Rondodasosa", "Shiva", "Sfera Ebbasta", "Geolier"] {
+            for t in crate::youtube::search(&rp, q).await.unwrap_or_default().into_iter().take(10) {
+                for l in [better(&http, &t).await, lrclib(&http, &t).await].into_iter().flatten().flatten() {
+                    let odd = |l: &Lyrics| { let mut m = std::collections::BTreeMap::<String, u32>::new(); for c in l.lines.iter().flat_map(|l| l.x.chars()).filter(|c| *c as u32 > 0xff && !"’‘“”…–—".contains(*c)) { *m.entry(format!("U+{:04X}", c as u32)).or_default() += 1; } m };
+                    let (a, e) = (odd(&l), l.lines.iter().flat_map(|l| l.x.chars()).filter(|c| *c == 'e').count());
+                    let from = l.from.clone();
+                    if !a.is_empty() { println!("STRANI {:<30.30} {from:<12} e={e} {a:?} -> dopo {:?}", t.title, odd(&l.tidy())); }
+                }
+                tokio::time::sleep(Duration::from_millis(200)).await;
+            }
+        }
     }
 
     #[test]

@@ -131,6 +131,11 @@ async fn prepare(s: State<'_, Shared>, id: String, again: Option<bool>) -> Resul
 }
 
 #[tauri::command]
+async fn lengths(s: State<'_, Shared>, lists: Vec<String>, ids: Vec<String>) -> Result<HashMap<String, u32>, String> {
+    Ok(youtube::lengths(&s.rp, lists, ids).await)
+}
+
+#[tauri::command]
 async fn lyrics(s: State<'_, Shared>, track: Track) -> Result<lyrics::Lyrics, String> {
     s.lyrics(track).await
 }
@@ -271,7 +276,7 @@ pub fn run() {
             app.manage(state);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![boot, save_settings, scan_library, search, radio, artist, search_artists, prepare, diagnose, download, set_icon, sync_host, sync_join, sync_status, sync_stop, import_read, import_start, import_news, import_stop, open_exportify, lyrics])
+        .invoke_handler(tauri::generate_handler![boot, save_settings, scan_library, search, radio, artist, search_artists, prepare, diagnose, download, set_icon, sync_host, sync_join, sync_status, sync_stop, import_read, import_start, import_news, import_stop, open_exportify, lyrics, lengths])
         .run(tauri::generate_context!())
         .expect("errore nell'avvio di Bibus");
 }
