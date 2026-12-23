@@ -39,6 +39,6 @@ echo "== pausa e ripresa da tasto multimediale"; adb shell cmd media_session dis
 echo "== schermo spento"; adb shell input keyevent 26; sleep 14; stato | head -2; adb shell input keyevent 26; adb shell wm dismiss-keyguard; sleep 1
 adb shell cmd statusbar expand-notifications; sleep 2; foto 7-notifica-dopo; adb shell cmd statusbar collapse; echo "== indietro e chiusura"; adb shell input keyevent 3; sleep 4; stato | head -2
 echo "== chiusa di colpo e riaperta"; adb shell am force-stop $P; sleep 2; adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 14; foto 8a-riaperta; stato | head -2; adb shell run-as $P cat files/coda.json 2>/dev/null | grep -oE '"index":[0-9]+|"position":[0-9]+' | tr '\n' ' '; echo
-tocca 248 566; sleep 5; foto 8b-ripresa; echo "dopo play:"; stato | head -2
+tocca 236 580; sleep 6; foto 8b-ripresa; echo "dopo play:"; stato | head -2
 adb logcat -d > $O/tutto.txt; echo "== copertine"; grep -iE "BibusArt|BitmapLoad|Failed to load bitmap|NotificationProvider|decodeStream" $O/tutto.txt | head; echo "== errori"; grep -vE "D AndroidRuntime|I AndroidRuntime" $O/tutto.txt | grep -E "FATAL|AndroidRuntime|panicked|F DEBUG|F libc|Fatal signal|ExoPlayerImplInternal|AudioTrack.*(rror|fail)|am_kill|Killing.*bibus|Bibus   :|UnsatisfiedLink|ANR in $P" | cut -c1-260 | head -60
 adb shell pidof $P >/dev/null && echo "processo vivo" || echo "PROCESSO MORTO"
