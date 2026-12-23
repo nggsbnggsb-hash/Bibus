@@ -9,7 +9,7 @@ const DEFAULT_UI = {
   radius: 16, font: 'system-ui, sans-serif', size: 14, cover: 44, blur: 40,
   nav: 'left', player: 'bottom', layout: 'list', showAlbum: true, showQuality: true, showArt: true,
   volume: 0.8, glass: true, frost: 3, bend: 75, skin: '', saved: {}, lang: '', style: 'glass', dyn: true, icon: 'scura', intro: 'wings', buddy: { on: true, name: 'Bibo', vibe: false }, shuffle: false, repeat: 'off', autoRadio: true, eqOn: false, eq: Array(10).fill(0), css: '',
-  keys: { play: 'Space', next: 'KeyN', prev: 'KeyP', forward: 'ArrowRight', back: 'ArrowLeft', louder: 'ArrowUp', quieter: 'ArrowDown', search: 'KeyF' },
+  keys: { play: 'Space', next: 'KeyN', prev: 'KeyP', forward: 'ArrowRight', back: 'ArrowLeft', louder: 'ArrowUp', quieter: 'ArrowDown', search: 'KeyF', lyrics: 'KeyL' },
 };
 const LOOK = { skin: '', radius: 16, font: 'system-ui, sans-serif', blur: 40, glass: true, frost: 3, bend: 75 };
 const THEMES = {
@@ -24,7 +24,7 @@ const THEMES = {
 };
 // cosa finisce in un tema salvato: l'aspetto, non volume, tasti o equalizzatore
 const LOOK_KEYS = ['style', 'dyn', 'skin', 'colors', 'radius', 'font', 'size', 'cover', 'blur', 'nav', 'player', 'layout', 'showAlbum', 'showQuality', 'showArt', 'css', 'glass', 'frost', 'bend'];
-const KEY_NAMES = { play: 'Play/Pausa', next: 'Successivo', prev: 'Precedente', forward: 'Avanti 10s', back: 'Indietro 10s', louder: 'Volume +', quieter: 'Volume −', search: 'Cerca' };
+const KEY_NAMES = { play: 'Play/Pausa', next: 'Successivo', prev: 'Precedente', forward: 'Avanti 10s', back: 'Indietro 10s', louder: 'Volume +', quieter: 'Volume −', search: 'Cerca', lyrics: 'Testo della canzone' };
 const FREQS = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
 const PRESETS = { Piatto: Array(10).fill(0), Bassi: [7, 6, 4, 2, 0, 0, 0, 0, 0, 0], Voce: [-2, -1, 0, 1, 3, 4, 3, 1, 0, -1], Brillante: [0, 0, 0, 0, 0, 1, 2, 4, 5, 6] };
 
@@ -472,6 +472,7 @@ function artistLinks(text) {
 async function openArtist(name) {
   if (view !== 'artist') prevView = view;
   if ($('player').classList.contains('full')) setFull(false);
+  if (!PHONE) Lyrics.close();
   view = 'artist'; openList = null; artistName = name; artistInfo = null;
   artistTracks = library.filter(t => String(t.artist).split(/,\s*/).some(n => sameName(n, name)));
   $('query').value = '';
@@ -833,6 +834,7 @@ function renderSettings() {
 
 /* ---------- eventi ---------- */
 function go(v) {
+  if (!PHONE) Lyrics.close();
   view = v;
   document.documentElement.dataset.view = v; // il tema Angel cambia scenario
   openList = null;
@@ -894,7 +896,7 @@ document.addEventListener('keydown', e => {
   e.preventDefault();
   ({ play: toggle, next: () => next(), prev, forward: () => seekBy(10), back: () => seekBy(-10),
      louder: () => setVolume(ui.volume + 0.05), quieter: () => setVolume(ui.volume - 0.05),
-     search: () => { go('search'); $('query').focus(); } })[action]();
+     search: () => { go('search'); $('query').focus(); }, lyrics: Lyrics.toggle })[action]();
 });
 if ('mediaSession' in navigator) {
   for (const [a, fn] of Object.entries({ play: toggle, pause: toggle, nexttrack: () => next(), previoustrack: prev }))

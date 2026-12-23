@@ -53,11 +53,52 @@
 .lymsg i u{animation-delay:.18s}.lymsg i::after{animation-delay:.36s}
 @keyframes lyWait{from{opacity:.2;scale:.8}to{opacity:.9;scale:1}}
 
+/* ===== PC: al posto della sezione, copertina a sinistra e parole a destra ===== */
+html:not(.phone) #lyricsBtn{display:grid;place-items:center;flex:none;width:40px;height:40px;min-height:0;padding:0;border-radius:50%;background:none;border-color:transparent;color:var(--text)}
+html:not(.phone) #lyricsBtn svg{width:21px;height:21px}
+html:not(.phone) .lyr #lyricsBtn{background:var(--text);color:var(--bg)}
+#stage{display:none}
+#app.lyr>main{visibility:hidden}
+#app.lyr>#stage{grid-area:main;display:grid;grid-template-columns:minmax(0,36fr) minmax(0,64fr);grid-template-rows:minmax(0,1fr);gap:clamp(28px,4.5vw,84px);align-items:center;min-width:0;min-height:0;padding:0 clamp(24px,4vw,72px);position:relative;z-index:0}
+.sleeve{position:relative;display:grid;place-items:center end}
+.sleeve[hidden]{display:none}
+.sleeve[hidden]~#lyrics{grid-column:1/-1}
+.sleeve img{width:min(100%,52vh);aspect-ratio:1;object-fit:cover;border-radius:min(calc(var(--radius)*1.4),26px);box-shadow:0 26px 70px -18px rgba(0,0,0,.6)}
+#stage #lyrics{--lit:var(--text);--low:color-mix(in srgb,var(--text) 34%,transparent);display:block;position:relative;height:100%;min-width:0;padding:16vh 12px 0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;-webkit-mask:linear-gradient(transparent,#000 14%,#000 80%,transparent);mask:linear-gradient(transparent,#000 14%,#000 80%,transparent)}
+#stage .ln{font-size:clamp(26px,3vw,50px);transition:scale .55s cubic-bezier(.2,.9,.25,1),opacity .4s}
+#stage .ln:not(.gap):hover{opacity:.85}
+#stage #lyrics.still .ln{font-size:clamp(18px,1.6vw,24px);opacity:1}
+#stage #lyrics.still{padding-top:12vh}
+/* lo scenario si fa da parte: si deve leggere */
+html:not(.phone) #scene{transition:opacity .5s}
+html:not(.phone) body:has(#app.lyr) :is(#scene,.lensScene){opacity:.45}
+html[data-skin=angel]:not(.phone) body:has(#app.lyr) :is(#scene,.lensScene){opacity:.16}
+html[data-skin=chrome]:not(.phone) body:has(#app.lyr) :is(#scene,.lensScene){opacity:.26}
+/* col vetro la sezione passa sotto la barra: i testi no */
+@media(min-width:721px){.glass:not(.phone) body[data-player=bottom] #stage{margin-bottom:var(--under,0px)}}
+/* modalita' leggera, vedi weigh() in lyrics.js */
+.lite body:has(#app.lyr) #backdrop{display:none!important}
+.lite #stage #lyrics{-webkit-mask:none;mask:none}
+.lite #stage .ln,.lite #stage .ln b{filter:none!important}
+.lite[data-skin=angel] body:has(#app.lyr) :is(#scene,.lensScene){visibility:hidden}
+@media(max-width:900px){#app.lyr>#stage{grid-template-columns:minmax(0,1fr)}.sleeve{display:none}}
+
 /* Angel: le stesse scritte alte e strette del tema */
 [data-skin=angel] .ln{font:700 clamp(46px,13.4vw,62px)/.98 "Bibus Angel",Tinos,serif;letter-spacing:.002em;margin-bottom:.42em}
 [data-skin=angel] .ln.sing:not(.gap){filter:drop-shadow(-1.2px 0 rgba(70,225,255,.6)) drop-shadow(1.2px 0 rgba(255,96,64,.55)) drop-shadow(0 0 13px rgba(255,255,255,.3))}
 [data-skin=angel] .ln small{font-size:.6em}
 [data-skin=angel] .ln.gap i{border-radius:0}
 [data-skin=angel] #lyrics.still .ln{font:400 clamp(21px,5.6vw,25px)/1.4 Tinos,serif}
+[data-skin=angel] #stage .ln{font-size:clamp(48px,5.6vw,96px)}
+[data-skin=angel] #stage #lyrics.still .ln{font-size:clamp(19px,1.7vw,26px)}
+html[data-skin=angel]:not(.phone) #lyricsBtn{border-radius:0}
+/* le ali dietro la copertina, come nel player del telefono */
+[data-skin=angel] .sleeve img{width:min(72%,42vh);margin-right:14%;border-radius:0;box-shadow:0 0 0 1px #000,0 0 44px rgba(255,255,255,.2)}
+[data-skin=angel] .sleeve .wing{--w:min(62%,36vh);display:block;position:absolute;z-index:-1;width:var(--w);aspect-ratio:572/747;background:url(skins/angel-ala-sx.webp) center/100% 100%;pointer-events:none;transition:transform 1.1s cubic-bezier(.2,.9,.25,1),opacity .8s;filter:drop-shadow(0 0 16px rgba(255,255,255,.35))}
+[data-skin=angel] .sleeve .wing.l{right:50%;transform-origin:96% 34%;transform:rotate(-34deg) scale(.66,.9);opacity:.5}
+[data-skin=angel] .sleeve .wing.r{left:50%;background-image:url(skins/angel-ala-dx.webp);transform-origin:4% 34%;transform:rotate(34deg) scale(.66,.9);opacity:.5}
+[data-skin=angel] .sounding .sleeve .wing{opacity:1}
+[data-skin=angel] .sounding .sleeve .wing.l{transform:rotate(30deg)}
+[data-skin=angel] .sounding .sleeve .wing.r{transform:rotate(-30deg)}
 [data-skin=chrome] .ln{letter-spacing:-.03em}
 @media(prefers-reduced-motion:reduce){.ln,.ln.sing{scale:1;transition:opacity .2s;animation:none!important}.ln .g b,.ln .g b.held{translate:none;scale:none}}

@@ -1,8 +1,24 @@
 'use strict';
-/* Testi a tempo nel player grande. I tempi arrivano da lyrics.rs; qui si disegnano e si seguono. */
+/* Testi a tempo: nel player grande sul telefono, al posto della sezione su PC. I tempi arrivano da lyrics.rs; qui si disegnano e si seguono. */
 const Lyrics = (() => {
   const box = $('lyrics'), btn = $('lyricsBtn'), player = $('player');
   let open = false, of = '', job = 0, lines = [], timed = false, cur = -1, lead = null, raf = 0, clock = 0, last = 0, freeUntil = 0;
+  // su PC non c'e' il player grande: i testi prendono il posto della sezione, con la copertina di fianco
+  const app = $('app'), stage = PHONE ? null : document.createElement('section'), sleeve = new Image();
+  if (stage) {
+    stage.id = 'stage'; sleeve.alt = '';
+    const side = document.createElement('div'); side.className = 'sleeve';
+    side.innerHTML = '<i class="wing l"></i><i class="wing r"></i>'; side.append(sleeve);
+    stage.append(side, box); app.append(stage); $('like').after(btn);
+    const mirror = () => { const s = $('art').getAttribute('src'); side.hidden = !s; if (s) sleeve.src = s; };
+    new MutationObserver(mirror).observe($('art'), { attributeFilter: ['src'] }); mirror();
+  }
+  // quanto la barra copre la sezione, qualunque sia il tema
+  function room() {
+    stage.style.setProperty('--under', '0px');
+    stage.style.setProperty('--under', Math.max(0, stage.getBoundingClientRect().bottom - player.getBoundingClientRect().top) + 'px');
+  }
+  if (stage) addEventListener('resize', () => { if (open) { room(); follow(false); } });
   const id = t => t ? `${t.source}|${t.id}` : '';
   const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
   const awake = () => { try { native?.awake?.(open && !audio.paused && !document.hidden); } catch {} };
@@ -105,7 +121,7 @@ const Lyrics = (() => {
     if (!l) return;
     const was = box.scrollTop, H = box.clientHeight;
     const shift = smooth && !calm() ? lines.map(x => x.move?.playState === 'running' ? parseFloat(getComputedStyle(x.el).translate.split(' ')[1]) || 0 : 0) : null;
-    box.scrollTop = cur < 0 ? 0 : l.el.offsetTop - H * .26;
+    box.scrollTop = cur < 0 ? 0 : l.el.offsetTop - H * (stage ? .36 : .26);
     const by = box.scrollTop - was;
     for (const x of lines) { x.move?.cancel(); x.move = null; }
     if (!shift) return;
@@ -116,16 +132,33 @@ const Lyrics = (() => {
       x.move = x.el.animate([{ translate: `0 ${d}px` }, { translate: '0 0' }], { duration: 640, delay: Math.min(7, Math.max(0, i - cur + 1)) * 32, easing: 'cubic-bezier(.22,.9,.24,1)', fill: 'backwards' });
     });
   }
-  const loop = at => { raf = 0; if (!open) return; if (timed && !document.hidden) step(at); raf = requestAnimationFrame(loop); };
+  /* PC senza una vera scheda grafica: se per due secondi si va a scatti, via gli effetti che pesano. */
+  let seen = 0, since = 0;
+  function weigh(at) {
+    if (document.hidden || audio.paused || document.documentElement.classList.contains('lite')) return void (seen = 0);
+    if (!seen++) since = at + 900; // l'apertura non conta
+    else if (at < since) seen = 1;
+    else if (at - since > 2000) { if (seen / (at - since) * 1000 < 40) document.documentElement.classList.add('lite'); seen = 0; }
+  }
+  const loop = at => { raf = 0; if (!open) return; if (stage) weigh(at); if (timed && !document.hidden) step(at); raf = requestAnimationFrame(loop); };
 
   /* ---------- apri e chiudi ---------- */
   function set(on) {
-    if (on === open || (on && !player.classList.contains('full'))) return;
+    if (on === open || (on && !stage && !player.classList.contains('full'))) return;
     const art = $('art'), a = art.getBoundingClientRect();
-    open = on; player.classList.toggle('lyr', on); btn.setAttribute('aria-pressed', on);
+    open = on; (stage ? app : player).classList.toggle('lyr', on); btn.setAttribute('aria-pressed', on);
     awake();
+    if (stage) { Glass.refresh(); if (on) { room(); seen = 0; } }
     if (on) { last = 0; load(); if (timed) { cur = -1; clock = audio.currentTime; step(performance.now(), true); } if (!raf) raf = requestAnimationFrame(loop); }
     if (calm()) return;
+    if (stage) {
+      const E = 'cubic-bezier(.22,1,.36,1)';
+      if (!on) return void document.querySelector('main').animate([{ opacity: 0 }, { opacity: 1 }], 260);
+      const s = sleeve.getBoundingClientRect();
+      if (s.width && a.width) sleeve.animate([{ transformOrigin: '0 0', transform: `translate(${a.left - s.left}px,${a.top - s.top}px) scale(${a.width / s.width})` }, { transformOrigin: '0 0', transform: 'none' }], { duration: 560, easing: E });
+      box.animate([{ opacity: 0, transform: 'translateY(50px)' }, { opacity: 1, transform: 'none' }], { duration: 520, delay: 80, easing: E, fill: 'backwards' });
+      return;
+    }
     const b = art.getBoundingClientRect(), ease = 'cubic-bezier(.22,1.05,.36,1)';
     if (art.hasAttribute('src') && b.width) art.animate([{ transformOrigin: '0 0', transform: `translate(${a.left - b.left}px,${a.top - b.top}px) scale(${a.width / b.width})` }, { transformOrigin: '0 0', transform: 'none' }], { duration: 440, easing: ease });
     document.querySelector('.now>div').animate([{ opacity: 0 }, { opacity: 0, offset: .3 }, { opacity: 1 }], { duration: 380 });
@@ -142,10 +175,11 @@ const Lyrics = (() => {
     freeUntil = 0; box.classList.remove('free');
     audio.currentTime = l.t + .01; clock = l.t + .01; cur = -2; step(performance.now());
   });
+  if (stage) document.addEventListener('keydown', e => { if (e.key === 'Escape' && open && !e.defaultPrevented) set(false); });
   for (const ev of ['play', 'pause']) audio.addEventListener(ev, awake);
   document.addEventListener('visibilitychange', () => { last = 0; awake(); });
   return {
-    isOpen: () => open, close: () => set(false),
+    isOpen: () => open, close: () => set(false), toggle: () => set(!open),
     /* il player grande si e' chiuso: niente animazioni */
     drop() { if (open) { open = false; player.classList.remove('lyr'); btn.setAttribute('aria-pressed', false); awake(); } },
     track() { if (open) load(); },

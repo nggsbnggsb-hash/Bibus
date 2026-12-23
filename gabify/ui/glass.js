@@ -75,6 +75,7 @@ const Glass = (() => {
     p.scene.style.display = opt.scene ? '' : 'none';
     p.scene.style.cssText += `;width:${innerWidth}px;height:${innerHeight}px;left:${-left}px;top:${-top}px`;
     if (p.el.id !== 'player') return;
+    if (document.getElementById('app').classList.contains('lyr')) return p.rows.replaceChildren(); // coi testi aperti la lista non c'e'
     const list = document.getElementById('content'), box = list.getBoundingClientRect(), copies = [];
     for (const kid of list.children) {
       const b = kid.getBoundingClientRect();
