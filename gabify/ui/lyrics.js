@@ -58,7 +58,7 @@ const Lyrics = (() => {
       end = Math.max(end, e);
     }
     if (d.from && d.from !== 'file') box.append(el('p', 'lynote', L('Testo da {0}', d.from)));
-    clock = audio.currentTime; last = 0;
+    clock = here(); last = 0;
     if (timed) step(performance.now(), true);
   }
   function say(text, retry) {
@@ -97,7 +97,7 @@ const Lyrics = (() => {
   const leave = l => { l.on = false; l.el.classList.remove('sing'); for (const w of l.w) { w.f = 0; w.el.classList.remove('held'); w.el.removeAttribute('style'); } l.gap?.forEach(i => i.removeAttribute('style')); };
   function step(at, jump) {
     // l'orologio del motore arriva a scatti: lo seguo in modo morbido
-    const real = audio.currentTime, dt = last ? Math.min(.1, (at - last) / 1000) : 0; last = at;
+    const real = here(), dt = last ? Math.min(.1, (at - last) / 1000) : 0; last = at;
     if (!audio.paused) clock += dt;
     if (Math.abs(real - clock) > .3) { jump ||= Math.abs(real - clock) > 1.5; clock = real; } else clock += (real - clock) * .08;
     let now = -1;
@@ -149,7 +149,7 @@ const Lyrics = (() => {
     open = on; (stage ? app : player).classList.toggle('lyr', on); btn.setAttribute('aria-pressed', on);
     awake();
     if (stage) { Glass.refresh(); if (on) { room(); seen = 0; } }
-    if (on) { last = 0; load(); if (timed) { cur = -1; clock = audio.currentTime; step(performance.now(), true); } if (!raf) raf = requestAnimationFrame(loop); }
+    if (on) { last = 0; load(); if (timed) { cur = -1; clock = here(); step(performance.now(), true); } if (!raf) raf = requestAnimationFrame(loop); }
     if (calm()) return;
     if (stage) {
       const E = 'cubic-bezier(.22,1,.36,1)';
@@ -173,7 +173,7 @@ const Lyrics = (() => {
     const l = timed && lines.find(x => !x.gap && x.el === e.target.closest('.ln'));
     if (!l) return;
     freeUntil = 0; box.classList.remove('free');
-    audio.currentTime = l.t + .01; clock = l.t + .01; cur = -2; step(performance.now());
+    goTo(l.t + .01); clock = l.t + .01; cur = -2; step(performance.now());
   });
   if (stage) document.addEventListener('keydown', e => { if (e.key === 'Escape' && open && !e.defaultPrevented) set(false); });
   for (const ev of ['play', 'pause']) audio.addEventListener(ev, awake);

@@ -82,6 +82,7 @@ const EN = {
   'Aspetto': 'Appearance', 'Dimensione testo': 'Text size', 'Arrotondamento': 'Roundness', 'Copertine': 'Covers', 'Vista': 'View', 'Lista': 'List', 'Griglia': 'Grid', 'Sinistra': 'Left', 'Destra': 'Right', 'In alto': 'Top', 'In basso': 'Bottom', 'Barra player': 'Player bar',
   'Mostra album': 'Show album', 'Mostra qualità': 'Show quality', 'Mostra copertine': 'Show covers',
   'Qualità YouTube': 'YouTube quality', 'Massima': 'Highest', 'Preferisci Opus': 'Prefer Opus', 'Preferisci AAC': 'Prefer AAC', 'Risparmio dati': 'Data saver', 'percorso, facoltativo': 'path, optional',
+  'Riprendi a suonare appena apro l’app': 'Resume playing as soon as I open the app',
   'Radio automatica': 'Automatic radio', 'Equalizzatore': 'Equalizer', 'Piatto': 'Flat', 'Bassi': 'Bass', 'Voce': 'Voice', 'Brillante': 'Bright',
   'Con l’equalizzatore spento l’audio non viene elaborato. Dopo averlo spento, riavvia l’app per tornare al percorso diretto.': 'With the equalizer off, audio isn’t processed. After turning it off, restart the app to go back to the direct path.',
   'Con equalizzatore e Vibing spenti l’audio non viene elaborato e i file a 24 bit restano tali.': 'With equalizer and Vibing off, audio isn’t processed and 24-bit files stay 24-bit.',

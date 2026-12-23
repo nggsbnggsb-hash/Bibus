@@ -8,7 +8,7 @@ const DEFAULT_UI = {
   theme: 'viola', colors: { bg: '#0f0f14', surface: '#1a1a23', text: '#f2f2f7', accent: '#8b5cf6' },
   radius: 16, font: 'system-ui, sans-serif', size: 14, cover: 44, blur: 40,
   nav: 'left', player: 'bottom', layout: 'list', showAlbum: true, showQuality: true, showArt: true,
-  volume: 0.8, glass: true, frost: 3, bend: 75, skin: '', saved: {}, lang: '', style: 'glass', dyn: true, icon: 'scura', intro: 'wings', buddy: { on: true, name: 'Bibo', vibe: false }, shuffle: false, repeat: 'off', autoRadio: true, eqOn: false, eq: Array(10).fill(0), css: '',
+  volume: 0.8, glass: true, frost: 3, bend: 75, skin: '', saved: {}, lang: '', style: 'glass', dyn: true, icon: 'scura', intro: 'wings', buddy: { on: true, name: 'Bibo', vibe: false }, shuffle: false, repeat: 'off', autoRadio: true, autoResume: false, eqOn: false, eq: Array(10).fill(0), css: '',
   keys: { play: 'Space', next: 'KeyN', prev: 'KeyP', forward: 'ArrowRight', back: 'ArrowLeft', louder: 'ArrowUp', quieter: 'ArrowDown', search: 'KeyF', lyrics: 'KeyL' },
 };
 const LOOK = { skin: '', radius: 16, font: 'system-ui, sans-serif', blur: 40, glass: true, frost: 3, bend: 75 };
@@ -203,6 +203,31 @@ function download(tracks) {
   render();
 }
 
+/* Ripresa: su PC la coda e il punto restano qui, su Android li tiene il motore (Engine.kt). */
+let parked = null, keptKey = ''; // parked: secondi da cui ripartire, finche' non si preme play
+const here = () => parked ?? audio.currentTime;
+function goTo(s) { if (parked === null) audio.currentTime = s; else { parked = s; progress(); } }
+function keep() {
+  const t = queue[index];
+  if (engine || !t) return;
+  try {
+    const k = queue.map(q => q.id).join('|');
+    if (k !== keptKey) { localStorage.bibusCoda = JSON.stringify(queue); keptKey = k; }
+    localStorage.bibusPunto = JSON.stringify({ i: index, id: t.id, at: parked ?? (audio.src ? audio.currentTime || 0 : 0) });
+  } catch {}
+}
+function restore() {
+  try {
+    const q = JSON.parse(localStorage.bibusCoda || '[]'), p = JSON.parse(localStorage.bibusPunto || '{}'), t = q[p.i];
+    if (!t || t.id !== p.id) return;
+    queue = q; index = p.i;
+    // finito o quasi: si riparte dall'inizio
+    parked = t.duration && p.at > t.duration - 4 ? 0 : Math.max(0, +p.at || 0);
+    showNow(t, t.quality); progress();
+  } catch {}
+}
+// senza file caricato la durata e' quella dell'elenco
+const len = () => audio.duration || queue[index]?.duration || 0;
 async function play(i, resumeAt = 0) {
   if (i < 0 || i >= queue.length) return;
   if (engine) {
@@ -212,6 +237,7 @@ async function play(i, resumeAt = 0) {
     return engine.start(queue, i, resumeAt);
   }
   const token = ++playToken;
+  parked = null;
   index = i;
   const t = downloaded(queue[i]) || queue[i]; // se già scaricato, usa il file
   audio.pause();
@@ -224,7 +250,7 @@ async function play(i, resumeAt = 0) {
     if (token !== playToken) return;
     $('badge').textContent = quality;
     audio.src = t.source === 'local' ? url('file', { p: t.id }) : url('yt', { id: t.id, n: token });
-    if (resumeAt) audio.addEventListener('loadedmetadata', () => (audio.currentTime = resumeAt), { once: true });
+    if (resumeAt) audio.addEventListener('loadedmetadata', () => token === playToken && (audio.currentTime = resumeAt), { once: true });
     applyEq();
     await audio.play();
   } catch (e) {
@@ -395,15 +421,15 @@ async function next(auto = false) {
 }
 function prev() {
   if (engine) return engine.n.prev();
-  if (audio.currentTime > 3 || index <= 0) audio.currentTime = 0;
+  if (here() > 3 || index <= 0) goTo(0);
   else { retried = false; play(index - 1); }
 }
 function toggle() {
   if (index < 0) return playList(visible(), 0);
-  if (!audio.src) return play(index);
+  if (!audio.src) return play(index, parked ?? 0);
   if (audio.paused) { audioCtx?.resume(); audio.play().catch(toast); } else audio.pause();
 }
-function seekBy(s) { if (Number.isFinite(audio.duration)) audio.currentTime = Math.min(audio.duration, Math.max(0, audio.currentTime + s)); }
+function seekBy(s) { if (len()) goTo(Math.min(len(), Math.max(0, here() + s))); }
 function setVolume(v) { ui.volume = Math.min(1, Math.max(0, v)); $('volume').value = audio.volume = ui.volume; fill($('volume')); save(); }
 
 /* novita' dal motore: cambio brano, coda allungata dalla radio, comandi da notifica o auto */
@@ -421,7 +447,7 @@ window.bibusEvent = async (type, s) => {
   // appena scelto un brano arrivano ancora notizie di quello vecchio: non torno indietro
   if (s.count && s.index !== index && Date.now() < engine.hold) return;
   const t = queue[s.index] && (downloaded(queue[s.index]) || queue[s.index]);
-  if (s.count && t && (s.index !== index || s.id !== engine.s.id)) { index = s.index; showNow(t, t.source === 'local' ? t.quality : s.label || L('Carico…')); render(); }
+  if (s.count && t && (s.index !== index || s.id !== engine.s.id)) { index = s.index; showNow(t, t.source === 'local' ? t.quality : s.label || (s.playing ? L('Carico…') : t.quality)); render(); }
   if (t && t.source !== 'local' && s.label) $('badge').textContent = s.label;
   engine.take(s);
   if (s.error && s.error.n !== engine.lastError) {
@@ -442,14 +468,14 @@ function prefetch() {
   ahead = n.id;
   invoke('prepare', { id: n.id }).catch(() => {});
 }
-audio.addEventListener('timeupdate', () => {
-  prefetch();
-  $('cur').textContent = time(audio.currentTime);
-  $('dur').textContent = time(audio.duration || queue[index]?.duration);
-  $('player').style.setProperty('--p', (audio.duration ? (audio.currentTime / audio.duration) * 100 : 0) + '%');
-  if (!seeking) $('seek').value = audio.duration ? (audio.currentTime / audio.duration) * 1000 : 0;
+function progress() {
+  $('cur').textContent = time(here());
+  $('dur').textContent = time(len());
+  $('player').style.setProperty('--p', (len() ? (here() / len()) * 100 : 0) + '%');
+  if (!seeking) $('seek').value = len() ? (here() / len()) * 1000 : 0;
   fill($('seek'));
-});
+}
+audio.addEventListener('timeupdate', () => { prefetch(); progress(); });
 audio.addEventListener('error', async () => {
   if (!audio.getAttribute('src')) return;
   if (queue[index]?.source === 'youtube' && !downloaded(queue[index]) && !retried) { retried = true; return play(index, audio.currentTime); }
@@ -489,6 +515,7 @@ async function openArtist(name) {
     const local = library.filter(t => String(t.artist).split(/,\s*/).some(n => sameName(n, name)));
     artistTracks = [...info.tracks, ...local.filter(l => !info.tracks.some(t => same(t, l)))];
     render();
+    askLengths(info.tracks, info.lists); // YouTube nel profilo non le manda
   } catch (e) {
     if (view === 'artist' && artistName === name) { artistInfo = { error: String(e) }; render(); }
   }
@@ -553,6 +580,22 @@ function addToPlaylist(track) {
   $('actions').replaceChildren(select, h('button', { textContent: L('Annulla'), onclick: () => render() }));
   select.focus();
 }
+// senza durata la casella resta vuota finche' non si scopre
+const timeCell = t => { const c = h('span', { className: 'dim', textContent: t.duration ? time(t.duration) : '' }); if (!t.duration) c.dataset.len = t.id; return c; };
+/* Durate scoperte dopo ({ id: secondi }): nelle liste, nelle playlist salvate e nelle righe gia' disegnate. */
+function learn(found) {
+  let kept = false;
+  const put = t => t.source === 'youtube' && !t.duration && found[t.id] > 0 && (t.duration = found[t.id], true);
+  for (const l of [queue, results, artistTracks]) l.forEach(put);
+  for (const l of Object.values(settings.playlists)) for (const t of l) if (put(t)) kept = true;
+  for (const c of document.querySelectorAll('[data-len]')) if (found[c.dataset.len] > 0) { c.textContent = time(found[c.dataset.len]); delete c.dataset.len; }
+  Glass.dirty();
+  if (kept) save();
+}
+const askLengths = (tracks, lists = []) => {
+  const ids = [...new Set(tracks.filter(t => t.source === 'youtube' && !t.duration).map(t => t.id))];
+  if (ids.length) invoke('lengths', { lists, ids }).then(learn).catch(() => {});
+};
 function row(t, list, i) {
   const liked = favorites().some(f => same(f, t));
   const art = hd(artUrl(t), ui.layout === 'grid' ? 544 : 226);
@@ -564,7 +607,7 @@ function row(t, list, i) {
     h('div', { className: 'meta' }, h('div', { className: 'name', textContent: t.title }), h('div', { className: 'dim' }, ...artistLinks(t.artist))),
     h('div', { className: 'album dim', textContent: t.album }),
     h('span', { className: 'q', textContent: t.quality }),
-    h('span', { className: 'dim', textContent: time(t.duration) }),
+    timeCell(t),
     icon(liked ? '♥' : '♡', L('Preferito'), () => {
       settings.playlists.Preferiti = liked ? favorites().filter(f => !same(f, t)) : [...favorites(), t];
       save(); render();
@@ -797,6 +840,7 @@ function renderSettings() {
       line(L('Qualità YouTube'), select(settings.quality, [['max', L('Massima')], ['opus', L('Preferisci Opus')], ['aac', L('Preferisci AAC')], ['low', L('Risparmio dati')]], v => (settings.quality = v))),
       !PHONE && line('cookies.txt (Premium)', input('text', settings.cookies, v => (settings.cookies = v.trim()), { placeholder: L('percorso, facoltativo') })),
       check(L('Radio automatica'), 'autoRadio'),
+      check(L('Riprendi a suonare appena apro l’app'), 'autoResume'),
       check(L('Equalizzatore'), 'eqOn'),
       line('Preset', ...Object.entries(PRESETS).map(([n, g]) => h('button', { textContent: L(n), onclick: () => { ui.eq = [...g]; change(); renderSettings(); } }))),
       eq,
@@ -882,7 +926,7 @@ $('shuffle').onclick = () => { ui.shuffle = !ui.shuffle; applyUi(); save(); };
 $('repeat').onclick = () => { ui.repeat = { off: 'all', all: 'one', one: 'off' }[ui.repeat] || 'off'; applyUi(); save(); };
 $('volume').oninput = e => setVolume(+e.target.value);
 $('seek').oninput = () => (seeking = true);
-$('seek').onchange = e => { seeking = false; if (audio.duration) audio.currentTime = (e.target.value / 1000) * audio.duration; };
+$('seek').onchange = e => { seeking = false; if (len()) goTo((e.target.value / 1000) * len()); };
 $('collapse').onclick = e => { e.stopPropagation(); setFull(false); };
 $('like').onclick = e => { e.stopPropagation(); toggleLike(); };
 $('player').addEventListener('click', e => {
@@ -911,9 +955,13 @@ const start = async () => {
   if (!settings.playlists || typeof settings.playlists !== 'object') settings.playlists = {};
   if (!Array.isArray(settings.playlists.Preferiti)) settings.playlists.Preferiti = [];
   applyUi();
+  if (!engine) restore();
   go('library');
-  scan();
-  if (engine) { tune(); try { window.bibusEvent('state', JSON.parse(engine.n.state())); } catch {} } // magari stava gia' suonando
+  scan().then?.(() => { if (parked !== null && ui.autoResume && !audio.src) toggle(); });
+  if (!engine) { setInterval(() => { if (!audio.paused) keep(); }, 3000); for (const ev of ['pause', 'play', 'seeked']) audio.addEventListener(ev, keep); addEventListener('pagehide', keep); }
+  audio.addEventListener('loadedmetadata', () => { const t = queue[index]; if (t && !t.duration && audio.duration > 0) learn({ [t.id]: Math.round(audio.duration) }); });
+  setTimeout(() => askLengths(Object.values(settings.playlists).flat()), 5000); // brani salvati da un profilo quando la durata mancava
+  if (engine) { tune(); try { if (!JSON.parse(engine.n.state()).count) engine.n.resume(!!ui.autoResume); } catch {} try { window.bibusEvent('state', JSON.parse(engine.n.state())); } catch {} } // magari stava gia' suonando
   // si mostra solo quando font, sfondo e colori ci sono tutti
   const scene = /url\("?([^")]+)/.exec(getComputedStyle($('scene')).backgroundImage)?.[1], ready = [document.fonts?.ready];
   if (scene) { const i = new Image(); i.src = scene; ready.push(i.decode().catch(() => {})); }

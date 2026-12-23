@@ -111,12 +111,16 @@ object Engine {
             .build().apply { addListener(events) }
     }
 
+    /** Mentre suona si segna il punto ogni dieci secondi: se il sistema chiude l'app si riparte da li'. */
+    private val beat = object : Runnable { override fun run() { remember(); main.postDelayed(this, 10_000) } }
+
     private val events = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) { error = null; retried.clear(); radio() }
         override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
             if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) writeQueue()
         }
         override fun onPlaybackStateChanged(state: Int) { if (state == Player.STATE_READY) { failures = 0; error = null } }
+        override fun onIsPlayingChanged(isPlaying: Boolean) { remember(); main.removeCallbacks(beat); if (isPlaying) main.postDelayed(beat, 10_000) }
         override fun onEvents(p: Player, e: Player.Events) = push()
         override fun onPlayerError(e: PlaybackException) = failed(e)
     }
@@ -243,12 +247,37 @@ object Engine {
         remember()
     }
 
+    private val file = Any()
+    private var saved = 0
+    private var written = 0
+
     /** Ultima coda, per riprendere da auto, cuffie o notifica dopo un riavvio. */
     fun remember() {
         val p = made ?: return
         if (p.mediaItemCount == 0) return
         val s = JSONObject().put("queue", JSONArray(queueText)).put("index", p.currentMediaItemIndex).put("position", p.currentPosition).toString()
-        work.execute { try { File(app.filesDir, "coda.json").writeText(s) } catch (_: Throwable) {} }
+        val n = ++saved
+        work.execute {
+            synchronized(file) {
+                if (n < written) return@execute // ne e' gia' arrivata una piu' nuova
+                written = n
+                try { val t = File(app.filesDir, "coda.tmp"); t.writeText(s); t.renameTo(File(app.filesDir, "coda.json")) } catch (_: Throwable) {}
+            }
+        }
+    }
+    /** La pagina si apre e non suona niente: rimette l'ultima coda, ferma dov'era (o gia' in moto se l'utente lo vuole). */
+    fun resume(play: Boolean) = work.execute {
+        val r = remembered() ?: return@execute
+        main.post {
+            val p = player
+            if (p.mediaItemCount > 0) return@post
+            val long = r.first[r.second].optLong("duration") * 1000
+            val at = if (long > 0 && r.third > long - 4000) 0 else r.third
+            // da ferma non si prepara: niente rete e niente notifica finche' non si preme play
+            p.setMediaItems(r.first.map { item(it) }, r.second, at)
+            if (play) { p.prepare(); p.play() }
+            rev++; push()
+        }
     }
     fun remembered(): Triple<List<JSONObject>, Int, Long>? = try {
         val s = JSONObject(File(app.filesDir, "coda.json").readText())

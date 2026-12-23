@@ -15,4 +15,5 @@ def go(src, out, k, name):
     for r in f['name'].names:
         if r.nameID in (1,3,4,6,16): r.string=name if r.nameID!=6 else name.replace(' ','')
     f.flavor='woff2'; f.save(out)
-go('tin/package/files/tinos-latin-700-normal.woff2','angel.woff2',float(sys.argv[1]),'Bibus Angel')
+# python3 angel_font.py ORIGINE.woff2 USCITA.woff2 0.4   (Tinos Bold di @fontsource/tinos: latin, latin-ext, cyrillic, greek)
+go(sys.argv[1],sys.argv[2],float(sys.argv[3]),'Bibus Angel')

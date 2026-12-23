@@ -81,6 +81,7 @@ object BibusMedia {
         @JavascriptInterface fun load(queue: String, index: Int, at: Double, play: Boolean) = go { Engine.load(Core.list(JSONArray(queue)), index, at.toLong(), play) }
         @JavascriptInterface fun edit(queue: String, index: Int) = go { Engine.edit(Core.list(JSONArray(queue)), index) }
         @JavascriptInterface fun jump(index: Int) = go { Engine.jump(index) }
+        @JavascriptInterface fun resume(play: Boolean) = Engine.resume(play)
         @JavascriptInterface fun play() = go { Engine.start() }
         @JavascriptInterface fun pause() = go { Engine.player.pause() }
         @JavascriptInterface fun next() = go { Engine.player.seekToNext(); Engine.start() }

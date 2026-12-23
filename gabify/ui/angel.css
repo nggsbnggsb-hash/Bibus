@@ -1,6 +1,10 @@
 /* ===================== ANGEL =====================
    Bianco e nero bruciato, serif tirata in altezza, frange di colore, pixel che si staccano. Ogni sezione ha il suo angelo. */
 @font-face{font-family:"Bibus Angel";font-weight:400 800;src:url(fonts/bibus-angel.woff2)}
+/* lettere di altre lingue, caricate solo se servono */
+@font-face{font-family:"Bibus Angel";font-weight:400 800;src:url(fonts/bibus-angel-ext.woff2);unicode-range:U+0100-024F,U+0304,U+0308,U+1E00-1E9F}
+@font-face{font-family:"Bibus Angel";font-weight:400 800;src:url(fonts/bibus-angel-cir.woff2);unicode-range:U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:"Bibus Angel";font-weight:400 800;src:url(fonts/bibus-angel-gre.woff2);unicode-range:U+0370-03FF}
 @font-face{font-family:Tinos;font-weight:400;src:url(fonts/tinos-latin-400-normal.woff2)}
 @font-face{font-family:Tinos;font-weight:600 700;src:url(fonts/tinos-latin-700-normal.woff2)}
 [data-skin=angel]{--v:"";--scene:url(skins/angel-wide.webp);--rim:255,255,255;--veil:linear-gradient(rgba(0,0,0,.5),rgba(0,0,0,.66));
