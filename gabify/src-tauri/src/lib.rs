@@ -3,6 +3,7 @@ mod android;
 mod core;
 mod download;
 mod library;
+mod lyrics;
 mod server;
 mod sync;
 mod import;
@@ -54,6 +55,7 @@ pub struct App {
     fresh: Mutex<HashMap<String, (std::time::Instant, String)>>,
     report: Mutex<String>,
     downloads: PathBuf,
+    cache: PathBuf,
     sync: Mutex<sync::Sync>,
     import: Mutex<import::Import>,
 }
@@ -126,6 +128,11 @@ async fn artist(s: State<'_, Shared>, name: String) -> Result<youtube::Profile, 
 #[tauri::command]
 async fn prepare(s: State<'_, Shared>, id: String, again: Option<bool>) -> Result<String, String> {
     s.prepare(&id, again == Some(true)).await
+}
+
+#[tauri::command]
+async fn lyrics(s: State<'_, Shared>, track: Track) -> Result<lyrics::Lyrics, String> {
+    s.lyrics(track).await
 }
 
 /// Icona della finestra e della barra (su Android ci pensa il launcher, vedi BibusMedia.kt).
@@ -264,7 +271,7 @@ pub fn run() {
             app.manage(state);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![boot, save_settings, scan_library, search, radio, artist, search_artists, prepare, diagnose, download, set_icon, sync_host, sync_join, sync_status, sync_stop, import_read, import_start, import_news, import_stop, open_exportify])
+        .invoke_handler(tauri::generate_handler![boot, save_settings, scan_library, search, radio, artist, search_artists, prepare, diagnose, download, set_icon, sync_host, sync_join, sync_status, sync_stop, import_read, import_start, import_news, import_stop, open_exportify, lyrics])
         .run(tauri::generate_context!())
         .expect("errore nell'avvio di Bibus");
 }

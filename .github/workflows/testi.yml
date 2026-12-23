@@ -1,0 +1,28 @@
+name: testi
+
+# Quanti brani hanno il testo e con che precisione (solo conteggi), con [testi] nel messaggio del commit
+on:
+  workflow_dispatch:
+  push:
+
+permissions:
+  contents: read
+
+jobs:
+  prova:
+    if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[testi]') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults: { run: { working-directory: gabify/src-tauri, shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            gabify/src-tauri/target
+          key: importa-${{ hashFiles('gabify/src-tauri/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: importa-
+      - run: sudo apt-get update >/dev/null && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev >/dev/null
+      - run: BIBUS_ELENCO=$PWD/../tools/brani-prova.csv cargo test --release --lib testi_dal_vero -- --ignored --nocapture

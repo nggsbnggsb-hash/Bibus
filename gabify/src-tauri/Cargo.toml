@@ -23,6 +23,7 @@ rustypipe = { version = "0.11", default-features = false, features = ["rustls-tl
 lofty = "0.22"
 walkdir = "2"
 csv = "1"
+quick-xml = "0.42"
 base64 = "0.22"
 unicode-normalization = "0.1"
 zip = { version = "2", default-features = false, features = ["deflate"] }

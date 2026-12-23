@@ -48,7 +48,7 @@ pub fn start(dirs: Dirs) -> Result<Shared, String> {
         file,
         token: crate::random_token(),
         base: format!("http://{}", listener.local_addr().map_err(e)?),
-        rp: RustyPipe::builder().storage_dir(dirs.cache).build().map_err(|e| e.to_string())?,
+        rp: RustyPipe::builder().storage_dir(&dirs.cache).build().map_err(|e| e.to_string())?,
         http: reqwest::Client::builder()
             .connect_timeout(std::time::Duration::from_secs(10))
             .build()
@@ -57,6 +57,7 @@ pub fn start(dirs: Dirs) -> Result<Shared, String> {
         fresh: Mutex::default(),
         report: Mutex::default(),
         downloads: dirs.downloads,
+        cache: dirs.cache,
         sync: Mutex::default(),
         import: Mutex::default(),
     });
@@ -81,6 +82,7 @@ impl App {
             fresh: Mutex::default(),
             report: Mutex::default(),
             downloads: PathBuf::new(),
+            cache: PathBuf::new(),
             sync: Mutex::default(),
         import: Mutex::default(),
         }
