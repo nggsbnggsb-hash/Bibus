@@ -11,9 +11,9 @@ Music player in Rust (Tauri 2): file locali + YouTube Music, completamente perso
 ## Avvio su Windows
 Installa Rust (rustup.rs, con i Build Tools di Visual Studio) e `winget install yt-dlp`, poi `cargo run --release` in `src-tauri`.
 
-## Android (e installer pronti)
-Carica la cartella su un repository GitHub: l'azione `build` produce AppImage/deb, installer Windows e APK (debug, arm64),
-scaricabili dalla pagina della run. Su Android funzionano YouTube Music e i brani scaricati; gli altri file del telefono non ancora.
+## Android, orologio e file pronti
+L'azione `build` di GitHub compila tutto: APK per telefono e orologio, programma per Linux e per Windows. I file pronti sono nelle
+[release](https://github.com/nggsbnggsb-hash/gabify/releases/latest). Su Android funzionano YouTube Music e i brani scaricati; gli altri file del telefono non ancora.
 
 ## Qualità audio
 - File locali: inviati senza ricodifica (FLAC, WAV, AIFF, ALAC/M4A, MP3, Opus, OGG; i formati riproducibili dipendono dalla webview).
@@ -31,7 +31,7 @@ Tutto finisce in `settings.json` (il percorso è indicato in fondo a Personalizz
 
 ## Limiti noti
 - YouTube cambia spesso: se la riproduzione smette di funzionare aggiorna `yt-dlp`. Per l'audio si provano in ordine: client visionOS (come Metrolist), `yt-dlp` (solo desktop), `rustypipe`.
-- Niente riproduzione in background garantita su Android, testi o login YouTube.
+- Niente login YouTube.
 - Usare YouTube Music fuori dalle app ufficiali va contro i suoi termini di servizio: solo uso personale.
 
 ## Mascotte
