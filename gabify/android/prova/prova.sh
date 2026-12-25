@@ -42,7 +42,7 @@ echo "== chiusa di colpo e riaperta"; adb shell am force-stop $P; sleep 2; adb s
 tocca 236 580; sleep 6; foto 8b-ripresa; echo "dopo play:"; stato | head -2
 echo "== aggiornamento"; mkdir -p finto; cp prova.apk finto/Bibus-android.apk
 echo "{\"tag_name\":\"v99.0.0\",\"assets\":[{\"name\":\"Bibus-android.apk\",\"size\":$(stat -c%s prova.apk),\"digest\":\"sha256:$(sha256sum prova.apk | cut -d' ' -f1)\",\"browser_download_url\":\"http://10.0.2.2:8099/Bibus-android.apk\"}]}" > finto/latest.json
-(cd finto && python3 -m http.server 8099 >/dev/null 2>&1 &)
+python3 -m http.server 8099 --directory finto </dev/null >/dev/null 2>&1 & FINTO=$!; trap "kill $FINTO" EXIT
 quando() { adb shell dumpsys package $P | grep -m1 lastUpdateTime; }
 quando; adb shell appops set $P REQUEST_INSTALL_PACKAGES deny; tocca 271 640; sleep 3; foto Aa-versione
 tocca 105 93; sleep 9; foto Ab-permesso; adb shell dumpsys window | grep -m1 mCurrentFocus
