@@ -1,3 +1,7 @@
+## 12.5.1
+
+Linux: Bibus si aggiunge da solo al menu delle app e la finestra ha la sua icona, quella scelta in Personalizza.
+
 ## 12.5.0
 
 La prima release di Bibus.

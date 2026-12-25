@@ -6,6 +6,8 @@ mod library;
 mod lyrics;
 mod server;
 mod share;
+#[cfg(target_os = "linux")]
+mod menu;
 mod update;
 mod sync;
 mod import;
@@ -144,19 +146,26 @@ async fn lyrics(s: State<'_, Shared>, track: Track) -> Result<lyrics::Lyrics, St
     s.lyrics(track).await
 }
 
+#[cfg(desktop)]
+fn app_icon(name: &str) -> (&'static str, &'static [u8]) {
+    match name {
+        "chiara" => ("chiara", include_bytes!("../icons/app/chiara.png")),
+        "scura_wings" => ("scura_wings", include_bytes!("../icons/app/scura_wings.png")),
+        "chiara_wings" => ("chiara_wings", include_bytes!("../icons/app/chiara_wings.png")),
+        "ascii" => ("ascii", include_bytes!("../icons/app/ascii.png")),
+        _ => ("scura", include_bytes!("../icons/app/scura.png")),
+    }
+}
+
 /// Icona della finestra e della barra (su Android ci pensa il launcher, vedi BibusMedia.kt).
 #[tauri::command]
 fn set_icon(window: tauri::WebviewWindow, name: String) -> Result<(), String> {
     #[cfg(desktop)]
     {
-        let png: &[u8] = match name.as_str() {
-            "chiara" => include_bytes!("../icons/app/chiara.png"),
-            "scura_wings" => include_bytes!("../icons/app/scura_wings.png"),
-            "chiara_wings" => include_bytes!("../icons/app/chiara_wings.png"),
-            "ascii" => include_bytes!("../icons/app/ascii.png"),
-            _ => include_bytes!("../icons/app/scura.png"),
-        };
-        let icon = tauri::image::Image::from_bytes(png).map_err(|e| e.to_string())?;
+        let choice = app_icon(&name);
+        #[cfg(target_os = "linux")]
+        menu::icon(choice);
+        let icon = tauri::image::Image::from_bytes(choice.1).map_err(|e| e.to_string())?;
         window.set_icon(icon).map_err(|e| e.to_string())?;
     }
     #[cfg(mobile)]
@@ -321,6 +330,8 @@ fn random_token() -> String {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(target_os = "linux")]
+    menu::start(app_icon("scura"));
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {

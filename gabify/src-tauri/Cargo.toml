@@ -1,6 +1,6 @@
 [package]
 name = "bibus"
-version = "12.5.0"
+version = "12.5.1"
 edition = "2021"
 license = "GPL-3.0-only"
 
@@ -35,6 +35,10 @@ if-addrs = "0.13"
 qrcode = { version = "0.14", default-features = false }
 iroh = { version = "1.7.0", default-features = false, features = ["tls-ring"] }
 futures-util = { version = "0.3.34", default-features = false }
+
+# la stessa di Tauri: serve per il nome con cui la finestra si presenta al sistema
+[target.'cfg(target_os = "linux")'.dependencies]
+glib = "0.22"
 
 # rquickjs-sys non include i binding per Android: vanno generati in compilazione
 [target.'cfg(target_os = "android")'.dependencies]
