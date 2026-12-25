@@ -213,3 +213,34 @@ jobs:
           name: ${{ matrix.nome }}
           path: gabify/src-tauri/target/release/${{ matrix.file }}
           if-no-files-found: error
+
+  # un'etichetta vX.Y.Z pubblica la release, che Bibus trova da Personalizza
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [android, orologio, pc]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: pezzi }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          v="${GITHUB_REF_NAME#v}"
+          [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          grep -q "\"version\": \"$v\"" gabify/src-tauri/tauri.conf.json
+          grep -q "^version = \"$v\"" gabify/src-tauri/Cargo.toml
+          grep -q "versionName = \"$v\"" gabify/wear/app/build.gradle.kts
+          mkdir fuori
+          # senza la firma vera il file si chiamerebbe Bibus-prova.apk: qui ci si ferma
+          cp pezzi/bibus-android/Bibus.apk fuori/Bibus-android.apk
+          find pezzi/bibus-orologio -name '*.apk' ! -name '*prova*' -exec cp {} fuori/Bibus-orologio.apk \;
+          cp pezzi/bibus-linux/bibus fuori/Bibus-linux
+          cp pezzi/bibus-windows/bibus.exe fuori/Bibus-windows.exe
+          test "$(ls fuori | wc -l)" = 4
+          awk -v v="## $v" '$0==v{on=1;next} /^## /{on=0} on' gabify/NOVITA.md > note.md
+          grep -q '[^[:space:]]' note.md
+          gh release create "$GITHUB_REF_NAME" fuori/* --repo "$GITHUB_REPOSITORY" --verify-tag --latest --title "Bibus $v" --notes-file note.md

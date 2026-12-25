@@ -40,6 +40,16 @@ echo "== schermo spento"; adb shell input keyevent 26; sleep 14; stato | head -2
 adb shell cmd statusbar expand-notifications; sleep 2; foto 7-notifica-dopo; adb shell cmd statusbar collapse; echo "== indietro e chiusura"; adb shell input keyevent 3; sleep 4; stato | head -2
 echo "== chiusa di colpo e riaperta"; adb shell am force-stop $P; sleep 2; adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 14; foto 8a-riaperta; stato | head -2; adb shell run-as $P cat files/coda.json 2>/dev/null | grep -oE '"index":[0-9]+|"position":[0-9]+' | tr '\n' ' '; echo
 tocca 236 580; sleep 6; foto 8b-ripresa; echo "dopo play:"; stato | head -2
+echo "== aggiornamento"; mkdir -p finto; cp prova.apk finto/Bibus-android.apk
+echo "{\"tag_name\":\"v99.0.0\",\"assets\":[{\"name\":\"Bibus-android.apk\",\"size\":$(stat -c%s prova.apk),\"digest\":\"sha256:$(sha256sum prova.apk | cut -d' ' -f1)\",\"browser_download_url\":\"http://10.0.2.2:8099/Bibus-android.apk\"}]}" > finto/latest.json
+(cd finto && python3 -m http.server 8099 >/dev/null 2>&1 &)
+quando() { adb shell dumpsys package $P | grep -m1 lastUpdateTime; }
+quando; adb shell appops set $P REQUEST_INSTALL_PACKAGES deny; tocca 271 640; sleep 3; foto Aa-versione
+tocca 105 93; sleep 9; foto Ab-permesso; adb shell dumpsys window | grep -m1 mCurrentFocus
+adb shell appops set $P REQUEST_INSTALL_PACKAGES allow; adb shell input keyevent 4; sleep 3; foto Ac-pronta
+tocca 35 142; sleep 6; foto Ad-sistema; adb shell dumpsys window | grep -m1 mCurrentFocus
+testo "Update|Install|Aggiorna|Installa"; sleep 20; foto Ae-fatto; quando
+adb shell am force-stop $P; adb shell input keyevent 3; sleep 1; adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 14
 echo "== playlist condivisa"; tocca 179 640; sleep 2; foto 9a-playlist; tocca 60 165; sleep 2; foto 9b-entra
 tocca 110 280; sleep 2; C=$(printf '%012d' "${GITHUB_RUN_ID:-0}"); for k in 0 4 8; do adb shell input text "${C:$k:4}"; sleep 3; done; foto 9c-codice; adb shell input keyevent 66; sleep 5; foto 9d-cerco; sleep 30; foto 9e-entrato
 tocca 106 132; sleep 3; foto 9f-aggiorno; sleep 25; foto 9g-aggiornata

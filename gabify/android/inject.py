@@ -17,7 +17,7 @@ main.write_text((here / "MainActivity.kt.tpl").read_text().replace("__PACKAGE__"
 mf = gen / "AndroidManifest.xml"
 x = mf.read_text()
 perms = ""
-for p in ("FOREGROUND_SERVICE", "FOREGROUND_SERVICE_MEDIA_PLAYBACK", "POST_NOTIFICATIONS", "WAKE_LOCK", "ACCESS_LOCAL_NETWORK", "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS", "FOREGROUND_SERVICE_DATA_SYNC", "CAMERA"):
+for p in ("FOREGROUND_SERVICE", "FOREGROUND_SERVICE_MEDIA_PLAYBACK", "POST_NOTIFICATIONS", "WAKE_LOCK", "ACCESS_LOCAL_NETWORK", "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS", "FOREGROUND_SERVICE_DATA_SYNC", "CAMERA", "REQUEST_INSTALL_PACKAGES"):
     if p not in x:
         perms += f'    <uses-permission android:name="android.permission.{p}" />\n'
 x = x.replace('<uses-permission android:name="android.permission.INTERNET" />',
@@ -47,6 +47,8 @@ if "BibusMediaService" not in x:
     x = x.replace("</application>", svc + "    </application>", 1)
 mf.write_text(x)
 assert "BibusMediaService" in x and "FOREGROUND_SERVICE_MEDIA_PLAYBACK" in x
+# l'aggiornamento passa all'installazione di sistema da qui (BibusMedia.install)
+assert ".fileprovider" in x and "cache-path" in (gen / "res/xml/file_paths.xml").read_text(), "manca il FileProvider di Tauri"
 print("manifest ok")
 
 # l'orologio riconosce il telefono da questa parola

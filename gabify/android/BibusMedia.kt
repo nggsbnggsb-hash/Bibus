@@ -125,6 +125,21 @@ object BibusMedia {
             activity?.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", ctx.packageName, null)))
         }
 
+        /** Apre l'installazione di sistema. "allow": prima va dato a Bibus il permesso di installare app. */
+        @JavascriptInterface
+        fun install(path: String): String {
+            val pm = ctx.packageManager
+            if (!pm.canRequestPackageInstalls()) {
+                go { activity?.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.fromParts("package", ctx.packageName, null))) }
+                return "allow"
+            }
+            go {
+                val u = androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".fileprovider", java.io.File(path))
+                activity?.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW).setDataAndType(u, "application/vnd.android.package-archive").addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION))
+            }
+            return "ok"
+        }
+
         /** Con i testi aperti e la musica che va lo schermo resta acceso. */
         @JavascriptInterface
         fun awake(on: Boolean) = go {

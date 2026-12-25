@@ -1,6 +1,6 @@
 [package]
 name = "bibus"
-version = "11.0.0"
+version = "12.5.0"
 edition = "2021"
 
 [lib]
@@ -33,6 +33,7 @@ sha2 = "0.10"
 if-addrs = "0.13"
 qrcode = { version = "0.14", default-features = false }
 iroh = { version = "1.7.0", default-features = false, features = ["tls-ring"] }
+futures-util = { version = "0.3.34", default-features = false }
 
 # rquickjs-sys non include i binding per Android: vanno generati in compilazione
 [target.'cfg(target_os = "android")'.dependencies]

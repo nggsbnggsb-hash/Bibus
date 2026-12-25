@@ -57,6 +57,9 @@ const EN = {
   'Va bene anche il file “Scarica i tuoi dati” di Spotify, o il CSV di TuneMyMusic.': 'Spotify’s “Download your data” file or a TuneMyMusic CSV work too.',
   'Mostra QR e codice': 'Show QR and code',
   'Scansiona QR': 'Scan QR',
+  'Versione {0}': 'Version {0}', 'Cerca aggiornamenti': 'Check for updates', 'Controllo…': 'Checking…', 'Hai già l’ultima versione.': 'You already have the latest version.', 'Scarico la {0}: {1}%': 'Downloading {0}: {1}%',
+  'La {0} è pronta.': '{0} is ready.', 'La {0} è installata: riavvia per usarla.': '{0} is installed: restart to use it.', 'Installa': 'Install', 'Riavvia': 'Restart',
+  'Consenti a Bibus di installare app, poi torna qui e premi Installa.': 'Allow Bibus to install apps, then come back here and press Install.',
   'l’altra persona': 'the other person', '«{0}» è in pari con {1}.': '“{0}” is up to date with {1}.',
   'Trovati! Unisco le playlist…': 'Connected! Merging the playlists…', 'Mi collego…': 'Connecting…', 'Pronto. Aspetto l’altra persona…': 'Ready. Waiting for the other person…',
   'Cerco l’altra persona…': 'Looking for the other person…', 'Aspetto che anche {0} prema Aggiorna…': 'Waiting for {0} to press Update too…',
@@ -128,6 +131,10 @@ const EN = {
   'Non riesco a collegarmi a internet. Controlla la connessione e riprova.': 'Can’t reach the internet. Check your connection and try again.', 'Codice scaduto: creane uno nuovo.': 'Code expired: create a new one.',
   'Non trovo l’altra persona. Controllate il codice e che di là Bibus sia aperto con il codice a schermo.': 'Can’t find the other person. Check the code, and that their Bibus is open with the code on screen.',
   'L’altra persona non si è collegata. Dovete premere Aggiorna tutti e due, tenendo Bibus aperto.': 'The other person didn’t connect. You both need to press Update, keeping Bibus open.',
+  'Non riesco a raggiungere GitHub. Controlla la connessione.': 'Can’t reach GitHub. Check your connection.', 'GitHub chiede di aspettare un po’: riprova più tardi.': 'GitHub asks to wait a bit: try again later.',
+  'GitHub non risponde come dovrebbe.': 'GitHub isn’t answering as expected.', 'Nella nuova versione manca il file per questo dispositivo.': 'The new version has no file for this device.',
+  'Manca il codice di controllo del file: non lo installo.': 'The file has no checksum: not installing it.', 'Non riesco a salvare il file.': 'Can’t save the file.', 'Scaricamento interrotto: riprova.': 'Download interrupted: try again.',
+  'Il file scaricato è rovinato: riprova.': 'The downloaded file is damaged: try again.', 'Non posso scrivere nella cartella di Bibus: spostalo in una cartella tua e riprova.': 'Can’t write to Bibus’s folder: move it to a folder of yours and try again.',
   'Connessione interrotta: riprovate.': 'Connection lost: try again.', 'Aggiornate Bibus tutti e due.': 'Both of you need to update Bibus.', 'Il codice non è completo: sono 12 caratteri.': 'That code isn’t complete: it has 12 characters.',
 };
 const RUST = Object.keys(EN).slice(Object.keys(EN).indexOf('dimensione del brano sconosciuta'));

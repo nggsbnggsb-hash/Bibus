@@ -6,6 +6,7 @@ mod library;
 mod lyrics;
 mod server;
 mod share;
+mod update;
 mod sync;
 mod import;
 mod visionos;
@@ -59,6 +60,7 @@ pub struct App {
     cache: PathBuf,
     sync: Mutex<sync::Sync>,
     share: Mutex<share::Share>,
+    update: Mutex<update::Status>,
     import: Mutex<import::Import>,
 }
 pub type Shared = Arc<App>;
@@ -249,6 +251,30 @@ fn share_forget(s: State<Shared>, list: String) -> Result<(), String> {
 }
 
 #[tauri::command]
+fn version() -> &'static str {
+    update::VERSION
+}
+
+#[tauri::command]
+fn update_start(s: State<Shared>) {
+    update::start(s.inner().clone());
+}
+
+#[tauri::command]
+fn update_status(s: State<Shared>) -> update::Status {
+    s.update.lock().unwrap().clone()
+}
+
+/// Solo su PC, ad aggiornamento pronto: chiude e riapre con il programma nuovo.
+#[tauri::command]
+fn update_restart(app: tauri::AppHandle, s: State<Shared>) -> Result<(), String> {
+    let update::Status::Ready { path, .. } = s.update.lock().unwrap().clone() else { return Ok(()) };
+    std::process::Command::new(path).spawn().map_err(|e| e.to_string())?;
+    app.exit(0);
+    Ok(())
+}
+
+#[tauri::command]
 async fn import_read(s: State<'_, Shared>, files: Vec<(String, String)>) -> Result<Vec<import::Found>, String> {
     use base64::Engine;
     let files = files.into_iter().map(|(n, d)| Ok((n, base64::engine::general_purpose::STANDARD.decode(d).map_err(|e| e.to_string())?))).collect::<Result<_, String>>()?;
@@ -310,10 +336,11 @@ pub fn run() {
                 downloads,
                 music: paths.audio_dir().ok(),
             })?;
+            update::clean(&state);
             app.manage(state);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![boot, save_settings, scan_library, search, radio, artist, search_artists, prepare, diagnose, download, set_icon, sync_host, sync_join, sync_status, sync_stop, import_read, import_start, import_news, import_stop, open_exportify, lyrics, lengths, share_info, share_invite, share_join, share_update, share_status, share_stop, share_forget])
+        .invoke_handler(tauri::generate_handler![boot, save_settings, scan_library, search, radio, artist, search_artists, prepare, diagnose, download, set_icon, sync_host, sync_join, sync_status, sync_stop, import_read, import_start, import_news, import_stop, open_exportify, lyrics, lengths, share_info, share_invite, share_join, share_update, share_status, share_stop, share_forget, version, update_start, update_status, update_restart])
         .run(tauri::generate_context!())
         .expect("errore nell'avvio di Bibus");
 }

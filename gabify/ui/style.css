@@ -65,6 +65,15 @@ legend+*{clear:both}
 .syncscan p{margin:0;color:#fff;font-size:16px}
 .syncin{width:190px;text-transform:uppercase;font-family:ui-monospace,monospace}
 .syncin::placeholder{opacity:.5}
+.updbox{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;min-height:44px}
+.phone #actions:has(.updbox){width:100%;flex:1 0 100%}
+[data-skin=angel] .updbox{background:rgba(0,0,0,.78);padding:4px 6px 4px 12px}
+.phone[data-skin=angel] .updbox{width:100%}
+.updbox #updBtn{display:grid;place-items:center;width:40px;height:40px;min-height:0;padding:0;border-radius:50%}
+.updbox #updBtn svg{width:19px;height:19px}
+.updbox #updBtn.busy{opacity:.7}
+.updbox #updBtn.busy svg{animation:updSpin 1s linear infinite}
+@keyframes updSpin{to{transform:rotate(360deg)}}
 .sharebox{margin:0 0 16px;padding:16px 18px;background:var(--tint);border:1px solid var(--edge);border-radius:min(var(--radius),20px);grid-column:1/-1}
 .sharebox p{margin:0 0 10px}
 .sharebox .line+.syncbad{margin:12px 0 0}

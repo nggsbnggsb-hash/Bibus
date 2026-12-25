@@ -3,7 +3,7 @@ name: prova su emulatore
 on:
   workflow_dispatch:
   push:
-    branches: [v11, v12-angel, v12.1-testi, v12.2-testi-pc, v12.3-ripresa, v12.4-condivise]
+    branches: [v11, v12-angel, v12.1-testi, v12.2-testi-pc, v12.3-ripresa, v12.4-condivise, v12.5-aggiornamenti]
 
 permissions:
   contents: read
@@ -64,7 +64,8 @@ jobs:
       - run: cargo tauri android init --ci && cargo tauri icon src-tauri/icons/icon.png
       - run: BIBUS_PROVA=1 python3 android/inject.py
       - run: sed -i 's/manifestPlaceholders\["usesCleartextTraffic"\] = "false"/manifestPlaceholders["usesCleartextTraffic"] = "true"/g' src-tauri/gen/android/app/build.gradle.kts
-      - run: |
+      - env: { BIBUS_FONTE: 'http://10.0.2.2:8099' }
+        run: |
           for n in 1 2 3; do cargo tauri android build --apk --target x86_64 && break; [ $n = 3 ] && exit 1; sleep $((n * 60)); done
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
           keytool -genkeypair -storetype PKCS12 -keystore k -alias k -keyalg RSA -keysize 2048 -validity 9 -storepass provina -dname CN=prova
