@@ -204,6 +204,26 @@ mod tests {
         let _ = std::fs::remove_dir_all(d);
     }
 
+    /// Il caso vero di Windows: il programma da sostituire e' in funzione.
+    #[cfg(windows)]
+    #[test]
+    fn scambio_mentre_gira() {
+        let d = std::env::temp_dir().join(format!("bibus-updw-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let exe = d.join("bibus.exe");
+        std::fs::copy("C:/Windows/System32/ping.exe", &exe).unwrap();
+        let mut run = std::process::Command::new(&exe).args(["-n", "30", "127.0.0.1"]).stdout(std::process::Stdio::null()).spawn().unwrap();
+        std::thread::sleep(Duration::from_millis(500));
+        std::fs::write(d.join("scaricato"), "nuovo").unwrap();
+        swap(&d.join("scaricato"), &exe).unwrap();
+        assert!(run.try_wait().unwrap().is_none(), "il vecchio deve continuare a girare");
+        assert_eq!(std::fs::read_to_string(&exe).unwrap(), "nuovo");
+        let _ = run.kill();
+        let _ = run.wait();
+        std::fs::remove_file(old_name(&exe)).unwrap();
+        let _ = std::fs::remove_dir_all(d);
+    }
+
     #[tokio::test]
     async fn finto_github() {
         use axum::{routing::get, Router};

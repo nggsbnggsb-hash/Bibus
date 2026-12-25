@@ -208,6 +208,9 @@ jobs:
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
       - run: cargo build --release --locked --features tauri/custom-protocol
+      # con [windows] nel messaggio: l'aggiornamento su un Windows vero
+      - if: runner.os == 'Windows' && contains(github.event.head_commit.message, '[windows]')
+        run: "cargo test --lib --locked update::"
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.nome }}
