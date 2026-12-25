@@ -7,7 +7,7 @@ const Share = (() => {
   const LIVE = () => state?.state === 'waiting';
   const pretty = c => c.match(/.{1,4}/g).join('-');
   const who = p => p || L('l’altra persona');
-  const refresh = async () => { try { info = await invoke('share_info'); } catch { info = {}; } };
+  const refresh = async () => { try { info = await invoke('share_info') || {}; } catch { info = {}; } };
   const flush = () => { clearTimeout(saveTimer); return invoke('save_settings', { settings }); };
   const paint = () => { if (view === 'playlists') render(); };
 
