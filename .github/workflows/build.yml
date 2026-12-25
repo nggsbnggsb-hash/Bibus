@@ -208,8 +208,59 @@ jobs:
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
       - run: cargo build --release --locked --features tauri/custom-protocol
+      # con [windows] nel messaggio: l'aggiornamento su un Windows vero
+      - if: runner.os == 'Windows' && contains(github.event.head_commit.message, '[windows]')
+        run: "cargo test --lib --locked update::"
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.nome }}
           path: gabify/src-tauri/target/release/${{ matrix.file }}
           if-no-files-found: error
+
+  # un'etichetta vX.Y.Z pubblica la release, che Bibus trova da Personalizza
+  release:
+    # [release] nel messaggio: prova generale, tutto tranne la pubblicazione
+    if: startsWith(github.ref, 'refs/tags/v') || contains(github.event.head_commit.message, '[release]')
+    needs: [android, orologio, pc]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: pezzi }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          v="${GITHUB_REF_NAME#v}"
+          [ "$GITHUB_REF_TYPE" = tag ] || v=$(jq -r .version gabify/src-tauri/tauri.conf.json)
+          [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          grep -q "\"version\": \"$v\"" gabify/src-tauri/tauri.conf.json
+          grep -q "^version = \"$v\"" gabify/src-tauri/Cargo.toml
+          grep -q "versionName = \"$v\"" gabify/wear/app/build.gradle.kts
+          mkdir fuori
+          # senza la firma vera il file si chiamerebbe Bibus-prova.apk: qui ci si ferma
+          cp pezzi/bibus-android/Bibus.apk fuori/Bibus-android.apk
+          find pezzi/bibus-orologio -name '*.apk' ! -name '*prova*' -exec cp {} fuori/Bibus-orologio.apk \;
+          cp pezzi/bibus-linux/bibus fuori/Bibus-linux
+          cp pezzi/bibus-windows/bibus.exe fuori/Bibus-windows.exe
+          test "$(ls fuori | wc -l)" = 4
+          awk -v v="## $v" '$0==v{on=1;next} /^## /{on=0} on' gabify/NOVITA.md > note.md
+          grep -q '[^[:space:]]' note.md
+          printf '\n---\nProgrammato con Claude.\n' >> note.md
+          # sempre la stessa firma, altrimenti i telefoni rifiutano l'aggiornamento
+          firma=401f7a9d221c450186d563ad8099b4b8b3793148b337bfa3bc7d498b85deeabb
+          apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          for f in fuori/*.apk; do "$apksigner" verify --print-certs "$f" | grep -q "$firma"; done
+          ls -l fuori; cat note.md
+          if [ "$GITHUB_REF_TYPE" != tag ]; then echo "prova generale riuscita: $v"; exit 0; fi
+          export GH_REPO="$GITHUB_REPOSITORY"
+          # se l'etichetta nasce dalla pagina Releases la release c'e' gia', "pre-release"
+          # e vuota: diventa l'ultima (quella che Bibus vede) solo con i file dentro
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" fuori/* --clobber
+            gh release edit "$GITHUB_REF_NAME" --draft=false --prerelease=false --latest --title "Bibus $v" --notes-file note.md
+          else
+            gh release create "$GITHUB_REF_NAME" fuori/* --verify-tag --latest --title "Bibus $v" --notes-file note.md
+          fi

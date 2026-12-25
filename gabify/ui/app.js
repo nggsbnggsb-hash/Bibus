@@ -725,7 +725,7 @@ async function setIcon(k) {
 function renderSettings() {
   $('title').textContent = L('Personalizza');
   $('query').hidden = true;
-  $('actions').replaceChildren();
+  $('actions').replaceChildren(Update.box());
   const content = $('content');
   content.className = '';
   const line = (label, ...el) => h('div', { className: 'line' }, h('label', { textContent: label }), ...el);
