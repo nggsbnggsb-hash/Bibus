@@ -6,22 +6,28 @@ use sha2::{Digest, Sha256};
 use std::{path::{Path, PathBuf}, time::Duration};
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
-const REPO: &str = "nggsbnggsb-hash/gabify";
+/// La repo si chiamava "gabify": si prova il nome nuovo e poi il vecchio, cosi' il cambio non rompe niente.
+const REPOS: [&str; 2] = ["nggsbnggsb-hash/bibus", "nggsbnggsb-hash/gabify"];
 /// La build di prova legge da un finto GitHub sullo stesso computer.
 const FAKE: Option<&str> = option_env!("BIBUS_FONTE");
 const FILE: &str = if cfg!(target_os = "android") { "Bibus-android.apk" } else if cfg!(windows) { "Bibus-windows.exe" } else { "Bibus-linux" };
 const LIMIT: u64 = 300 << 20;
 
 struct Source {
-    api: String,
-    files: String,
+    /// si usa il primo che ha una release
+    api: Vec<String>,
+    /// i file devono venire da qui
+    files: Vec<String>,
 }
 
 impl Source {
     fn real() -> Self {
         match FAKE.filter(|f| !f.is_empty()) {
-            Some(f) => Source { api: format!("{f}/latest.json"), files: format!("{f}/") },
-            None => Source { api: format!("https://api.github.com/repos/{REPO}/releases/latest"), files: format!("https://github.com/{REPO}/releases/download/") },
+            Some(f) => Source { api: vec![format!("{f}/latest.json")], files: vec![format!("{f}/")] },
+            None => Source {
+                api: REPOS.map(|r| format!("https://api.github.com/repos/{r}/releases/latest")).into(),
+                files: REPOS.map(|r| format!("https://github.com/{r}/releases/download/")).into(),
+            },
         }
     }
 }
@@ -64,19 +70,23 @@ const OFFLINE: &str = "Non riesco a raggiungere GitHub. Controlla la connessione
 
 /// La versione piu' nuova di questa, se c'e'.
 async fn newer(http: &reqwest::Client, src: &Source, mine: &str) -> Result<Option<(String, Asset)>, String> {
-    let r = http.get(&src.api).header("User-Agent", "Bibus").header("Accept", "application/vnd.github+json").timeout(Duration::from_secs(20)).send().await.map_err(|_| OFFLINE)?;
-    match r.status().as_u16() {
-        200 => {}
-        404 => return Ok(None), // nessuna release pubblicata
-        403 | 429 => return Err("GitHub chiede di aspettare un po’: riprova più tardi.".into()),
-        n => return Err(format!("GitHub non risponde come dovrebbe. ({n})")),
+    let mut found = None;
+    for api in &src.api {
+        let r = http.get(api).header("User-Agent", "Bibus").header("Accept", "application/vnd.github+json").timeout(Duration::from_secs(20)).send().await.map_err(|_| OFFLINE)?;
+        match r.status().as_u16() {
+            200 => { found = Some(r); break; }
+            404 => {} // la repo non ha questo nome, o nessuna release
+            403 | 429 => return Err("GitHub chiede di aspettare un po’: riprova più tardi.".into()),
+            n => return Err(format!("GitHub non risponde come dovrebbe. ({n})")),
+        }
     }
+    let Some(r) = found else { return Ok(None) };
     let bad = "GitHub non risponde come dovrebbe.";
     let rel: Release = serde_json::from_str(&r.text().await.map_err(|_| OFFLINE)?).map_err(|_| bad)?;
     let new = number(&rel.tag_name).ok_or(bad)?;
     if Some(new) <= number(mine) { return Ok(None); }
     let a = rel.assets.into_iter().find(|a| a.name == FILE).ok_or("Nella nuova versione manca il file per questo dispositivo.")?;
-    if !a.browser_download_url.starts_with(&src.files) || a.size == 0 || a.size > LIMIT { return Err(bad.into()); }
+    if !src.files.iter().any(|f| a.browser_download_url.starts_with(f.as_str())) || a.size == 0 || a.size > LIMIT { return Err(bad.into()); }
     Ok(Some((new.map(|n| n.to_string()).join("."), a)))
 }
 
@@ -241,7 +251,7 @@ mod tests {
             .route("/old", get(move || async move { old })).route("/away", get(move || async move { away })).route("/broken", get(move || async move { broken }));
         tokio::spawn(async move { axum::serve(l, app).await.unwrap() });
         let http = reqwest::Client::new();
-        let src = |p: &str| Source { api: format!("{base}/{p}"), files: format!("{base}/") };
+        let src = |p: &str| Source { api: vec![format!("{base}/altronome"), format!("{base}/{p}")], files: vec!["https://prima.example/".into(), format!("{base}/")] };
         for p in ["same", "old", "niente"] { assert!(newer(&http, &src(p), VERSION).await.unwrap().is_none(), "{p}"); }
         assert!(newer(&http, &src("away"), VERSION).await.is_err());
         let to = std::env::temp_dir().join(format!("bibus-upd-f-{}", std::process::id()));

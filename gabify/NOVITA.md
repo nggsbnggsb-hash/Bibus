@@ -1,3 +1,7 @@
+## 12.5.2
+
+Prepara il cambio di nome della repo: da questa versione gli aggiornamenti funzionano anche quando si chiamerà “bibus”.
+
 ## 12.5.1
 
 Linux: Bibus si aggiunge da solo al menu delle app e la finestra ha la sua icona, quella scelta in Personalizza.
