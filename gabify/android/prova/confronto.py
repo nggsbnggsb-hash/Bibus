@@ -14,6 +14,7 @@ q = sys.argv[1]
 confronta("FLAC 16 bit, due brani di seguito", leggi(q + "/a.f32"), np.vstack([rif("brani/qa1.flac"), rif("brani/qa2.flac")]))
 confronta("FLAC 24 bit 96 kHz", leggi(q + "/b.f32"), rif("brani/qb.flac"))
 confronta("Opus 160k", leggi(q + "/c.f32"), rif("brani/qc.webm"))
+confronta("Opus scaricato da Bibus, con copertina", leggi(q + "/f.f32"), rif("brani/qf.opus"))
 confronta("AAC 256k", leggi(q + "/d.f32"), rif("brani/qd.m4a"))
 e, b = leggi(q + "/e.f32"), leggi(q + "/b.f32")
 def tono(x, f): n = 96000; t = np.arange(n) / 96000; return 20 * np.log10(abs((x[n:2 * n, 0] * np.exp(-2j * np.pi * f * t)).mean()))

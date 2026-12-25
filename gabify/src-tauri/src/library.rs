@@ -12,6 +12,29 @@ pub fn is_audio(p: &Path) -> bool {
         .is_some_and(|e| EXT.contains(&e.to_ascii_lowercase().as_str()))
 }
 
+/// Gli m4a di YouTube sono a pezzi e lofty conta solo il primo ("7kbps"): qui si sommano tutti.
+fn mp4_rate(path: &Path, ext: &str, seconds: f64) -> Option<u32> {
+    use std::io::{Read, Seek, SeekFrom};
+    if ext != "m4a" || seconds < 1.0 { return None; }
+    let mut f = std::fs::File::open(path).ok()?;
+    let len = f.metadata().ok()?.len();
+    let (mut at, mut audio) = (0u64, 0u64);
+    while at + 8 <= len {
+        f.seek(SeekFrom::Start(at)).ok()?;
+        let mut h = [0; 16];
+        f.read_exact(&mut h[..8]).ok()?;
+        let size = match u32::from_be_bytes(h[..4].try_into().ok()?) as u64 {
+            0 => len - at,
+            1 => { f.read_exact(&mut h[8..]).ok()?; u64::from_be_bytes(h[8..].try_into().ok()?) }
+            n => n,
+        };
+        if size < 8 { return None; }
+        if &h[4..8] == b"mdat" { audio += size - 8; }
+        at = at.checked_add(size)?;
+    }
+    (audio > 0).then_some((audio as f64 * 8.0 / seconds / 1000.0).round() as u32)
+}
+
 pub fn read_track(path: &Path) -> Track {
     let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
     let mut t = Track {
@@ -36,7 +59,7 @@ pub fn read_track(path: &Path) -> Track {
             if let (Some(bits), Some(rate)) = (p.bit_depth(), p.sample_rate()) {
                 quality = format!("{quality} {bits}bit/{}kHz", rate as f32 / 1000.0);
             }
-        } else if let Some(b) = p.audio_bitrate() {
+        } else if let Some(b) = mp4_rate(path, &ext, p.duration().as_secs_f64()).or(p.audio_bitrate()) {
             quality = format!("{quality} {b}kbps");
         }
     }
@@ -82,6 +105,24 @@ mod tests {
     fn filtra_estensioni() {
         assert!(is_audio(Path::new("a/b.FLAC")));
         assert!(!is_audio(Path::new("a/b.txt")));
+    }
+
+    #[test]
+    fn qualita_degli_m4a_a_pezzi() {
+        let f = std::env::temp_dir().join(format!("bibus-pezzi-{}.m4a", std::process::id()));
+        let r = std::process::Command::new("ffmpeg").args(["-y", "-loglevel", "error", "-f", "lavfi", "-i", "anoisesrc=d=60", "-c:a", "aac", "-b:a", "128k", "-movflags", "dash+frag_keyframe+empty_moov", "-frag_duration", "5000000"]).arg(&f).status();
+        if !r.is_ok_and(|s| s.success()) { return; }
+        // come quelli di YouTube: tanti pezzi, ma la durata intera e' scritta all'inizio
+        let mut d = std::fs::read(&f).unwrap();
+        let at = d.windows(4).position(|w| w == b"mdhd").unwrap() + 16;
+        let scale = u32::from_be_bytes(d[at..at + 4].try_into().unwrap());
+        d[at + 4..at + 8].copy_from_slice(&(scale * 60).to_be_bytes());
+        std::fs::write(&f, d).unwrap();
+        assert!(lofty::read_from_path(&f).unwrap().properties().audio_bitrate().unwrap() < 30, "lofty da solo sbaglia ancora?");
+        let q = read_track(&f).quality;
+        let rate: u32 = q.strip_prefix("M4A ").and_then(|q| q.strip_suffix("kbps")).unwrap().parse().unwrap();
+        std::fs::remove_file(&f).unwrap();
+        assert!((110..=145).contains(&rate), "{q}");
     }
 
     #[test]

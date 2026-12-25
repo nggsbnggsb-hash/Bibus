@@ -23,7 +23,7 @@ L'azione `build` di GitHub compila tutto: APK per telefono e orologio, programma
 
 ## Download
 Il pulsante ↓ salva il brano in `Musica/Bibus` (su Android nella cartella privata dell'app) senza ricodificarlo,
-con tag e copertina. Con `ffmpeg` installato si ottiene `.opus`, altrimenti `.m4a`.
+con tag e copertina. Di solito si ottiene `.opus`; `.m4a` se in Personalizza hai scelto AAC.
 
 ## Personalizzazione
 Temi, colori, font, dimensioni, posizione di menu e player, lista/griglia, scorciatoie, CSS libero, esporta/importa.

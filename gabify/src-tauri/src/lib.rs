@@ -8,6 +8,7 @@ mod server;
 mod share;
 #[cfg(target_os = "linux")]
 mod menu;
+mod remux;
 mod update;
 mod sync;
 mod import;
@@ -187,10 +188,16 @@ async fn download(s: State<'_, Shared>, track: Track) -> Result<Track, String> {
         (c.quality.clone(), c.cookies.clone())
     };
     let ffmpeg = download::ffmpeg_available().await;
-    // senza ffmpeg conviene l'AAC: l'm4a accetta tag e copertina così com'è
-    let quality = if !ffmpeg { "aac" } else if quality == "low" { "max" } else { quality.as_str() };
+    let quality = if quality == "low" { "max" } else { quality.as_str() };
     let stream = youtube::resolve(&s.rp, &s.http, &track.id, quality, &cookies).await?;
-    let saved = download::save(&s.http, &stream, &s.downloads, &track, ffmpeg).await?;
+    let saved = match download::save(&s.http, &stream, &s.downloads, &track, ffmpeg).await {
+        // di riserva l'AAC, che non va convertito
+        Err(_) if !ffmpeg && stream.label.starts_with("OPUS") => {
+            let stream = youtube::resolve(&s.rp, &s.http, &track.id, "aac", &cookies).await?;
+            download::save(&s.http, &stream, &s.downloads, &track, ffmpeg).await?
+        }
+        r => r?,
+    };
     let mut settings = s.settings.lock().unwrap();
     if !settings.folders.iter().any(|f| s.downloads.starts_with(f)) {
         settings.folders.push(s.downloads.clone());

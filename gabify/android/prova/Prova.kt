@@ -78,6 +78,7 @@ class Prova : BroadcastReceiver() {
         giro("b", piatto, "qb.flac")
         giro("c", piatto, "qc.webm")
         giro("d", piatto, "qd.m4a")
+        giro("f", piatto, "qf.opus")
         giro("e", """{"eqOn":true,"listen":false,"eq":[0,0,0,0,0,6,0,0,0,0]}""", "qb.flac")
         ui { Engine.options(org.json.JSONObject(piatto)) }
     }

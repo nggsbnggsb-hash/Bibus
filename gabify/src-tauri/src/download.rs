@@ -91,7 +91,7 @@ fn write_tags(path: &Path, t: &Track, cover: Option<Vec<u8>>) -> Result<(), loft
     tag.save_to_path(path, WriteOptions::default())
 }
 
-/// Trasforma il file grezzo in quello finale. Con ffmpeg cambia solo il contenitore (copia dei bit).
+/// Trasforma il file grezzo in quello finale, senza ricodificare: cambia solo il contenitore (copia dei bit).
 pub async fn finalize(
     part: &Path,
     dir: &Path,
@@ -100,11 +100,7 @@ pub async fn finalize(
     ffmpeg: bool,
     cover: Option<Vec<u8>>,
 ) -> Result<PathBuf, String> {
-    let ext = match (opus, ffmpeg) {
-        (true, true) => "opus",
-        (true, false) => "webm",
-        (false, _) => "m4a",
-    };
+    let ext = if opus { "opus" } else { "m4a" };
     let out = dir.join(format!("{}.{ext}", stem(t)));
     if ffmpeg {
         let tmp = dir.join(format!(".{}.tmp.{ext}", t.id));
@@ -119,6 +115,11 @@ pub async fn finalize(
         }
         std::fs::rename(&tmp, &out).map_err(|e| e.to_string())?;
         let _ = std::fs::remove_file(part);
+    } else if opus {
+        let tmp = dir.join(format!(".{}.tmp.{ext}", t.id));
+        let made = std::fs::read(part).ok().and_then(|d| crate::remux::opus(&d)).ok_or("Il brano ha un formato che non conosco.".to_string());
+        let _ = std::fs::remove_file(part);
+        std::fs::write(&tmp, made?).and_then(|_| std::fs::rename(&tmp, &out)).map_err(|e| { let _ = std::fs::remove_file(&tmp); e.to_string() })?;
     } else {
         std::fs::rename(part, &out).map_err(|e| e.to_string())?;
     }
@@ -144,6 +145,28 @@ pub async fn save(http: &reqwest::Client, stream: &Stream, dir: &Path, t: &Track
 mod tests {
     use super::*;
 
+    /// Un brano vero (Big Buck Bunny, licenza libera): stessi campioni prima e dopo, qualita' credibile.
+    #[tokio::test]
+    #[ignore]
+    async fn scaricato_dal_vero() {
+        let (rp, http) = (rustypipe::client::RustyPipe::builder().no_storage().build().unwrap(), reqwest::Client::new());
+        let dir = std::env::temp_dir().join(format!("bibus-vero-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let t = Track { id: "aqz-KE-bpKQ".into(), title: "Prova".into(), artist: "Io".into(), ..Default::default() };
+        for quality in ["max", "aac"] {
+            let s = crate::youtube::resolve(&rp, &http, &t.id, quality, "").await.unwrap();
+            let part = dir.join(".p");
+            fetch_to(&http, &s, &part).await.unwrap();
+            let sound = |f: &Path| String::from_utf8(std::process::Command::new("ffmpeg").args(["-v", "error", "-i"]).arg(f).args(["-map", "0:a", "-f", "md5", "-"]).output().unwrap().stdout).unwrap();
+            let before = sound(&part);
+            let lofty = lofty::read_from_path(&part).ok().and_then(|f| lofty::file::AudioFile::properties(&f).audio_bitrate());
+            let out = finalize(&part, &dir, &t, s.label.starts_with("OPUS"), false, None).await.unwrap();
+            let r = library::read_track(&out);
+            println!("DAL VERO {quality}: {} via {}, file {:?}, prima {lofty:?}, adesso {} {}s, uguale {}", s.label, s.source, out.extension().unwrap(), r.quality, r.duration, before == sound(&out) && before.len() > 10);
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
     #[tokio::test]
     async fn opus_con_tag_e_copertina() {
         if !has("ffmpeg").await {
@@ -153,18 +176,31 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let part = dir.join(".x.part");
         let made = std::process::Command::new("ffmpeg")
-            .args(["-y", "-loglevel", "error", "-f", "lavfi", "-i", "sine=duration=2", "-c:a", "libopus", "-f", "webm"])
+            .args(["-y", "-loglevel", "error", "-f", "lavfi", "-i", "anoisesrc=d=4:a=0.4", "-ac", "2", "-b:a", "128k", "-c:a", "libopus", "-f", "webm"])
             .arg(&part)
             .status()
             .unwrap();
         assert!(made.success());
         let t = Track { id: "abcdefghijk".into(), title: "A/B: prova".into(), artist: "Io".into(), ..Default::default() };
-        let out = finalize(&part, &dir, &t, true, true, Some(vec![0xFF, 0xD8, 0xFF, 0xE0, 0, 0])).await.unwrap();
-        let read = library::read_track(&out);
-        let has_cover = library::cover(&out).is_some();
+        let raw = std::fs::read(&part).unwrap();
+        let jpg = std::process::Command::new("ffmpeg").args(["-loglevel", "error", "-f", "lavfi", "-i", "testsrc=s=1200x1200", "-frames:v", "1", "-f", "mjpeg", "-"]).output().unwrap().stdout;
+        // con ffmpeg e senza (Android): stesso risultato
+        for ffmpeg in [true, false] {
+            std::fs::write(&part, &raw).unwrap();
+            let out = finalize(&part, &dir, &t, true, ffmpeg, Some(jpg.clone())).await.unwrap();
+            let read = library::read_track(&out);
+            assert!(out.to_string_lossy().ends_with("Io - A B  prova [abcdefghijk].opus") && !part.exists());
+            assert_eq!((read.title.as_str(), read.duration), ("A/B: prova", 4));
+            assert!(library::cover(&out).unwrap().1 == jpg);
+            let check = std::process::Command::new("ffmpeg").args(["-loglevel", "error", "-i"]).arg(&out).args(["-map", "0:a", "-f", "null", "-"]).output().unwrap();
+            assert!(check.status.success() && check.stderr.is_empty(), "{}", String::from_utf8_lossy(&check.stderr));
+        }
+        // rifa' il brano che la prova su emulatore fa suonare al motore di Android
+        if let Ok(to) = std::env::var("BIBUS_CAMPIONE") {
+            std::fs::write(&part, &raw).unwrap();
+            let t = Track { title: "Scaricato".into(), artist: "Zeta".into(), ..t.clone() };
+            std::fs::copy(finalize(&part, &dir, &t, true, false, Some(jpg)).await.unwrap(), to).unwrap();
+        }
         std::fs::remove_dir_all(&dir).unwrap();
-        assert!(out.to_string_lossy().ends_with("Io - A B  prova [abcdefghijk].opus"));
-        assert_eq!((read.title.as_str(), read.duration), ("A/B: prova", 2));
-        assert!(has_cover);
     }
 }

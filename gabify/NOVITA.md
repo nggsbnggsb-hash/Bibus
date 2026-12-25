@@ -1,3 +1,8 @@
+## 12.5.4
+
+- Android: i brani si scaricano in Opus, alla stessa qualità del PC (prima erano sempre in AAC).
+- La qualità dei file M4A scaricati è quella vera: prima poteva comparire “7kbps”.
+
 ## 12.5.3
 
 Corregge l’aggiornamento con ⟳ dopo il cambio di nome della repo.
