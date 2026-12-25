@@ -248,6 +248,7 @@ jobs:
           test "$(ls fuori | wc -l)" = 4
           awk -v v="## $v" '$0==v{on=1;next} /^## /{on=0} on' gabify/NOVITA.md > note.md
           grep -q '[^[:space:]]' note.md
+          printf '\n---\nProgrammato con Claude.\n' >> note.md
           # sempre la stessa firma, altrimenti i telefoni rifiutano l'aggiornamento
           firma=401f7a9d221c450186d563ad8099b4b8b3793148b337bfa3bc7d498b85deeabb
           apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
