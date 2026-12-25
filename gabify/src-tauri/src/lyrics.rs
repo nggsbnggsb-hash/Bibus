@@ -5,7 +5,7 @@ use quick_xml::events::{BytesStart, Event};
 use serde::{Deserialize, Serialize};
 use std::{path::Path, time::Duration};
 
-const AGENT: &str = "Bibus (https://github.com/nggsbnggsb-hash/gabify)";
+const AGENT: &str = "Bibus (https://github.com/nggsbnggsb-hash/bibus)";
 const WAIT: Duration = Duration::from_secs(9);
 
 /// Una parola, o una sillaba quando `s` (spazio dopo) e' falso.

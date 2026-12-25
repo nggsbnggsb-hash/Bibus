@@ -13,7 +13,7 @@ Installa Rust (rustup.rs, con i Build Tools di Visual Studio) e `winget install 
 
 ## Android, orologio e file pronti
 L'azione `build` di GitHub compila tutto: APK per telefono e orologio, programma per Linux e per Windows. I file pronti sono nelle
-[release](https://github.com/nggsbnggsb-hash/gabify/releases/latest). Su Android funzionano YouTube Music e i brani scaricati; gli altri file del telefono non ancora.
+[release](https://github.com/nggsbnggsb-hash/bibus/releases/latest). Su Android funzionano YouTube Music e i brani scaricati; gli altri file del telefono non ancora.
 
 ## Qualità audio
 - File locali: inviati senza ricodifica (FLAC, WAV, AIFF, ALAC/M4A, MP3, Opus, OGG; i formati riproducibili dipendono dalla webview).

@@ -24,7 +24,7 @@ I made it because I wanted good audio quality and an app I could change however 
 
 ## Download
 
-Get it from [Releases](https://github.com/nggsbnggsb-hash/gabify/releases/latest).
+Get it from [Releases](https://github.com/nggsbnggsb-hash/bibus/releases/latest).
 
 | | |
 |---|---|
