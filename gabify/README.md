@@ -33,8 +33,12 @@ Tutto finisce in `settings.json` (il percorso è indicato in fondo a Personalizz
 - YouTube cambia spesso: se la riproduzione smette di funzionare aggiorna `yt-dlp`. Per l'audio si provano in ordine: client visionOS (come Metrolist), `yt-dlp` (solo desktop), `rustypipe`.
 - Niente riproduzione in background garantita su Android, testi o login YouTube.
 - Usare YouTube Music fuori dalle app ufficiali va contro i suoi termini di servizio: solo uso personale.
-- `rustypipe` è GPL-3.0: se distribuisci l'app, usa la stessa licenza.
 
 ## Mascotte
 Gli occhi ai lati del nome sono la mascotte: cliccala per parlarle. Con *Vibing* il suo umore segue lo spettro del brano (`ui/buddy.js`).
 I testi dell'interfaccia sono in `ui/i18n.js` (italiano e inglese).
+
+## Licenza
+Copyright (C) 2026 Gabibbus. Il codice di Bibus è sotto [GPL-3.0](../LICENSE), come la libreria `rustypipe` che usa:
+puoi usarlo, studiarlo, modificarlo e ridistribuirlo, ma le versioni che distribuisci devono restare aperte con la stessa licenza. Nessuna garanzia.
+Le foto del tema Angel non sono coperte: i diritti restano dei loro autori.
