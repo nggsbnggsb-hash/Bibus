@@ -67,6 +67,7 @@ legend+*{clear:both}
 .syncin::placeholder{opacity:.5}
 .sharebox{margin:0 0 16px;padding:16px 18px;background:var(--tint);border:1px solid var(--edge);border-radius:min(var(--radius),20px);grid-column:1/-1}
 .sharebox p{margin:0 0 10px}
+.sharebox .line+.syncbad{margin:12px 0 0}
 [data-skin=angel] .sharebox{background:rgba(0,0,0,.86);border-color:rgba(255,255,255,.35)}
 .row .sharewith{display:block!important;flex:none;opacity:.75;font-size:.9em}
 .sharebox .line>input[type=text]{flex:1 1 170px;max-width:340px}

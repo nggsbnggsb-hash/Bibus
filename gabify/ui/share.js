@@ -69,7 +69,7 @@ const Share = (() => {
   const text = (t, cls = 'dim') => h('p', { className: cls, textContent: t });
   function nickField(next) {
     const i = h('input', { type: 'text', value: nick(), maxLength: 30, placeholder: L('Il tuo nome'), oninput: () => { ui.nick = i.value.trim(); save(); } });
-    i.setAttribute('aria-label', L('Il tuo nome')); i.onkeydown = e => { if (e.key === 'Enter') next(); };
+    i.dataset.keep = 'nick'; i.setAttribute('aria-label', L('Il tuo nome')); i.onkeydown = e => { if (e.key === 'Enter') next(); };
     return i;
   }
   const working = () => { const p = text('', 'sharenow'); p.setAttribute('role', 'status'); p.append(h('i'), h('span', { textContent: message() })); return p; };
@@ -87,7 +87,7 @@ const Share = (() => {
       if (LIVE() || starting) add(working(), line(cancel()));
       else {
         const c = h('input', { type: 'text', className: 'sharein', value: typed, placeholder: L('Incolla qui il codice o il messaggio'), autocomplete: 'off', spellcheck: false, oninput: () => { typed = c.value; } });
-        c.setAttribute('aria-label', L('Codice')); c.onkeydown = e => { if (e.key === 'Enter') enter(); };
+        c.dataset.keep = 'codice'; c.setAttribute('aria-label', L('Codice')); c.onkeydown = e => { if (e.key === 'Enter') enter(); };
         add(text(L('Entra nella playlist di un’altra persona: ne avrai una copia tua, che potrete aggiornare insieme.'), ''), line(nickField(enter)),
           line(c, h('button', { className: 'primary', textContent: L('Entra'), onclick: enter }), cancel(), native && navigator.mediaDevices && h('button', { textContent: L('Scansiona QR'), onclick: () => Sync.scan((t, d) => { trouble = t; denied = d; paint(); }) })),
           bad, denied && native?.appSettings && line(h('button', { textContent: L('Apri le autorizzazioni'), onclick: () => native.appSettings() })));

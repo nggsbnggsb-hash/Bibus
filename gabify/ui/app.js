@@ -630,7 +630,14 @@ function row(t, list, i) {
 
 const MOTTO = 'Everyone is a slave to something. At least you can listen to music freely now, and not be a slave to this.';
 const motto = () => h('p', { className: 'motto', lang: 'en', textContent: MOTTO });
+/* La lista si ridisegna anche da sola (per esempio quando cambia brano): chi sta scrivendo non deve perdere il cursore. */
 function render() {
+  const f = document.activeElement, k = f?.dataset?.keep, was = k && [f.value, f.selectionStart, f.selectionEnd];
+  redraw();
+  const now = k && !f.isConnected && document.querySelector(`[data-keep="${k}"]`);
+  if (now) { now.value = was[0]; now.focus({ preventScroll: true }); try { now.setSelectionRange(was[1], was[2]); } catch {} }
+}
+function redraw() {
   if (view === 'settings') return; // non ricostruire mentre si modifica
   const titles = { artist: artistName, library: L('Libreria'), search: L('Cerca'), favorites: L('Preferiti'), playlists: openList || 'Playlist', queue: L('Coda') };
   $('title').textContent = titles[view];
@@ -653,10 +660,11 @@ function render() {
       } }));
     else {
       const input = h('input', { type: 'text', placeholder: L('Nome nuova playlist') });
+      input.dataset.keep = 'nome-playlist';
       const create = () => {
         const n = input.value.trim();
         if (!n || n in settings.playlists || n === '__proto__') return toast(L('Nome vuoto o già usato.'));
-        settings.playlists[n] = []; save(); render();
+        settings.playlists[n] = []; input.value = ''; save(); render();
       };
       input.onkeydown = e => { if (e.key === 'Enter') create(); }; // con le graffe: restituire false annullerebbe il tasto
       actions.push(input, h('button', { textContent: L('Crea'), onclick: create }), Share.joinButton(), h('button', { textContent: L('Da Spotify'), title: L('Importa da Spotify'), onclick: Import.open }), h('button', { textContent: 'Sync', onclick: Sync.open }));
