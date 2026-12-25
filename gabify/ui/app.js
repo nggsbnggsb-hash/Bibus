@@ -646,8 +646,9 @@ function render() {
   if (view === 'playlists') {
     if (openList) actions.push(
       h('button', { textContent: L('← Tutte'), onclick: () => { openList = null; render(); } }),
+      ...Share.buttons(openList),
       h('button', { textContent: L('Elimina playlist'), onclick: e => {
-        if (e.target.dataset.sure) { delete settings.playlists[openList]; openList = null; save(); render(); }
+        if (e.target.dataset.sure) { Share.forget(openList); delete settings.playlists[openList]; openList = null; save(); render(); }
         else { e.target.dataset.sure = 1; e.target.textContent = L('Confermi?'); }
       } }));
     else {
@@ -658,7 +659,7 @@ function render() {
         settings.playlists[n] = []; save(); render();
       };
       input.onkeydown = e => { if (e.key === 'Enter') create(); }; // con le graffe: restituire false annullerebbe il tasto
-      actions.push(input, h('button', { textContent: L('Crea'), onclick: create }), h('button', { textContent: L('Da Spotify'), title: L('Importa da Spotify'), onclick: Import.open }), h('button', { textContent: 'Sync', onclick: Sync.open }));
+      actions.push(input, h('button', { textContent: L('Crea'), onclick: create }), Share.joinButton(), h('button', { textContent: L('Da Spotify'), title: L('Importa da Spotify'), onclick: Import.open }), h('button', { textContent: 'Sync', onclick: Sync.open }));
     }
   }
   if (view === 'favorites' || view === 'queue' || (view === 'playlists' && openList)) {
@@ -670,7 +671,7 @@ function render() {
   if (view === 'playlists' && !openList) {
     content.className = '';
     content.replaceChildren(...Object.entries(settings.playlists).filter(([n]) => n !== 'Preferiti').map(([n, l]) =>
-      h('div', { className: 'row', onclick: () => { openList = n; render(); } }, h('div', { className: 'meta', textContent: n }), h('span', { className: 'dim', textContent: L('{0} brani', l.length) }))));
+      h('div', { className: 'row', onclick: () => { openList = n; render(); } }, h('div', { className: 'meta', textContent: n }), Share.badge(n) && h('span', { className: 'sharewith', textContent: Share.badge(n) }), h('span', { className: 'dim', textContent: L('{0} brani', l.length) }))));
   } else {
     const list = visible();
     content.className = ui.layout === 'grid' ? 'grid' : '';
@@ -681,6 +682,7 @@ function render() {
     content.append(h('div', { className: 'empty', textContent: view === 'library' && PHONE ? L('Nessun brano scaricato. Cerca una canzone e tocca la freccia per averla qui.') : view === 'library' ? L('Nessun brano. Aggiungi una cartella con la tua musica.') : view === 'search' ? L('Cerca un brano.') : L('Qui non c’è ancora nulla.') }));
     if (['library', 'favorites', 'queue'].includes(view)) content.lastChild.dataset.angel = ''; // nelle altre la frase e' gia' nell'immagine
   }
+  if (view === 'playlists') { const b = Share.top(); if (b) content.prepend(b); }
   if (view === 'library') content.append(motto());
   content.scrollTop = scroll;
   Glass.dirty();
@@ -956,6 +958,7 @@ const start = async () => {
   if (!Array.isArray(settings.playlists.Preferiti)) settings.playlists.Preferiti = [];
   applyUi();
   if (!engine) restore();
+  Share.load();
   go('library');
   scan().then?.(() => { if (parked !== null && ui.autoResume && !audio.src) toggle(); });
   if (!engine) { setInterval(() => { if (!audio.paused) keep(); }, 3000); for (const ev of ['pause', 'play', 'seeked']) audio.addEventListener(ev, keep); addEventListener('pagehide', keep); }

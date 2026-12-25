@@ -40,5 +40,8 @@ echo "== schermo spento"; adb shell input keyevent 26; sleep 14; stato | head -2
 adb shell cmd statusbar expand-notifications; sleep 2; foto 7-notifica-dopo; adb shell cmd statusbar collapse; echo "== indietro e chiusura"; adb shell input keyevent 3; sleep 4; stato | head -2
 echo "== chiusa di colpo e riaperta"; adb shell am force-stop $P; sleep 2; adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 14; foto 8a-riaperta; stato | head -2; adb shell run-as $P cat files/coda.json 2>/dev/null | grep -oE '"index":[0-9]+|"position":[0-9]+' | tr '\n' ' '; echo
 tocca 236 580; sleep 6; foto 8b-ripresa; echo "dopo play:"; stato | head -2
+echo "== playlist condivisa"; tocca 179 640; sleep 2; foto 9a-playlist; tocca 60 165; sleep 2; foto 9b-entra
+tocca 110 280; sleep 2; adb shell input text "$(printf '%012d' "${GITHUB_RUN_ID:-0}")"; sleep 1; foto 9c-codice; adb shell input keyevent 66; sleep 5; foto 9d-cerco; sleep 30; foto 9e-entrato
+tocca 170 132; sleep 4; foto 9f-aggiorno; sleep 25; foto 9g-aggiornata
 adb logcat -d > $O/tutto.txt; echo "== copertine"; grep -iE "BibusArt|BitmapLoad|Failed to load bitmap|NotificationProvider|decodeStream" $O/tutto.txt | head; echo "== errori"; grep -vE "D AndroidRuntime|I AndroidRuntime" $O/tutto.txt | grep -E "FATAL|AndroidRuntime|panicked|F DEBUG|F libc|Fatal signal|ExoPlayerImplInternal|AudioTrack.*(rror|fail)|am_kill|Killing.*bibus|Bibus   :|UnsatisfiedLink|ANR in $P" | cut -c1-260 | head -60
 adb shell pidof $P >/dev/null && echo "processo vivo" || echo "PROCESSO MORTO"

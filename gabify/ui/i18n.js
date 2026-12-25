@@ -57,6 +57,16 @@ const EN = {
   'Va bene anche il file “Scarica i tuoi dati” di Spotify, o il CSV di TuneMyMusic.': 'Spotify’s “Download your data” file or a TuneMyMusic CSV work too.',
   'Mostra QR e codice': 'Show QR and code',
   'Scansiona QR': 'Scan QR',
+  'l’altra persona': 'the other person', '«{0}» è in pari con {1}.': '“{0}” is up to date with {1}.',
+  'Trovati! Unisco le playlist…': 'Connected! Merging the playlists…', 'Mi collego…': 'Connecting…', 'Pronto. Aspetto l’altra persona…': 'Ready. Waiting for the other person…',
+  'Cerco l’altra persona…': 'Looking for the other person…', 'Aspetto che anche {0} prema Aggiorna…': 'Waiting for {0} to press Update too…',
+  'Il tuo nome': 'Your name', 'Ti condivido la playlist «{0}» su Bibus. Aprilo, vai in Playlist, premi “Entra con un codice” e incolla questo messaggio: {1}': 'I’m sharing the playlist “{0}” with you on Bibus. Open it, go to Playlist, press “Join with a code” and paste this message: {1}',
+  'Copiato: incollalo in un messaggio all’altra persona.': 'Copied: paste it in a message to the other person.', 'Incolla qui il codice o il messaggio': 'Paste the code or the message here', 'Codice': 'Code',
+  'Entra nella playlist di un’altra persona: ne avrai una copia tua, che potrete aggiornare insieme.': 'Join someone else’s playlist: you get your own copy, and you can update it together.', 'Entra': 'Join',
+  'Come ti chiami? Lo vede solo la persona che inviti.': 'What’s your name? Only the person you invite sees it.', 'Continua': 'Continue',
+  'Manda il codice all’altra persona e tieni Bibus aperto. Vale 15 minuti.': 'Send the code to the other person and keep Bibus open. It lasts 15 minutes.', 'Manda il codice': 'Send the code', 'Copia il messaggio': 'Copy the message', 'Nuovo codice': 'New code',
+  'In comune con {0}, aggiornata {1}.': 'Shared with {0}, updated {1}.', 'Smetti': 'Stop', 'Smetti di condividere': 'Stop sharing', 'Non più condivisa. La playlist resta a tutti e due.': 'No longer shared. You both keep the playlist.',
+  'Aggiorna con {0}': 'Update with {0}', 'Aggiorna': 'Update', 'Nuovo invito': 'New invite', 'Condividi': 'Share', 'Condividi con un’altra persona': 'Share with someone else', 'Entra con un codice': 'Join with a code', 'con {0}': 'with {0}',
   'Testo della canzone': 'Lyrics',
   'Testo da {0}': 'Lyrics from {0}',
   'Riprova': 'Try again',
@@ -114,6 +124,11 @@ const EN = {
   'Connessione interrotta.': 'Connection lost.',
   'Risposta non valida.': 'Invalid response.',
   'Aggiorna Bibus su entrambi i dispositivi.': 'Update Bibus on both devices.',
+  'Questa playlist non è condivisa.': 'This playlist isn’t shared.', 'Questa playlist non c’è più.': 'This playlist is gone.', 'Non riesco ad aprire la connessione.': 'Can’t open the connection.',
+  'Non riesco a collegarmi a internet. Controlla la connessione e riprova.': 'Can’t reach the internet. Check your connection and try again.', 'Codice scaduto: creane uno nuovo.': 'Code expired: create a new one.',
+  'Non trovo l’altra persona. Controllate il codice e che di là Bibus sia aperto con il codice a schermo.': 'Can’t find the other person. Check the code, and that their Bibus is open with the code on screen.',
+  'L’altra persona non si è collegata. Dovete premere Aggiorna tutti e due, tenendo Bibus aperto.': 'The other person didn’t connect. You both need to press Update, keeping Bibus open.',
+  'Connessione interrotta: riprovate.': 'Connection lost: try again.', 'Aggiornate Bibus tutti e due.': 'Both of you need to update Bibus.', 'Il codice non è completo: sono 12 caratteri.': 'That code isn’t complete: it has 12 characters.',
 };
 const RUST = Object.keys(EN).slice(Object.keys(EN).indexOf('dimensione del brano sconosciuta'));
 let lang = /^it/i.test(navigator.language) ? 'it' : 'en';

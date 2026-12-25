@@ -56,7 +56,7 @@ const Sync = (() => {
   /* Scanner: fotocamera nella pagina (il permesso lo chiede Android alla prima apertura), lettura con jsQR sul telefono. */
   let eye = null; // { stream, node } mentre la fotocamera e' aperta
   const decoder = () => window.jsQR ? Promise.resolve() : new Promise((ok, no) => document.head.append(h('script', { src: 'jsqr.js', onload: ok, onerror: () => no(Error('jsqr')) })));
-  async function scan() {
+  async function scan(tell) {
     if (eye || busy) return;
     trouble = ''; denied = false; draw();
     const video = h('video', { muted: true, playsInline: true, autoplay: true }), hint = h('p', { textContent: L('Inquadra il QR mostrato dall’altro dispositivo.') });
@@ -74,6 +74,7 @@ const Sync = (() => {
       close();
       denied = e?.name === 'NotAllowedError';
       trouble = denied ? L('Bibus non può usare la fotocamera. Consentila nelle autorizzazioni dell’app e riprova.') : L('La fotocamera non si apre ({0}): scrivi il codice a mano.', e?.name || e);
+      if (tell) { tell(trouble, denied); trouble = ''; denied = false; }
       return draw();
     }
     const c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true }), N = c.width = c.height = 560;
@@ -85,8 +86,9 @@ const Sync = (() => {
         const q = Math.min(video.videoWidth, video.videoHeight) * [1, .7, .45][turn++ % 3];
         x.drawImage(video, (video.videoWidth - q) / 2, (video.videoHeight - q) / 2, q, q, 0, 0, N, N);
         const r = jsQR(x.getImageData(0, 0, N, N).data, N, N, { inversionAttempts: 'dontInvert' });
-        const m = r?.data && /^BIBUS:([0-9A-Z]{8,12})$/.exec(r.data.trim().toUpperCase());
-        if (m) { close(); typed = m[1].match(/.{1,4}/g).join('-'); return join(); }
+        const m = r?.data && /^BIBUS([:+])([0-9A-Z]{8,12})$/.exec(r.data.trim().toUpperCase());
+        if (m?.[1] === '+') { close(); return Share.take(m[2]); } // l'invito a una playlist
+        if (m) { close(); typed = m[2].match(/.{1,4}/g).join('-'); if (tell) api.open(); return join(); }
         if (r?.data) hint.textContent = L('Questo QR non è di Bibus.');
       }
       setTimeout(look, 60);
@@ -103,8 +105,8 @@ const Sync = (() => {
   document.addEventListener('visibilitychange', () => { if (document.hidden && eye?.stream) close(); });
 
   // sempre nero su bianco, con il suo margine: cosi' si legge con qualsiasi tema
-  function picture() {
-    const n = qr.length, d = qr.map((r, y) => [...r].map((c, x) => c === '1' ? `M${x + 4} ${y + 4}h1v1h-1z` : '').join('')).join('');
+  function picture(rows = qr) {
+    const n = rows.length, d = rows.map((r, y) => [...r].map((c, x) => c === '1' ? `M${x + 4} ${y + 4}h1v1h-1z` : '').join('')).join('');
     return h('div', { className: 'syncqr', innerHTML: `<svg viewBox="0 0 ${n + 8} ${n + 8}" role="img" aria-label="QR" shape-rendering="crispEdges"><path d="${d}"/></svg>` });
   }
   function stop() { code = ''; clearTimeout(timer); invoke('sync_stop').catch(() => {}); draw(); }
@@ -125,17 +127,19 @@ const Sync = (() => {
     box.onkeydown = e => { if (e.key === 'Enter') join(); }; // con le graffe: restituire false annullerebbe ogni altro tasto
     node.replaceChildren(...[
       say(L('Unisce preferiti, playlist e temi salvati con un altro dispositivo. Servono Bibus aperto su entrambi e la stessa rete Wi-Fi.')),
-      h('div', { className: 'line' }, h('button', { className: 'primary', textContent: L('Mostra QR e codice'), onclick: show, disabled: busy }), native && navigator.mediaDevices && h('button', { textContent: L('Scansiona QR'), onclick: scan, disabled: busy })),
+      h('div', { className: 'line' }, h('button', { className: 'primary', textContent: L('Mostra QR e codice'), onclick: show, disabled: busy }), native && navigator.mediaDevices && h('button', { textContent: L('Scansiona QR'), onclick: () => scan(), disabled: busy })),
       h('div', { className: 'line' }, box, h('button', { textContent: busy ? L('Un attimo…') : L('Usa il codice'), onclick: join, disabled: busy })),
       trouble && h('p', { className: 'syncbad', role: 'alert', textContent: trouble }),
       denied && native.appSettings && h('div', { className: 'line' }, h('button', { textContent: L('Apri le autorizzazioni'), onclick: () => native.appSettings() })),
       result ? say(summary(result), '') : was && say(L('Ultima volta: con {0}, {1}.', was.peer, new Date(was.at).toLocaleString(lang, { dateStyle: 'medium', timeStyle: 'short' }))),
     ].filter(Boolean));
   }
-  return {
+  const api = {
+    scan, picture,
     box() { node = h('div', { id: 'syncbox' }); draw(); return node; },
     scanning: () => !!eye, closeScan: close,
     lan(ok) { asked?.(ok === true); },
     open() { go('settings'); const c = $('content'), f = $('syncbox')?.closest('fieldset'); if (f) c.scrollTop += f.getBoundingClientRect().top - c.getBoundingClientRect().top - 8; },
   };
+  return api;
 })();

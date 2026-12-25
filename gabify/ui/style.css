@@ -65,6 +65,25 @@ legend+*{clear:both}
 .syncscan p{margin:0;color:#fff;font-size:16px}
 .syncin{width:190px;text-transform:uppercase;font-family:ui-monospace,monospace}
 .syncin::placeholder{opacity:.5}
+.sharebox{margin:0 0 16px;padding:16px 18px;background:var(--tint);border:1px solid var(--edge);border-radius:min(var(--radius),20px);grid-column:1/-1}
+.sharebox p{margin:0 0 10px}
+[data-skin=angel] .sharebox{background:rgba(0,0,0,.86);border-color:rgba(255,255,255,.35)}
+.row .sharewith{display:block!important;flex:none;opacity:.75;font-size:.9em}
+.sharebox .line>input[type=text]{flex:1 1 170px;max-width:340px}
+.phone .shareway{justify-content:center;text-align:center}
+.phone .shareway .line{justify-content:center}
+.sharebox .line{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0;align-items:center}
+.sharebox input{min-width:0}
+.sharebox .line>input.sharein{flex:1 1 260px;max-width:none}
+.shareway{display:flex;flex-wrap:wrap;gap:6px 26px;align-items:center}
+.shareway .syncqr{width:min(190px,52vw)}
+.shareway .synccode{font-size:clamp(22px,6.6vw,34px);white-space:nowrap}
+.sharenow{display:flex;gap:10px;align-items:center;font-weight:600}
+.sharebox .shareway+.sharenow{margin:14px 0 0}
+.sharenow i{flex:none;width:10px;height:10px;border-radius:50%;background:var(--accent);animation:shareWait 1s ease-in-out infinite alternate}
+@keyframes shareWait{from{opacity:.25;scale:.7}to{opacity:1;scale:1}}
+.sharebox.slim{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:8px 8px 8px 16px}
+.sharebox.slim p{margin:0}
 .syncbad{font-weight:600}
 .impsteps{margin:4px 0 10px 20px;line-height:1.55}
 .implist{max-height:46vh;overflow:auto;margin:8px 0}
