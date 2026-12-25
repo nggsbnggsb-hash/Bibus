@@ -68,6 +68,11 @@ fn number(v: &str) -> Option<[u32; 3]> {
 
 const OFFLINE: &str = "Non riesco a raggiungere GitHub. Controlla la connessione.";
 
+/// Per GitHub "Bibus" e "bibus" sono la stessa repo.
+fn begins(url: &str, with: &str) -> bool {
+    url.get(..with.len()).is_some_and(|u| u.eq_ignore_ascii_case(with))
+}
+
 /// La versione piu' nuova di questa, se c'e'.
 async fn newer(http: &reqwest::Client, src: &Source, mine: &str) -> Result<Option<(String, Asset)>, String> {
     let mut found = None;
@@ -86,7 +91,7 @@ async fn newer(http: &reqwest::Client, src: &Source, mine: &str) -> Result<Optio
     let new = number(&rel.tag_name).ok_or(bad)?;
     if Some(new) <= number(mine) { return Ok(None); }
     let a = rel.assets.into_iter().find(|a| a.name == FILE).ok_or("Nella nuova versione manca il file per questo dispositivo.")?;
-    if !src.files.iter().any(|f| a.browser_download_url.starts_with(f.as_str())) || a.size == 0 || a.size > LIMIT { return Err(bad.into()); }
+    if !src.files.iter().any(|f| begins(&a.browser_download_url, f)) || a.size == 0 || a.size > LIMIT { return Err(bad.into()); }
     Ok(Some((new.map(|n| n.to_string()).join("."), a)))
 }
 
@@ -195,6 +200,9 @@ mod tests {
         assert!(number("v12.10.0") > number("12.9.3") && number("12.5.0") == number("v12.5.0"));
         assert!(number("12.5").is_none() && number("12.5.0-beta").is_none() && number("boh").is_none());
         assert!(number(VERSION).is_some());
+        let ok = |u: &str| Source::real().files.iter().any(|f| begins(u, f));
+        assert!(FAKE.is_some() || ok("https://github.com/nggsbnggsb-hash/Bibus/releases/download/v1.0.0/x") && ok("https://github.com/nggsbnggsb-hash/gabify/releases/download/v1.0.0/x"));
+        assert!(!ok("https://github.com/altri/bibus/releases/download/v1.0.0/x") && !ok("https://github.com/"));
     }
 
     #[test]

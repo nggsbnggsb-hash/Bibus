@@ -1,3 +1,7 @@
+## 12.5.3
+
+Corregge l’aggiornamento con ⟳ dopo il cambio di nome della repo.
+
 ## 12.5.2
 
 Prepara il cambio di nome della repo: da questa versione gli aggiornamenti funzionano anche quando si chiamerà “bibus”.

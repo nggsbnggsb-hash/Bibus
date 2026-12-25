@@ -11,8 +11,8 @@ android {
         applicationId = "com.gabibbus.bibus"
         minSdk = 30
         targetSdk = 36
-        versionCode = 12005201
-        versionName = "12.5.2"
+        versionCode = 12005301
+        versionName = "12.5.3"
     }
     buildTypes {
         release {
