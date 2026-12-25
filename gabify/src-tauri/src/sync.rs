@@ -126,16 +126,16 @@ async fn answer(l: &Option<TcpListener>) -> TcpStream {
 
 /// Quello che ha senso anche altrove: i brani di YouTube. I file locali senza ID restano dove sono.
 #[derive(Serialize, Deserialize, Default, Clone, Debug, PartialEq)]
-struct Data {
-    lists: BTreeMap<String, Vec<Value>>,
-    themes: BTreeMap<String, Value>,
+pub(crate) struct Data {
+    pub lists: BTreeMap<String, Vec<Value>>,
+    pub themes: BTreeMap<String, Value>,
 }
 
 /// Com'erano le cose dopo l'ultima volta con quel dispositivo: serve a distinguere "aggiunto qui" da "tolto la'".
 #[derive(Serialize, Deserialize, Default, Clone)]
-struct Base {
-    lists: BTreeMap<String, Vec<String>>,
-    themes: BTreeMap<String, Value>,
+pub(crate) struct Base {
+    pub lists: BTreeMap<String, Vec<String>>,
+    pub themes: BTreeMap<String, Value>,
 }
 
 #[derive(Serialize, Deserialize, Default, Clone, Debug, PartialEq)]
@@ -148,13 +148,13 @@ pub struct Outcome {
 }
 
 /// L'ID YouTube di un brano, anche se scaricato: il nome del file finisce con `[id]`.
-fn key(t: &Value) -> Option<String> {
+pub(crate) fn key(t: &Value) -> Option<String> {
     let id = t["id"].as_str()?;
     let id = if t["source"] == "youtube" { id } else { id.rsplit_once('[')?.1.split_once(']')?.0 };
     valid_id(id).then(|| id.to_string())
 }
 
-fn portable(t: &Value) -> Option<Value> {
+pub(crate) fn portable(t: &Value) -> Option<Value> {
     let id = key(t)?;
     let text = |k: &str| t[k].as_str().unwrap_or_default().chars().take(400).collect::<String>();
     let cover = match text("cover") {
@@ -198,7 +198,7 @@ fn export(playlists: &Value, themes: &Value) -> (Data, usize) {
 }
 
 /// Quello che arriva dalla rete passa dagli stessi controlli di quello che parte.
-fn checked(d: Data) -> Data {
+pub(crate) fn checked(d: Data) -> Data {
     export(&json!(d.lists), &json!(d.themes)).0
 }
 
@@ -207,7 +207,7 @@ fn base_of(d: &Data) -> Base {
 }
 
 /// Se i due ricordi non coincidono (una volta interrotta a meta') vale solo cio' su cui concordano: nel dubbio non si cancella.
-fn agree(a: Base, b: &Base) -> Base {
+pub(crate) fn agree(a: Base, b: &Base) -> Base {
     Base {
         lists: a.lists.into_iter().filter_map(|(n, l)| {
             let other: HashSet<&String> = b.lists.get(&n)?.iter().collect();
@@ -217,7 +217,7 @@ fn agree(a: Base, b: &Base) -> Base {
     }
 }
 
-fn merge(a: &Data, b: &Data, base: &Base) -> Data {
+pub(crate) fn merge(a: &Data, b: &Data, base: &Base) -> Data {
     let mut out = Data::default();
     for name in a.lists.keys().chain(b.lists.keys()).collect::<std::collections::BTreeSet<_>>() {
         let old: Option<HashSet<&str>> = base.lists.get(name).map(|l| l.iter().map(String::as_str).collect());
@@ -251,7 +251,7 @@ fn merge(a: &Data, b: &Data, base: &Base) -> Data {
 }
 
 /// Porta il risultato nelle impostazioni: file locali e versioni scaricate restano al loro posto.
-fn apply(playlists: &Value, merged: &Data) -> (Value, usize, usize) {
+pub(crate) fn apply(playlists: &Value, merged: &Data) -> (Value, usize, usize) {
     let (mut out, mut added, mut removed) = (Map::new(), 0, 0);
     let empty = Map::new();
     let now = playlists.as_object().unwrap_or(&empty);
@@ -448,8 +448,8 @@ pub async fn host(app: Shared, name: String) -> Result<Invite, String> {
 }
 
 /// Solo maiuscole e cifre: il QR resta piccolo e si legge anche da lontano.
-fn qr(code: &str) -> Vec<String> {
-    let Ok(q) = qrcode::QrCode::with_error_correction_level(format!("BIBUS:{code}"), qrcode::EcLevel::Q) else { return vec![] };
+pub(crate) fn qr(kind: &str, code: &str) -> Vec<String> {
+    let Ok(q) = qrcode::QrCode::with_error_correction_level(format!("{kind}{code}"), qrcode::EcLevel::Q) else { return vec![] };
     q.to_colors().chunks(q.width()).map(|r| r.iter().map(|c| if *c == qrcode::Color::Dark { '1' } else { '0' }).collect()).collect()
 }
 
@@ -477,7 +477,7 @@ async fn host_at(app: Shared, name: String, ip: Ipv4Addr, near: Vec<Ipv4Addr>) -
     s.status = Status::Waiting;
     s.task = Some(tauri::async_runtime::spawn(task));
     drop(s);
-    Ok(Invite { qr: qr(&code), code, seconds: LASTS.as_secs() })
+    Ok(Invite { qr: qr("BIBUS:", &code), code, seconds: LASTS.as_secs() })
 }
 
 async fn listen(app: &App, listener: &TcpListener, near: &[Ipv4Addr], code: &str, name: &str) -> Result<Outcome, String> {
@@ -595,7 +595,7 @@ mod tests {
         }
         assert_eq!(clean(" k7qf-29xo l"), "K7QF29X01");
         assert_eq!(clean("BIBUS:K7QF29XM"), "K7QF29XM");
-        let q = qr("K7QF29XM");
+        let q = qr("BIBUS:", "K7QF29XM");
         assert!(q.len() == 21 && q.iter().all(|r| r.len() == 21) && q[0].starts_with("1111111"), "{q:?}");
         assert!(decode("K7QF").is_none() && decode("UUUUUUUU").is_none());
     }

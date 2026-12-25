@@ -59,6 +59,7 @@ pub fn start(dirs: Dirs) -> Result<Shared, String> {
         downloads: dirs.downloads,
         cache: dirs.cache,
         sync: Mutex::default(),
+        share: Mutex::default(),
         import: Mutex::default(),
     });
     tauri::async_runtime::spawn(server::serve(state.clone(), listener));
@@ -84,6 +85,7 @@ impl App {
             downloads: PathBuf::new(),
             cache: PathBuf::new(),
             sync: Mutex::default(),
+            share: Mutex::default(),
         import: Mutex::default(),
         }
     }

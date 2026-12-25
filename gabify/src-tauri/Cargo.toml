@@ -32,6 +32,7 @@ chacha20poly1305 = "0.10"
 sha2 = "0.10"
 if-addrs = "0.13"
 qrcode = { version = "0.14", default-features = false }
+iroh = { version = "1.7.0", default-features = false, features = ["tls-ring"] }
 
 # rquickjs-sys non include i binding per Android: vanno generati in compilazione
 [target.'cfg(target_os = "android")'.dependencies]
