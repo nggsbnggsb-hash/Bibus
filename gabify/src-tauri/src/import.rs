@@ -133,7 +133,7 @@ pub fn read(bytes: &[u8], file: &str) -> Result<Vec<List>, String> {
 // ---------- corrispondenza ----------
 
 /// Senza accenti, maiuscole e punteggiatura.
-fn plain(s: &str) -> String {
+pub fn plain(s: &str) -> String {
     let s: String = s.nfkd().filter(|c| !unicode_normalization::char::is_combining_mark(*c)).flat_map(char::to_lowercase).collect();
     let s: String = s.replace('$', "s").replace('&', " ").chars().filter(|c| !"'’`´".contains(*c)).map(|c| if c.is_alphanumeric() { c } else { ' ' }).collect();
     s.split_whitespace().collect::<Vec<_>>().join(" ")

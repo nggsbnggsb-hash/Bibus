@@ -457,7 +457,7 @@ mod tests {
         let rp = rustypipe::client::RustyPipe::builder().no_storage().build().unwrap();
         for name in ["Artie 5ive", "Pinguini Tattici Nucleari", "The Weeknd"] {
             let at = std::time::Instant::now();
-            let p = crate::youtube::artist(&rp, name).await.unwrap();
+            let p = crate::youtube::artist(&rp, name, None, None).await.unwrap();
             let (n, none, ta) = (p.tracks.len(), p.tracks.iter().filter(|t| t.duration == 0).count(), at.elapsed().as_millis());
             let ids: Vec<String> = p.tracks.iter().filter(|t| t.duration == 0).map(|t| t.id.clone()).collect();
             let at = std::time::Instant::now();

@@ -30,6 +30,35 @@ pub async fn search_videos(rp: &RustyPipe, query: &str) -> Result<Vec<Track>, St
     Ok(r.items.items.into_iter().map(to_track).collect())
 }
 
+/// La ricerca dell'app: i brani di catalogo e, subito dopo quelli che c'entrano, i video (remix, live, inediti).
+pub async fn search_all(rp: &RustyPipe, query: &str) -> Result<Vec<Track>, String> {
+    let (songs, videos) = tokio::join!(search(rp, query), search_videos(rp, query));
+    match (songs, videos) {
+        (Err(e), Err(_)) => Err(e),
+        (s, v) => Ok(merge(query, s.unwrap_or_default(), v.unwrap_or_default())),
+    }
+}
+
+/// Ordine: brani con tutte le parole cercate, video con tutte le parole, altri brani, altri video.
+fn merge(query: &str, songs: Vec<Track>, videos: Vec<Track>) -> Vec<Track> {
+    use crate::import::plain;
+    let asked = plain(query);
+    let fits = |t: &Track| {
+        let have = plain(&format!("{} {}", t.title, t.artist));
+        !asked.is_empty() && asked.split(' ').all(|w| have.split(' ').any(|h| h.starts_with(w)))
+    };
+    let mut seen = std::collections::HashSet::new();
+    let mut out: Vec<(u8, Track)> = Vec::new();
+    for (video, t) in songs.into_iter().map(|t| (0, t)).chain(videos.into_iter().map(|t| (1, t))) {
+        // il videoclip di un brano gia' in elenco non serve due volte
+        let new = seen.insert(t.id.clone());
+        let name = format!("{}\n{}", plain(&t.title), plain(&t.artist));
+        if new && (seen.insert(name) || video == 0) { out.push((video + if fits(&t) { 0 } else { 2 }, t)); }
+    }
+    out.sort_by_key(|(k, _)| *k);
+    out.into_iter().map(|(_, t)| t).collect()
+}
+
 /// Brani simili (la "radio" di YouTube Music).
 pub async fn radio(rp: &RustyPipe, id: &str) -> Result<Vec<Track>, String> {
     let r = rp.query().music_radio_track(id).await.map_err(|e| e.to_string())?;
@@ -38,6 +67,7 @@ pub async fn radio(rp: &RustyPipe, id: &str) -> Result<Vec<Track>, String> {
 
 #[derive(serde::Serialize)]
 pub struct ArtistHit {
+    pub id: String,
     pub name: String,
     pub image: String,
     pub subscribers: Option<u64>,
@@ -49,6 +79,7 @@ pub async fn search_artists(rp: &RustyPipe, query: &str) -> Result<Vec<ArtistHit
         image: a.avatar.iter().max_by_key(|c| c.width).map(|c| c.url.clone()).unwrap_or_default(),
         name: a.name,
         subscribers: a.subscriber_count,
+        id: a.id,
     }).collect())
 }
 
@@ -63,22 +94,66 @@ pub struct Profile {
     pub lists: Vec<String>,
 }
 
-/// Profilo di un artista: cerca per nome il canale piu' pertinente e ne legge la pagina.
-pub async fn artist(rp: &RustyPipe, name: &str) -> Result<Profile, String> {
-    let found = rp.query().music_search_artists(name).await.map_err(|e| e.to_string())?;
-    let wanted = name.to_lowercase();
-    let items = found.items.items;
-    let hit = items.iter().find(|a| a.name.to_lowercase() == wanted).or(items.first()).ok_or("Artista non trovato")?;
-    let a = rp.query().music_artist(&hit.id, false).await.map_err(|e| e.to_string())?;
-    let image = a.header_image.iter().max_by_key(|c| c.width).or(hit.avatar.iter().max_by_key(|c| c.width));
+/// Profilo di un artista. Il nome da solo non basta (ce ne sono di uguali): se si arriva da un brano
+/// (`track`) o da un risultato (`id`) si apre proprio quel canale, altrimenti il piu' pertinente.
+pub async fn artist(rp: &RustyPipe, name: &str, id: Option<String>, track: Option<String>) -> Result<Profile, String> {
+    let same = |a: &str| a.trim().to_lowercase() == name.trim().to_lowercase();
+    let mut id = id.filter(|i| channel_id(i));
+    if let (None, Some(t)) = (&id, track.filter(|t| valid_id(t))) {
+        if let Ok(d) = rp.query().music_details(&t).await {
+            id = d.track.artists.into_iter().find(|a| same(&a.name)).and_then(|a| a.id);
+        }
+    }
+    let mut avatar = vec![];
+    let open = match id {
+        Some(id) => rp.query().music_artist(&id, false).await.ok(),
+        None => None,
+    };
+    let a = match open {
+        Some(a) => a,
+        None => {
+            let items = rp.query().music_search_artists(name).await.map_err(|e| e.to_string())?.items.items;
+            let at = items.iter().position(|a| same(&a.name)).unwrap_or(0);
+            let hit = items.into_iter().nth(at).ok_or("Artista non trovato")?;
+            avatar = hit.avatar;
+            rp.query().music_artist(&hit.id, false).await.map_err(|e| e.to_string())?
+        }
+    };
+    let image = a.header_image.iter().max_by_key(|c| c.width).or(avatar.iter().max_by_key(|c| c.width)).map(|c| c.url.clone());
+    let lists: Vec<_> = [a.tracks_playlist_id, a.videos_playlist_id].into_iter().flatten().collect();
+    let mut tracks: Vec<_> = a.tracks.into_iter().map(to_track).collect();
+    let mut face = None;
+    // chi carica video senza essere un artista di catalogo: nel profilo ce ne sono 10, nel canale gli altri
+    if lists.is_empty() {
+        if let Ok(c) = rp.query().channel_videos(&a.id).await {
+            face = c.avatar.iter().max_by_key(|c| c.width).map(|c| c.url.clone());
+            for v in c.content.items {
+                if v.is_live || v.is_upcoming || tracks.iter().any(|t| t.id == v.id) { continue; }
+                tracks.push(Track {
+                    source: "youtube".into(),
+                    title: v.name,
+                    artist: a.name.clone(),
+                    duration: v.duration.unwrap_or(0),
+                    cover: v.thumbnail.iter().max_by_key(|c| c.width).map(|c| c.url.clone()).unwrap_or_default(),
+                    quality: "YouTube Music".into(),
+                    id: v.id,
+                    ..Default::default()
+                });
+            }
+        }
+    }
     Ok(Profile {
         name: a.name,
-        image: image.map(|c| c.url.clone()).unwrap_or_default(),
+        image: image.or(face).unwrap_or_default(),
         description: a.description.unwrap_or_default(),
         subscribers: a.subscriber_count,
-        lists: [a.tracks_playlist_id, a.videos_playlist_id].into_iter().flatten().collect(),
-        tracks: a.tracks.into_iter().map(to_track).collect(),
+        lists,
+        tracks,
     })
+}
+
+fn channel_id(id: &str) -> bool {
+    id.len() == 24 && id.starts_with("UC") && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
 /// Durate dei brani che ne sono privi: prima dagli elenchi dell'artista (una richiesta per tutti), poi uno a uno.
@@ -243,24 +318,41 @@ pub async fn resolve(
     Err(errors.join("\n"))
 }
 
+
 #[cfg(test)]
-mod prova_mosy {
+mod tests {
+    use super::*;
+
+    fn t(id: &str, title: &str, artist: &str) -> Track {
+        Track { id: id.into(), title: title.into(), artist: artist.into(), ..Default::default() }
+    }
+
+    #[test]
+    fn ordine_dei_risultati() {
+        let songs = || vec![t("a", "LEVANTE (feat. Paky)", "Simba La Rue"), t("b", "TUNNEL (feat. FT Kings)", "Simba La Rue"), t("b2", "TUNNEL (feat. FT Kings)", "Simba La Rue")];
+        let videos = || vec![t("c", "TUNNEL (feat. FT Kings)", "Simba La Rue"), t("d", "Most High", "Altro"), t("e", "SIMBA LA RUE - TUNNEL x PRETTY WHEN I CRY (MOSY RMX)", "mosy")];
+        let ids = |q: &str| merge(q, songs(), videos()).iter().map(|t| t.id.clone()).collect::<Vec<_>>().join("");
+        assert_eq!(ids("simba la rue tunnel"), "bb2ead");
+        assert_eq!(ids("Mosy"), "eabb2d");
+        assert_eq!(ids("tunel"), "abb2de");
+        assert_eq!(ids("?"), "abb2de");
+    }
+
+    /// Le canzoni di mosy: nella ricerca, e il suo profilo invece di quello dell'omonimo.
     #[tokio::test]
     #[ignore]
     async fn mosy_dal_vero() {
-        let rp = rustypipe::client::RustyPipe::builder().no_storage().build().unwrap();
-        for q in ["mosy", "simba la rue tunnel", "simba la rue tunnel pretty when i cry", "mosy tunnel"] {
-            for (k, r) in [("brani", rp.query().music_search_tracks(q).await), ("video", rp.query().music_search_videos(q).await)] {
-                match r { Err(e) => println!("VERO [{q}] {k} ERRORE {e}"),
-                    Ok(r) => for (i, t) in r.items.items.iter().enumerate() { println!("VERO [{q}] {k} {i} {} | {} | {:?} | {:?} | {:?}", t.id, t.name, t.artists, t.duration, t.view_count) } }
-            }
+        let rp = RustyPipe::builder().no_storage().build().unwrap();
+        for q in ["mosy", "simba la rue tunnel", "mosy tunnel", "blinding lights", "artie 5ive"] {
+            for (i, t) in search_all(&rp, q).await.unwrap().iter().take(12).enumerate() { println!("VERO [{q}] {i} {} | {} | {} | {}s | {}", t.id, t.title, t.artist, t.duration, t.cover.chars().take(40).collect::<String>()); }
         }
-        match rp.query().music_search_users("mosy").await { Err(e) => println!("VERO utenti {e}"), Ok(r) => for u in r.items.items { println!("VERO utente {u:?}") } }
-        match rp.query().music_search_artists("mosy").await { Err(e) => println!("VERO artisti {e}"), Ok(r) => for u in r.items.items { println!("VERO artista {} {}", u.id, u.name) } }
-        let v = rp.query().music_details("TVpkWJZ9Y64").await; println!("VERO dettagli {v:?}");
-        if let Some(id) = v.ok().and_then(|d| d.track.artist_id) {
-            match rp.query().music_artist(&id, false).await { Err(e) => println!("VERO profilo {e}"), Ok(a) => { println!("VERO profilo {} {:?} {:?} {:?}", a.name, a.tracks_playlist_id, a.videos_playlist_id, a.subscriber_count); for t in a.tracks { println!("VERO profilo brano {} {} {:?}", t.id, t.name, t.duration) } } }
-            match rp.query().channel_videos(&id).await { Err(e) => println!("VERO canale {e}"), Ok(c) => for t in c.content.items { println!("VERO canale video {} {} {:?}", t.id, t.name, t.duration) } }
+        for (id, track) in [(None, None), (None, Some("TVpkWJZ9Y64".to_string())), (Some("UCaNorq_D75cFqRRw7PNdYBQ".to_string()), None)] {
+            let p = artist(&rp, "mosy", id.clone(), track.clone()).await.unwrap();
+            println!("VERO profilo {id:?} {track:?}: {} iscritti {:?}, brani {}, foto {}", p.name, p.subscribers, p.tracks.len(), p.image);
         }
+        let p = artist(&rp, "mosy", None, Some("TVpkWJZ9Y64".into())).await.unwrap();
+        println!("VERO durate {} su {}", lengths(&rp, p.lists, p.tracks.iter().map(|t| t.id.clone()).collect()).await.len(), p.tracks.len());
+        let p = artist(&rp, "Artie 5ive", None, None).await.unwrap();
+        println!("VERO profilo normale {} {:?} {} elenchi {}", p.name, p.subscribers, p.tracks.len(), p.lists.len());
     }
 }

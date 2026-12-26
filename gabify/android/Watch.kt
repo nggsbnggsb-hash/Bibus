@@ -229,7 +229,7 @@ object Watch {
         l == "libreria" -> Core.tracks("library")
         l == "preferiti" -> Core.list(lists().optJSONArray("Preferiti")).asReversed()
         l.startsWith("playlist/") -> Core.list(lists().optJSONArray(l.removePrefix("playlist/")))
-        l.startsWith("cerca/") -> Core.tracks("search", "query" to l.removePrefix("cerca/"))
+        l.startsWith("cerca/") -> Core.tracks("search_all", "query" to l.removePrefix("cerca/"))
         l.startsWith("radio/") -> Core.tracks("radio", "id" to l.removePrefix("radio/"))
         else -> emptyList()
     }.also { all -> if (known.size > 3000) known.clear(); all.forEach { if (it.optString("source") == "youtube") known[it.optString("id")] = it } }

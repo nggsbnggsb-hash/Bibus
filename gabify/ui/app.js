@@ -33,7 +33,7 @@ document.documentElement.classList.toggle('phone', PHONE);
 const native = PHONE ? window.BibusNative : null;
 let boot, settings, ui;
 let scanned = false, library = [], results = [], queue = [], index = -1, view = 'library', openList = null;
-let artistHits = [];
+let artistHits = [], artistFrom = null;
 let prevView = 'library', artistName = '', artistInfo = null, artistTracks = [];
 const artistCache = new Map();
 let playToken = 0, retried = false, seeking = false, audioCtx, mediaNode, preamp, filters, toastTimer, saveTimer;
@@ -380,7 +380,7 @@ async function setArt(art) {
 function showNow(t, quality) {
   const changed = $('nowTitle').textContent !== t.title;
   $('nowTitle').textContent = t.title;
-  $('nowArtist').replaceChildren(...artistLinks(t.artist));
+  $('nowArtist').replaceChildren(...artistLinks(t));
   updateLike();
   $('badge').textContent = quality;
   const art = artUrl(t);
@@ -487,19 +487,22 @@ audio.addEventListener('error', async () => {
 
 /* ---------- artisti ---------- */
 const sameName = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
-function artistLinks(text) {
+// Codice YouTube di un brano, anche se scaricato (sta nel nome del file)
+const videoOf = t => t.source === 'youtube' ? t.id : (/\[([\w-]{11})\]\.\w+$/.exec(t.id) || [])[1] || null;
+function artistLinks(t) {
+  const text = t.artist;
   const names = String(text || '').split(/,\s*/).filter(Boolean);
   if (!names.length) return [document.createTextNode(L('Sconosciuto'))];
   return names.flatMap((n, i) => [
     i ? document.createTextNode(', ') : null,
-    h('span', { className: 'alink', textContent: n, onclick: e => { e.stopPropagation(); openArtist(n); } }),
+    h('span', { className: 'alink', textContent: n, onclick: e => { e.stopPropagation(); openArtist(n, { track: videoOf(t) }); } }),
   ]).filter(Boolean);
 }
-async function openArtist(name) {
+async function openArtist(name, from = {}) {
   if (view !== 'artist') prevView = view;
   if ($('player').classList.contains('full')) setFull(false);
   if (!PHONE) Lyrics.close();
-  view = 'artist'; openList = null; artistName = name; artistInfo = null;
+  view = 'artist'; openList = null; artistName = name; artistFrom = from; artistInfo = null;
   artistTracks = library.filter(t => String(t.artist).split(/,\s*/).some(n => sameName(n, name)));
   $('query').value = '';
   document.querySelectorAll('#nav [data-view]').forEach(b => b.classList.remove('on'));
@@ -508,16 +511,17 @@ async function openArtist(name) {
   render();
   enter();
   try {
-    let info = artistCache.get(name.toLowerCase());
-    if (!info) { info = await invoke('artist', { name }); artistCache.set(name.toLowerCase(), info); }
-    if (view !== 'artist' || artistName !== name) return;
+    const key = [name.toLowerCase(), from.id, from.track].join('|');
+    let info = artistCache.get(key);
+    if (!info) { info = await invoke('artist', { name, id: from.id || null, track: from.track || null }); artistCache.set(key, info); }
+    if (view !== 'artist' || artistFrom !== from) return;
     artistInfo = info;
     const local = library.filter(t => String(t.artist).split(/,\s*/).some(n => sameName(n, name)));
     artistTracks = [...info.tracks, ...local.filter(l => !info.tracks.some(t => same(t, l)))];
     render();
     askLengths(info.tracks, info.lists); // YouTube nel profilo non le manda
   } catch (e) {
-    if (view === 'artist' && artistName === name) { artistInfo = { error: String(e) }; render(); }
+    if (view === 'artist' && artistFrom === from) { artistInfo = { error: String(e) }; render(); }
   }
 }
 const subsText = n => L('{0} iscritti', new Intl.NumberFormat(lang, { notation: 'compact' }).format(n));
@@ -525,7 +529,7 @@ function artistStrip() {
   return h('div', { className: 'strip' }, ...artistHits.map(a => {
     const img = a.image ? h('img', { className: 'avatar', src: hd(a.image, 300), alt: '' }) : h('div', { className: 'avatar' });
     img.onerror = () => img.removeAttribute('src');
-    return h('div', { className: 'acard', onclick: () => openArtist(a.name) }, img,
+    return h('div', { className: 'acard', onclick: () => openArtist(a.name, { id: a.id }) }, img,
       h('div', { className: 'aname', textContent: a.name }),
       h('div', { className: 'dim small', textContent: a.subscribers ? subsText(a.subscribers) : L('Artista') }));
   }));
@@ -604,7 +608,7 @@ function row(t, list, i) {
   const removable = view === 'queue' || (view === 'playlists' && openList);
   return h('div', { className: 'row' + (same(t, queue[index]) ? ' playing' : ''), onclick: () => view === 'queue' ? play(queue.indexOf(t)) : playList(list, i) },
     h('div', { className: 'cover' }, thumb, h('i', { className: 'bars' })),
-    h('div', { className: 'meta' }, h('div', { className: 'name', textContent: t.title }), h('div', { className: 'dim' }, ...artistLinks(t.artist))),
+    h('div', { className: 'meta' }, h('div', { className: 'name', textContent: t.title }), h('div', { className: 'dim' }, ...artistLinks(t))),
     h('div', { className: 'album dim', textContent: t.album }),
     h('span', { className: 'q', textContent: t.quality }),
     timeCell(t),

@@ -1,3 +1,8 @@
+## 12.5.5
+
+- La ricerca trova anche i video di YouTube Music: remix, live e brani caricati da chi non è un artista di catalogo.
+- Toccando il nome di un artista si apre proprio il suo canale, anche se altri hanno lo stesso nome.
+
 ## 12.5.4
 
 - Android: i brani si scaricano in Opus, alla stessa qualità del PC (prima erano sempre in AAC).

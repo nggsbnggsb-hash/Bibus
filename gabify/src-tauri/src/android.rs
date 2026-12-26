@@ -36,6 +36,7 @@ fn run(cmd: &str, a: Value) -> Result<Value, String> {
         }
         "library" => to(serde_json::to_value(s.scan())),
         "search" => to(serde_json::to_value(block_on(youtube::search(&s.rp, &text("query")))?)),
+        "search_all" => to(serde_json::to_value(block_on(youtube::search_all(&s.rp, &text("query")))?)),
         "radio" => to(serde_json::to_value(block_on(youtube::radio(&s.rp, &text("id")))?)),
         "like" => s.like(a["track"].clone()).map(Value::from),
         "diagnose" => Ok(s.report.lock().unwrap().trim().into()),

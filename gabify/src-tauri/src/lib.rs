@@ -113,7 +113,7 @@ async fn scan_library(s: State<'_, Shared>) -> Result<Vec<Track>, String> {
 
 #[tauri::command]
 async fn search(s: State<'_, Shared>, query: String) -> Result<Vec<Track>, String> {
-    youtube::search(&s.rp, &query).await
+    youtube::search_all(&s.rp, &query).await
 }
 
 #[tauri::command]
@@ -127,8 +127,8 @@ async fn search_artists(s: State<'_, Shared>, query: String) -> Result<Vec<youtu
 }
 
 #[tauri::command]
-async fn artist(s: State<'_, Shared>, name: String) -> Result<youtube::Profile, String> {
-    youtube::artist(&s.rp, &name).await
+async fn artist(s: State<'_, Shared>, name: String, id: Option<String>, track: Option<String>) -> Result<youtube::Profile, String> {
+    youtube::artist(&s.rp, &name, id, track).await
 }
 
 /// Risolve lo stream e restituisce l'etichetta di qualità.
