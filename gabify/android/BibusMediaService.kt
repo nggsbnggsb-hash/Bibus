@@ -100,7 +100,7 @@ class BibusMediaService : MediaLibraryService() {
     private fun find(q: String): List<JSONObject> {
         val words = q.lowercase().split(' ').filter { it.isNotBlank() }
         val mine = try { Core.tracks("library").filter { t -> val s = (t.optString("title") + " " + t.optString("artist")).lowercase(); words.isNotEmpty() && words.all { it in s } } } catch (_: Throwable) { emptyList() }
-        return mine + (try { Core.tracks("search", "query" to q) } catch (e: Throwable) { if (mine.isEmpty()) throw e else emptyList() })
+        return mine + (try { Core.tracks("search_all", "query" to q) } catch (e: Throwable) { if (mine.isEmpty()) throw e else emptyList() })
     }
 
     private fun page(all: List<MediaItem>, page: Int, size: Int) = ImmutableList.copyOf(all.drop((page.toLong() * size).coerceAtMost(all.size.toLong()).toInt()).take(size))

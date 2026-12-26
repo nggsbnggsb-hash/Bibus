@@ -45,6 +45,9 @@ class Prova : BroadcastReceiver() {
                 ui { b.search(query, null) }.get(); Thread.sleep(12000)
                 val r = ui { b.getSearchResult(query, 0, 30, null) }.get()
                 log("ricerca ${r.value?.size} " + r.value?.take(3)?.joinToString { it.mediaMetadata.title.toString() })
+                // un brano che sta solo tra i video: in auto deve uscire per primo
+                ui { b.search("mosy tunnel", null) }.get(); Thread.sleep(8000)
+                log("ricerca video " + ui { b.getSearchResult("mosy tunnel", 0, 5, null) }.get().value?.joinToString { it.mediaMetadata.title.toString() })
                 val yt = r.value?.firstOrNull { it.mediaMetadata.extras == null || Engine.track(it)?.optString("source") == "youtube" }
                 if (yt != null) {
                     ui { b.setMediaItem(MediaItem.Builder().setMediaId(yt.mediaId).build()); b.prepare(); b.play() }; Thread.sleep(15000)

@@ -1,3 +1,7 @@
+## 12.5.6
+
+- Android Auto: anche in macchina la ricerca trova remix, live e brani caricati da chi non è un artista di catalogo.
+
 ## 12.5.5
 
 - La ricerca trova anche i video di YouTube Music: remix, live e brani caricati da chi non è un artista di catalogo.
