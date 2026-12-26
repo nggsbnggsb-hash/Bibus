@@ -242,3 +242,25 @@ pub async fn resolve(
     }
     Err(errors.join("\n"))
 }
+
+#[cfg(test)]
+mod prova_mosy {
+    #[tokio::test]
+    #[ignore]
+    async fn mosy_dal_vero() {
+        let rp = rustypipe::client::RustyPipe::builder().no_storage().build().unwrap();
+        for q in ["mosy", "simba la rue tunnel", "simba la rue tunnel pretty when i cry", "mosy tunnel"] {
+            for (k, r) in [("brani", rp.query().music_search_tracks(q).await), ("video", rp.query().music_search_videos(q).await)] {
+                match r { Err(e) => println!("VERO [{q}] {k} ERRORE {e}"),
+                    Ok(r) => for (i, t) in r.items.items.iter().enumerate() { println!("VERO [{q}] {k} {i} {} | {} | {:?} | {:?} | {:?}", t.id, t.name, t.artists, t.duration, t.view_count) } }
+            }
+        }
+        match rp.query().music_search_users("mosy").await { Err(e) => println!("VERO utenti {e}"), Ok(r) => for u in r.items.items { println!("VERO utente {u:?}") } }
+        match rp.query().music_search_artists("mosy").await { Err(e) => println!("VERO artisti {e}"), Ok(r) => for u in r.items.items { println!("VERO artista {} {}", u.id, u.name) } }
+        let v = rp.query().music_details("TVpkWJZ9Y64").await; println!("VERO dettagli {v:?}");
+        if let Some(id) = v.ok().and_then(|d| d.track.artist_id) {
+            match rp.query().music_artist(&id, false).await { Err(e) => println!("VERO profilo {e}"), Ok(a) => { println!("VERO profilo {} {:?} {:?} {:?}", a.name, a.tracks_playlist_id, a.videos_playlist_id, a.subscriber_count); for t in a.tracks { println!("VERO profilo brano {} {} {:?}", t.id, t.name, t.duration) } } }
+            match rp.query().channel_videos(&id).await { Err(e) => println!("VERO canale {e}"), Ok(c) => for t in c.content.items { println!("VERO canale video {} {} {:?}", t.id, t.name, t.duration) } }
+        }
+    }
+}
