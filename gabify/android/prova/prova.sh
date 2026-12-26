@@ -53,5 +53,8 @@ adb shell am force-stop $P; adb shell input keyevent 3; sleep 1; adb shell monke
 echo "== playlist condivisa"; tocca 179 640; sleep 2; foto 9a-playlist; tocca 60 165; sleep 2; foto 9b-entra
 tocca 110 280; sleep 2; C=$(printf '%012d' "${GITHUB_RUN_ID:-0}"); for k in 0 4 8; do adb shell input text "${C:$k:4}"; sleep 3; done; foto 9c-codice; adb shell input keyevent 66; sleep 5; foto 9d-cerco; sleep 30; foto 9e-entrato
 tocca 106 132; sleep 3; foto 9f-aggiorno; sleep 25; foto 9g-aggiornata
+echo "== selezione ed eliminazione"; adb shell input keyevent 4; sleep 1; adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 3; tocca 25 640; sleep 2; foto B1-libreria; echo "prima: $(adb shell ls $D | tr '\n' ' ')"
+adb shell input swipe $((110*36/10)) $((330*36/10)) $((110*36/10)) $((330*36/10)) 900; sleep 2; foto B2-premuto; tocca 110 430; sleep 1; foto B3-due
+tocca 157 194; sleep 1; foto B4-conferma; tocca 157 194; sleep 3; foto B5-eliminati; echo "dopo: $(adb shell ls $D | tr '\n' ' ')"; stato | head -1
 adb logcat -d > $O/tutto.txt; echo "== copertine"; grep -iE "BibusArt|BitmapLoad|Failed to load bitmap|NotificationProvider|decodeStream" $O/tutto.txt | head; echo "== errori"; grep -vE "D AndroidRuntime|I AndroidRuntime" $O/tutto.txt | grep -E "FATAL|AndroidRuntime|panicked|F DEBUG|F libc|Fatal signal|ExoPlayerImplInternal|AudioTrack.*(rror|fail)|am_kill|Killing.*bibus|Bibus   :|UnsatisfiedLink|ANR in $P" | cut -c1-260 | head -60
 adb shell pidof $P >/dev/null && echo "processo vivo" || echo "PROCESSO MORTO"

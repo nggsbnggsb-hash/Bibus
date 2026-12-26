@@ -8,7 +8,7 @@ const DEFAULT_UI = {
   theme: 'viola', colors: { bg: '#0f0f14', surface: '#1a1a23', text: '#f2f2f7', accent: '#8b5cf6' },
   radius: 16, font: 'system-ui, sans-serif', size: 14, cover: 44, blur: 40,
   nav: 'left', player: 'bottom', layout: 'list', showAlbum: true, showQuality: true, showArt: true,
-  volume: 0.8, glass: true, frost: 3, bend: 75, skin: '', saved: {}, lang: '', style: 'glass', dyn: true, icon: 'scura', intro: 'wings', buddy: { on: true, name: 'Bibo', vibe: false }, shuffle: false, repeat: 'off', autoRadio: true, autoResume: false, eqOn: false, eq: Array(10).fill(0), css: '',
+  volume: 0.8, glass: true, frost: 3, bend: 75, skin: '', saved: {}, artists: [], lang: '', style: 'glass', dyn: true, icon: 'scura', intro: 'wings', buddy: { on: true, name: 'Bibo', vibe: false }, shuffle: false, repeat: 'off', autoRadio: true, autoResume: false, eqOn: false, eq: Array(10).fill(0), css: '',
   keys: { play: 'Space', next: 'KeyN', prev: 'KeyP', forward: 'ArrowRight', back: 'ArrowLeft', louder: 'ArrowUp', quieter: 'ArrowDown', search: 'KeyF', lyrics: 'KeyL' },
 };
 const LOOK = { skin: '', radius: 16, font: 'system-ui, sans-serif', blur: 40, glass: true, frost: 3, bend: 75 };
@@ -68,7 +68,7 @@ function save() {
 
 function mergeUi(saved) {
   const s = saved && typeof saved === 'object' ? saved : {};
-  return { ...structuredClone(DEFAULT_UI), ...s, colors: { ...DEFAULT_UI.colors, ...s.colors }, keys: { ...DEFAULT_UI.keys, ...s.keys }, saved: { ...s.saved }, buddy: { ...DEFAULT_UI.buddy, ...s.buddy } };
+  return { ...structuredClone(DEFAULT_UI), ...s, colors: { ...DEFAULT_UI.colors, ...s.colors }, keys: { ...DEFAULT_UI.keys, ...s.keys }, saved: { ...s.saved }, artists: Array.isArray(s.artists) ? s.artists.filter(a => a?.name) : [], buddy: { ...DEFAULT_UI.buddy, ...s.buddy } };
 }
 
 function luma(hex) {
@@ -525,8 +525,8 @@ async function openArtist(name, from = {}) {
   }
 }
 const subsText = n => L('{0} iscritti', new Intl.NumberFormat(lang, { notation: 'compact' }).format(n));
-function artistStrip() {
-  return h('div', { className: 'strip' }, ...artistHits.map(a => {
+function artistStrip(list) {
+  return h('div', { className: 'strip' }, ...list.map(a => {
     const img = a.image ? h('img', { className: 'avatar', src: hd(a.image, 300), alt: '' }) : h('div', { className: 'avatar' });
     img.onerror = () => img.removeAttribute('src');
     return h('div', { className: 'acard', onclick: () => openArtist(a.name, { id: a.id }) }, img,
@@ -543,7 +543,7 @@ function hero() {
   bio.onclick = () => bio.classList.toggle('open');
   return h('div', { className: 'hero' }, img,
     h('div', { className: 'heroText' }, h('div', { className: 'heroName', textContent: i?.name || artistName }), h('div', { className: 'dim', textContent: subs }), bio,
-      artistTracks.length ? h('button', { className: 'primary', textContent: L('▶ Riproduci tutto'), onclick: () => playList(artistTracks, 0) }) : null));
+      h('div', { className: 'heroDo' }, artistTracks.length ? h('button', { className: 'primary', textContent: L('▶ Riproduci tutto'), onclick: () => playList(artistTracks, 0) }) : null, Follow.button())));
 }
 
 /* ---------- elenchi ---------- */
@@ -566,22 +566,37 @@ const ICONS = {
   '♡': '<path d="M12 20s-7.500-4.600-7.500-10.300A4.200 4.200 0 0 1 12 7a4.200 4.200 0 0 1 7.500 2.700C19.500 15.400 12 20 12 20z"/>',
   '♥': '<path fill="currentColor" d="M12 20s-7.500-4.600-7.500-10.300A4.200 4.200 0 0 1 12 7a4.200 4.200 0 0 1 7.500 2.700C19.500 15.400 12 20 12 20z"/>',
   '+': '<path d="M12 5v14M5 12h14"/>', '↓': '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>', '✓': '<path d="M5 13l4 4L19 7"/>',
+  '🗑': '<path d="M5 7h14M10 7V4.500h4V7M7 7l.8 12.500h8.400L17 7M10.300 10.500v5.500M13.700 10.500v5.500"/>',
   '…': '<path d="M12 4a8 8 0 1 1-8 8"/>', '✕': '<path d="M6 6l12 12M18 6L6 18"/>', '⇥': '<path d="M4 6h10M4 12h7M4 18h7M15 12l5 3.500-5 3.500z"/>',
 };
 const svg = g => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[g]}</svg>`;
 function icon(label, title, fn) {
   return h('button', { className: label === '♥' ? 'liked' : '', innerHTML: svg(label), title, ariaLabel: title, onclick: e => { e.stopPropagation(); fn(); } });
 }
-function addToPlaylist(track) {
-  const names = Object.keys(settings.playlists).filter(n => n !== 'Preferiti');
-  if (!names.length) return toast(L('Crea prima una playlist nella scheda Playlist.'));
-  const select = h('select', {}, h('option', { textContent: L('Scegli playlist…'), value: '' }), ...names.map(n => h('option', { textContent: n, value: n })));
-  select.onchange = () => {
-    const list = settings.playlists[select.value];
-    if (list && !list.some(t => same(t, track))) { list.push(track); save(); toast(L('Aggiunto a {0}', select.value)); }
-    render();
+function addToPlaylist(tracks) {
+  const NEW = '\n', names = Object.keys(settings.playlists).filter(n => n !== 'Preferiti');
+  const cancel = h('button', { textContent: L('Annulla'), onclick: () => render() });
+  const put = name => {
+    const list = settings.playlists[name], add = tracks.filter(t => !list.some(x => same(x, t)));
+    list.push(...add); save();
+    toast(tracks.length === 1 ? L('Aggiunto a {0}', name) : L('{0} brani in {1}', tracks.length, name), 2500);
+    if (Pick.on()) Pick.stop(); else render();
   };
-  $('actions').replaceChildren(select, h('button', { textContent: L('Annulla'), onclick: () => render() }));
+  const create = () => {
+    const input = h('input', { type: 'text', placeholder: L('Nome nuova playlist') });
+    const done = () => {
+      const n = input.value.trim();
+      if (!n || n in settings.playlists || n === '__proto__') return toast(L('Nome vuoto o già usato.'));
+      settings.playlists[n] = []; put(n);
+    };
+    input.onkeydown = e => { if (e.key === 'Enter') done(); };
+    $('actions').replaceChildren(input, h('button', { textContent: L('Crea'), onclick: done }), cancel);
+    input.focus();
+  };
+  if (!names.length) return create();
+  const select = h('select', {}, h('option', { textContent: L('Scegli playlist…'), value: '' }), h('option', { textContent: L('Nuova playlist…'), value: NEW }), ...names.map(n => h('option', { textContent: n, value: n })));
+  select.onchange = () => select.value === NEW ? create() : settings.playlists[select.value] && put(select.value);
+  $('actions').replaceChildren(select, cancel);
   select.focus();
 }
 // senza durata la casella resta vuota finche' non si scopre
@@ -606,8 +621,8 @@ function row(t, list, i) {
   const thumb = art ? h('img', { className: 'thumb', loading: 'lazy', decoding: 'async', src: art, alt: '' }) : h('div', { className: 'thumb' });
   thumb.onerror = () => thumb.replaceWith(h('div', { className: 'thumb' }));
   const removable = view === 'queue' || (view === 'playlists' && openList);
-  return h('div', { className: 'row' + (same(t, queue[index]) ? ' playing' : ''), onclick: () => view === 'queue' ? play(queue.indexOf(t)) : playList(list, i) },
-    h('div', { className: 'cover' }, thumb, h('i', { className: 'bars' })),
+  return Pick.hook(h('div', { className: 'row' + (same(t, queue[index]) ? ' playing' : ''), onclick: () => view === 'queue' ? play(queue.indexOf(t)) : playList(list, i) },
+    h('div', { className: 'cover' }, thumb, h('i', { className: 'bars' }), h('i', { className: 'tick' })),
     h('div', { className: 'meta' }, h('div', { className: 'name', textContent: t.title }), h('div', { className: 'dim' }, ...artistLinks(t))),
     h('div', { className: 'album dim', textContent: t.album }),
     h('span', { className: 'q', textContent: t.quality }),
@@ -616,8 +631,9 @@ function row(t, list, i) {
       settings.playlists.Preferiti = liked ? favorites().filter(f => !same(f, t)) : [...favorites(), t];
       save(); render();
     }),
-    icon('+', L('Aggiungi a playlist'), () => addToPlaylist(t)),
+    icon('+', L('Aggiungi a playlist'), () => addToPlaylist([t])),
     t.source === 'youtube' && icon(downloaded(t) ? '✓' : pending.has(t.id) ? '…' : '↓', downloaded(t) ? L('Scaricato') : L('Scarica'), () => download([t])),
+    t.source === 'local' && Pick.bin(t),
     removable
       ? icon('✕', L('Rimuovi'), () => {
           if (view === 'queue') {
@@ -629,7 +645,7 @@ function row(t, list, i) {
           } else { settings.playlists[openList] = settings.playlists[openList].filter(x => !same(x, t)); save(); }
           render();
         })
-      : icon('⇥', L('Riproduci dopo'), () => { queue.splice(index + 1, 0, t); engine?.edit(queue, index); toast(L('Aggiunto alla coda')); }));
+      : icon('⇥', L('Riproduci dopo'), () => { queue.splice(index + 1, 0, t); engine?.edit(queue, index); toast(L('Aggiunto alla coda')); })), t);
 }
 
 const MOTTO = 'Everyone is a slave to something. At least you can listen to music freely now, and not be a slave to this.';
@@ -642,6 +658,7 @@ function render() {
   if (now) { now.value = was[0]; now.focus({ preventScroll: true }); try { now.setSelectionRange(was[1], was[2]); } catch {} }
 }
 function redraw() {
+  const picking = Pick.check();
   if (view === 'settings') return; // non ricostruire mentre si modifica
   const titles = { artist: artistName, library: L('Libreria'), search: L('Cerca'), favorites: L('Preferiti'), playlists: openList || 'Playlist', queue: L('Coda') };
   $('title').textContent = titles[view];
@@ -678,7 +695,8 @@ function redraw() {
     actions.push(h('button', { textContent: L('Scarica tutti'), onclick: () => download(baseList()) }));
   }
   if (view === 'favorites') actions.push(h('button', { textContent: 'Sync', onclick: Sync.open }));
-  $('actions').replaceChildren(...actions.filter(Boolean));
+  if (view !== 'playlists' || openList) actions.push(Pick.button());
+  $('actions').replaceChildren(...(picking ? Pick.bar() : actions.filter(Boolean)));
 
   if (view === 'playlists' && !openList) {
     content.className = '';
@@ -687,7 +705,7 @@ function redraw() {
   } else {
     const list = visible();
     content.className = ui.layout === 'grid' ? 'grid' : '';
-    content.replaceChildren(...(view === 'artist' ? [hero()] : view === 'search' && artistHits.length ? [artistStrip()] : []), ...list.map((t, i) => row(t, list, i)));
+    content.replaceChildren(...(view === 'artist' ? (picking ? [] : [hero()]) : view === 'library' ? [Follow.strip()].filter(Boolean) : view === 'search' && artistHits.length && !picking ? [artistStrip(artistHits)] : []), ...list.map((t, i) => row(t, list, i)));
   }
   if (!content.querySelector('.row') && !(view === 'library' && !scanned)) {
     content.className = '';
@@ -879,10 +897,10 @@ function renderSettings() {
           try {
             const data = JSON.parse(backup.value);
             if (!data || typeof data !== 'object' || (data.eq && data.eq.length !== 10)) throw new Error('formato');
-            ui = settings.ui = mergeUi({ ...data, icon: ui.icon, intro: ui.intro, lang: ui.lang, buddy: ui.buddy, saved: { ...ui.saved, ...data.saved } }); change(); renderSettings();
+            ui = settings.ui = mergeUi({ ...data, icon: ui.icon, intro: ui.intro, lang: ui.lang, buddy: ui.buddy, artists: ui.artists, saved: { ...ui.saved, ...data.saved } }); change(); renderSettings();
           } catch { toast(L('JSON non valido.')); }
         } }),
-        h('button', { textContent: L('Ripristina predefiniti'), onclick: () => { ui = settings.ui = mergeUi({ saved: ui.saved, lang: ui.lang, buddy: ui.buddy, icon: ui.icon, intro: ui.intro }); change(); renderSettings(); } })),
+        h('button', { textContent: L('Ripristina predefiniti'), onclick: () => { ui = settings.ui = mergeUi({ saved: ui.saved, artists: ui.artists, lang: ui.lang, buddy: ui.buddy, icon: ui.icon, intro: ui.intro }); change(); renderSettings(); } })),
       backup,
       h('p', { className: 'dim', textContent: L('File di configurazione: {0}', boot.config_path) })),
     PHONE && native?.hertz && h('p', { className: 'dim small', textContent: L('Schermo a {0} Hz', native.hertz()) }),

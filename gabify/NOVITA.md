@@ -1,3 +1,10 @@
+## 12.6.0
+
+- Eliminare i brani scaricati: il cestino accanto a ogni brano, oppure più brani insieme. Nelle playlist resta la versione online.
+- Selezionare più brani: tieni premuto su un brano (tasto destro su PC) oppure tocca "Seleziona". Si possono mettere in una playlist, nei preferiti o in coda, scaricare, togliere ed eliminare.
+- Seguire gli artisti: "+ Segui" nel profilo, e li ritrovi in cima alla Libreria.
+- Aggiungendo un brano a una playlist se ne può creare una nuova al volo.
+
 ## 12.5.6
 
 - La ricerca trova anche i video di YouTube Music: remix, live e brani caricati da chi non è un artista di catalogo. Vale per telefono, PC, orologio e Android Auto.

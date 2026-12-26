@@ -74,6 +74,8 @@ struct Boot {
     token: String,
     settings: Settings,
     config_path: String,
+    /// dove Bibus mette i brani scaricati
+    downloads: PathBuf,
 }
 
 #[tauri::command]
@@ -84,6 +86,7 @@ fn boot(s: State<Shared>) -> Boot {
         token: s.token.clone(),
         settings: s.settings.lock().unwrap().clone(),
         config_path: s.file.display().to_string(),
+        downloads: s.downloads.join(""),
     }
 }
 
@@ -204,6 +207,13 @@ async fn download(s: State<'_, Shared>, track: Track) -> Result<Track, String> {
         write_settings(&s.file, &settings)?;
     }
     Ok(saved)
+}
+
+/// Elimina i file dal disco e restituisce quelli eliminati davvero.
+#[tauri::command]
+async fn delete_tracks(s: State<'_, Shared>, ids: Vec<String>) -> Result<Vec<String>, String> {
+    let s = s.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || s.delete(ids)).await.map_err(|e| e.to_string())
 }
 
 fn device_name(name: String) -> String {
@@ -358,7 +368,7 @@ pub fn run() {
             app.manage(state);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![boot, save_settings, scan_library, search, radio, artist, search_artists, prepare, diagnose, download, set_icon, sync_host, sync_join, sync_status, sync_stop, import_read, import_start, import_news, import_stop, open_exportify, lyrics, lengths, share_info, share_invite, share_join, share_update, share_status, share_stop, share_forget, version, update_start, update_status, update_restart])
+        .invoke_handler(tauri::generate_handler![boot, save_settings, scan_library, search, radio, artist, search_artists, prepare, diagnose, download, delete_tracks, set_icon, sync_host, sync_join, sync_status, sync_stop, import_read, import_start, import_news, import_stop, open_exportify, lyrics, lengths, share_info, share_invite, share_join, share_update, share_status, share_stop, share_forget, version, update_start, update_status, update_restart])
         .run(tauri::generate_context!())
         .expect("errore nell'avvio di Bibus");
 }

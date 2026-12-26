@@ -224,3 +224,22 @@ textarea{width:100%;min-height:110px;font-family:monospace}
 .acard:active .avatar,.acard:hover .avatar{outline:2px solid var(--accent)}
 .aname{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .small{font-size:.8em}
+
+/* ===== selezione di piu' brani, artisti seguiti ===== */
+.tick{display:none;position:absolute;inset:0;margin:auto;width:28px;height:28px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.5);box-shadow:0 0 0 1px rgba(0,0,0,.35)}
+.picking .tick{display:block}
+.picking body.no-art .cover{display:block;width:32px;height:32px}.picking body.no-art .thumb{display:none}
+.picking #content>.row.picked .tick{background:var(--accent) var(--tk) center/18px no-repeat;border-color:var(--accent)}
+.picking #content>.row.picked .tick::after{content:"";position:absolute;inset:5px;background:var(--on,#fff);-webkit-mask:var(--tk) center/contain no-repeat;mask:var(--tk) center/contain no-repeat}
+.tick{--tk:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3.500' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12.500l5.500 5.500L20 7'/%3E%3C/svg%3E")}
+.picking #content>.row.picked .tick{background-image:none}
+html.picking body #content>.row.picked{box-shadow:inset 0 0 0 2px var(--accent)}
+.picking .row button,.picking .bars{display:none!important}
+.count{align-self:center;padding:0 4px;font-variant-numeric:tabular-nums}
+#actions button:disabled{opacity:.4;pointer-events:none}
+#actions .danger{color:#ff6b6b;border-color:currentColor}
+.row button[data-sure]{width:auto;padding:0 12px;border-radius:19px;opacity:1;color:#fff;background:#c62828!important;flex:none}
+.phone .row{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.heroDo{display:flex;gap:10px;flex-wrap:wrap}.phone .heroDo{justify-content:center}
+html:not(.phone) .strip.mine{scrollbar-width:thin}
+.strip.mine .acard{width:88px}.strip.mine .avatar{width:68px;height:68px}

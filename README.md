@@ -11,6 +11,7 @@ I made it because I wanted good audio quality and an app I could change however 
 - YouTube Music search, no account needed, streamed at the best quality available
 - Local files on PC (FLAC, WAV, ALAC, MP3, Opus...), sent to the system without re-encoding
 - Downloads with tags and cover
+- Follow artists, select and manage many tracks at once
 - Synced lyrics, word by word when available
 - Android Auto support
 - Wear OS app: control the phone, or download tracks and listen from the watch

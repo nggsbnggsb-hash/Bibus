@@ -85,6 +85,7 @@ pub async fn search_artists(rp: &RustyPipe, query: &str) -> Result<Vec<ArtistHit
 
 #[derive(serde::Serialize)]
 pub struct Profile {
+    pub id: String,
     pub name: String,
     pub image: String,
     pub description: String,
@@ -143,6 +144,7 @@ pub async fn artist(rp: &RustyPipe, name: &str, id: Option<String>, track: Optio
         }
     }
     Ok(Profile {
+        id: a.id,
         name: a.name,
         image: image.or(face).unwrap_or_default(),
         description: a.description.unwrap_or_default(),

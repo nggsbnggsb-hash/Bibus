@@ -118,6 +118,24 @@ impl App {
         library::scan(&dirs)
     }
 
+    /// Solo file audio nella cartella dei brani scaricati; su Android anche nelle altre dell'app,
+    /// su PC no: li' c'e' la musica dell'utente.
+    pub fn delete(&self, ids: Vec<String>) -> Vec<String> {
+        let mut roots = vec![self.downloads.clone()];
+        if cfg!(target_os = "android") {
+            roots.extend(self.settings.lock().unwrap().folders.clone());
+        }
+        let roots: Vec<_> = roots.iter().filter_map(|r| r.canonicalize().ok()).collect();
+        ids.into_iter()
+            .filter(|id| {
+                // la cartella vera del file: niente ".." ne' collegamenti che portano fuori
+                let p = std::path::Path::new(id);
+                let dir = p.parent().and_then(|d| d.canonicalize().ok());
+                library::is_audio(p) && dir.is_some_and(|d| roots.iter().any(|r| d.starts_with(r))) && std::fs::remove_file(p).is_ok()
+            })
+            .collect()
+    }
+
     /// Il file di un brano gia' scaricato: il nome finisce con `[id]`.
     #[cfg_attr(not(any(test, target_os = "android")), allow(dead_code))]
     pub fn downloaded(&self, id: &str) -> Option<PathBuf> {
@@ -165,6 +183,14 @@ mod tests {
         assert!(a.like(t.clone()).unwrap());
         assert!(std::fs::read_to_string(base.join("c/settings.json")).unwrap().contains("abcdefghijk"));
         assert!(!a.like(t).unwrap());
+        // eliminare: solo i brani scaricati, e niente trucchi con i percorsi
+        let (song, note, mine) = (base.join("d/Tizio - Brano [abcdefghijk].opus"), base.join("d/note.txt"), base.join("mia.flac"));
+        std::fs::write(&note, b"").unwrap();
+        std::fs::write(&mine, b"").unwrap();
+        let id = |p: &std::path::Path| p.display().to_string();
+        let gone = a.delete(vec![id(&song), id(&note), id(&mine), id(&base.join("d/../mia.flac")), id(&base.join("d/manca.opus"))]);
+        assert_eq!(gone, [id(&song)]);
+        assert!(!song.exists() && note.exists() && mine.exists() && a.downloaded("abcdefghijk").is_none());
         let _ = std::fs::remove_dir_all(base);
     }
 }
