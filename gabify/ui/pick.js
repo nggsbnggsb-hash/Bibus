@@ -114,7 +114,7 @@ const Pick = (() => {
       h('b', { className: 'count', textContent: n === 1 ? L('1 scelto') : L('{0} scelti', n) }),
       b(full ? L('Nessuno') : L('Tutti'), () => { picked = new Map(full ? [] : all.map(t => [key(t), t])); render(); }),
       b(L('+ Playlist'), () => addToPlaylist(l), !n),
-      view !== 'favorites' && b('♥ ' + L('Preferiti'), () => {
+      view !== 'favorites' && b('♥\uFE0E ' + L('Preferiti'), () => {
         const add = l.filter(t => !favorites().some(f => same(f, t)));
         settings.playlists.Preferiti = [...favorites(), ...add]; save(); toast(L('Aggiunto a {0}', L('Preferiti')), 2500); stop();
       }, !n),
