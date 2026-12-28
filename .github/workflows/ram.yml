@@ -1,7 +1,7 @@
 name: ram
 on:
   push:
-    branches: [misura-ram]
+    branches: [misura-ram-lunga]
 permissions:
   contents: read
 env:
@@ -9,7 +9,7 @@ env:
 jobs:
   linux:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@v4
       - run: |
@@ -21,17 +21,3 @@ jobs:
         with: { name: brani, path: brani }
       - if: always()
         run: for f in esito/*.png; do echo "FOTO:$(basename $f .png):$(convert $f -resize 500x -quality 45 jpg:- | base64 -w0)"; done
-  windows:
-    needs: linux
-    runs-on: windows-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { name: brani, path: brani }
-      - run: gh release download v12.6.0 -p Bibus-windows.exe -R $env:GITHUB_REPOSITORY
-      - shell: powershell
-        run: ./gabify/tools/ram/windows.ps1
-      - if: always()
-        shell: bash
-        run: for f in esito/*.png; do echo "FOTO:$(basename $f .png):$(magick $f -resize 500x -quality 45 jpg:- | base64 -w0)"; done
