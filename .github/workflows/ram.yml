@@ -1,0 +1,37 @@
+name: ram
+on:
+  push:
+    branches: [misura-ram]
+permissions:
+  contents: read
+env:
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update >/dev/null; sudo apt-get install -y ffmpeg imagemagick xvfb xdotool dbus-x11 pulseaudio libwebkit2gtk-4.1-0 gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav gstreamer1.0-pulseaudio >/dev/null
+          gh release download v12.6.0 -p Bibus-linux -R "$GITHUB_REPOSITORY"; chmod +x Bibus-linux
+          bash gabify/tools/ram/brani.sh brani; pulseaudio --start --exit-idle-time=-1 || true
+          xvfb-run -a -s "-screen 0 1280x860x24" dbus-run-session bash gabify/tools/ram/linux.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: brani, path: brani }
+      - if: always()
+        run: for f in esito/*.png; do echo "FOTO:$(basename $f .png):$(convert $f -resize 500x -quality 45 jpg:- | base64 -w0)"; done
+  windows:
+    needs: linux
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: brani, path: brani }
+      - run: gh release download v12.6.0 -p Bibus-windows.exe -R $env:GITHUB_REPOSITORY
+      - shell: powershell
+        run: ./gabify/tools/ram/windows.ps1
+      - if: always()
+        shell: bash
+        run: for f in esito/*.png; do echo "FOTO:$(basename $f .png):$(magick $f -resize 500x -quality 45 jpg:- | base64 -w0)"; done
