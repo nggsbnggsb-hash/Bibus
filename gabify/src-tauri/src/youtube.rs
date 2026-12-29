@@ -340,6 +340,36 @@ mod tests {
         assert_eq!(ids("?"), "abb2de");
     }
 
+    #[tokio::test]
+    #[ignore]
+    async fn jod_dal_vero() {
+        let rp = RustyPipe::builder().no_storage().build().unwrap();
+        let mut hit = None;
+        for q in ["jo D", "jo D RMX", "producedbyjoo", "gangsta shit x lets go jo d rmx", "kid yugi simba la rue denaro jo d", "denaro jo d rmx", "simba la rue dettaglio jo d rmx", "simba la rue louis v jo d rmx", "simba la rue louis v"] {
+            match search_all(&rp, q).await {
+                Err(e) => println!("VERO [{q}] ERRORE {e}"),
+                Ok(l) => {
+                    println!("VERO [{q}] {} risultati", l.len());
+                    for (i, t) in l.iter().enumerate() {
+                        let his = t.artist.to_lowercase().contains("jo d") || t.title.to_lowercase().contains("jo d");
+                        if his || i < 3 { println!("VERO   {}{i} {} | {} | {} | {}s", if his { "* " } else { "" }, t.id, t.title, t.artist, t.duration); }
+                        if t.artist.trim().eq_ignore_ascii_case("jo d") && t.title.to_lowercase().contains("rmx") && hit.is_none() { hit = Some(t.id.clone()); }
+                    }
+                }
+            }
+        }
+        match rp.query().music_search_artists("jo D").await { Ok(r) => for a in r.items.items { println!("VERO artista {} {} {:?}", a.id, a.name, a.subscriber_count) }, Err(e) => println!("VERO artisti {e}") }
+        println!("VERO da brano {hit:?}");
+        for track in [hit, None] {
+            match artist(&rp, "jo D", None, track.clone()).await {
+                Ok(p) => { println!("VERO profilo da {track:?}: {} {} iscritti {:?}, brani {}", p.id, p.name, p.subscribers, p.tracks.len());
+                    let l = lengths(&rp, p.lists, p.tracks.iter().map(|t| t.id.clone()).collect()).await; println!("VERO durate {}", l.len());
+                    for t in p.tracks { println!("VERO    {} | {}", t.id, t.title) } }
+                Err(e) => println!("VERO profilo ERRORE {e}"),
+            }
+        }
+    }
+
     /// Le canzoni di mosy: nella ricerca, e il suo profilo invece di quello dell'omonimo.
     #[tokio::test]
     #[ignore]
