@@ -24,7 +24,7 @@ const Modal = (() => {
 const Disc = (() => {
   const ALL = { olo: 'Olografico', angelo: 'Angelo', ali: 'Ali', sagoma: 'Figura di luce', cromo: 'Metallo liquido', eclissi: 'Eclissi', farfalla: 'Farfalla', tribale: 'Cromato', rosa: 'Rosa', onde: 'Onde' };
   const NAMES = Object.keys(ALL), FIRST = { fav: 'angelo', recent: 'olo', top: 'eclissi' };
-  const pic = (cls, src) => h('img', { className: cls, src, alt: '', decoding: 'async', draggable: false });
+  const pic = (cls, src) => h('img', { className: cls, src, alt: '', decoding: 'sync', draggable: false });
   const src = v => v.startsWith('img:') ? url('disc', { n: v.slice(4) }) : `discs/${v}.webp`;
   // una playlist senza disco scelto ne ha sempre lo stesso, ricavato dal nome
   const auto = n => NAMES[[...n].reduce((a, c) => (a * 31 + c.codePointAt(0)) >>> 0, 7) % NAMES.length];

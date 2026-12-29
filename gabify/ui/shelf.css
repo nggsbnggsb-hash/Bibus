@@ -22,6 +22,8 @@ html:not(.phone) .strip.discs{scrollbar-width:thin}
 html:not(.phone) .dcard:hover .cd{transform:translateX(5px)}
 .dcard:focus-visible .cd{outline:2px solid var(--accent);outline-offset:3px}
 
+.acard div.avatar{display:grid;place-items:center;font-size:1.7em;background:color-mix(in srgb,var(--text) 14%,transparent)}
+
 .dhead{grid-column:1/-1;display:flex;gap:18px;align-items:center;padding:4px 6px 18px}
 .dhead .cd{width:196px;z-index:1}
 .phone .dhead .cd{width:min(42vw,180px)}

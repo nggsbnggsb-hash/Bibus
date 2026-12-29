@@ -531,7 +531,7 @@ async function openArtist(name, from = {}) {
 const subsText = n => L('{0} iscritti', new Intl.NumberFormat(lang, { notation: 'compact' }).format(n));
 function artistStrip(list) {
   return h('div', { className: 'strip' }, ...list.map(a => {
-    const img = a.image ? h('img', { className: 'avatar', src: hd(a.image, 300), alt: '' }) : h('div', { className: 'avatar' });
+    const img = a.image ? h('img', { className: 'avatar', src: hd(a.image, 300), alt: '' }) : h('div', { className: 'avatar', textContent: a.name.slice(0, 1) });
     img.onerror = () => img.removeAttribute('src');
     return h('div', { className: 'acard', onclick: () => openArtist(a.name, { id: a.id }) }, img,
       h('div', { className: 'aname', textContent: a.name }),

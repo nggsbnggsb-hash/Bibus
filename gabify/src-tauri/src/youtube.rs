@@ -416,5 +416,12 @@ mod tests {
         println!("VERO durate {} su {}", lengths(&rp, p.lists, p.tracks.iter().map(|t| t.id.clone()).collect()).await.len(), p.tracks.len());
         let p = artist(&rp, "Artie 5ive", None, None).await.unwrap();
         println!("VERO profilo normale {} {:?} {} elenchi {}", p.name, p.subscribers, p.tracks.len(), p.lists.len());
+        for id in [p.id.as_str(), "UCuAXFkgsw1L7xaCfnd5JJOw"] {
+            let l = albums(&rp, id).await.unwrap();
+            println!("VERO album di {id}: {}", l.iter().map(|a| format!("{} {} {:?}", a.title, a.kind, a.year)).collect::<Vec<_>>().join(" | "));
+            let a = album(&rp, &l[0].id).await.unwrap();
+            println!("VERO album aperto: {} di {} {:?} {}", a.title, a.artist, a.year, a.cover.chars().take(45).collect::<String>());
+            for t in a.tracks { println!("VERO   {} | {} | {} | {}s", t.id, t.title, t.artist, t.duration); }
+        }
     }
 }

@@ -62,7 +62,7 @@ echo "== widget"; adb shell am force-stop $P; sleep 1; adb shell am broadcast -n
 adb shell appwidget grantbind --package $P --user 0; adb shell am start -n $P/.ProvaHost >/dev/null; sleep 14; foto C1-widget; adb logcat -d -s PROVA | grep collegato
 tocca 198 178; sleep 5; foto C2-suona; stato | head -2; tocca 198 178; sleep 3; stato | head -1; foto C2b-pausa
 for k in 3-playlist 4-ultimi 5-piu 6-artisti; do tocca 258 113; sleep 4; foto C$k; done
-tocca 62 161; sleep 18; foto C7-profilo; scorri 150 480 150 150 1200; sleep 5; foto C7b-album; tocca 75 330; sleep 9; foto C7c-aperto; adb shell input keyevent 4; sleep 2; foto C7d-indietro
+tocca 62 161; sleep 18; foto C7-profilo; scorri 150 480 150 150 1200; sleep 5; foto C7b-album; tocca 75 215; sleep 10; foto C7c-aperto; adb shell input keyevent 4; sleep 2; foto C7d-indietro
 adb shell am start -n $P/.ProvaHost >/dev/null; sleep 5; tocca 258 113; sleep 3; tocca 71 291; sleep 9; foto C8-disco; stato | head -3; adb shell dumpsys activity services $P | grep isForeground | head -2
 echo "== novita' 13"; adb shell am force-stop $P; sleep 1; adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 14; foto D1-libreria; scorri 150 480 150 260 1200; sleep 2; foto D2-raccolte
 tocca 271 640; sleep 3; tocca 67 270; sleep 4; foto D3-wrapped; adb shell input keyevent 4; sleep 2; scorri 150 480 150 280 1500; sleep 2; foto D4-backup; tocca 62 379; sleep 3; foto D5-salvato; adb shell ls -la /sdcard/Download
