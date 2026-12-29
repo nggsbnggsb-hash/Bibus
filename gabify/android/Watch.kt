@@ -160,7 +160,7 @@ object Watch {
 
     // ---------- dall'orologio ----------
     /** Il servizio va tenuto collegato mentre si comanda: cosi' passa in primo piano quando la musica parte. */
-    private fun withService(job: () -> Unit) {
+    fun withService(job: () -> Unit) {
         val f = link ?: MediaController.Builder(app, SessionToken(app, ComponentName(app, BibusMediaService::class.java))).buildAsync().also { link = it }
         f.addListener({ try { f.get(); job() } catch (_: Throwable) { link = null } }, { Engine.main.post(it) })
         Engine.main.removeCallbacks(leave)
@@ -180,7 +180,7 @@ object Watch {
             val p = Engine.player
             when (o.optString("c")) {
                 "ciao" -> { lastQueue = ""; changed(true); Engine.work.execute { answer(from, "radice") } }
-                "toggle" -> withService { if (p.playWhenReady && p.playbackState != androidx.media3.common.Player.STATE_IDLE && p.playbackState != androidx.media3.common.Player.STATE_ENDED) p.pause() else resume() }
+                "toggle" -> withService { toggle() }
                 "next" -> withService { p.seekToNext(); Engine.start() }
                 "prev" -> withService { p.seekToPrevious(); Engine.start() }
                 "seek" -> p.seekTo(o.optLong("v").coerceAtLeast(0))
@@ -217,6 +217,11 @@ object Watch {
                 }
             }
         }
+    }
+
+    fun toggle() {
+        val p = Engine.player
+        if (p.playWhenReady && p.playbackState != androidx.media3.common.Player.STATE_IDLE && p.playbackState != androidx.media3.common.Player.STATE_ENDED) p.pause() else resume()
     }
 
     private fun resume() {

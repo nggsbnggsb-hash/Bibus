@@ -443,6 +443,7 @@ window.bibusEvent = async (type, s) => {
     return;
   }
   if (type === 'lan') return Sync.lan(s);
+  if (type === 'open') return called();
   if (type === 'watch') { if (view === 'settings' && !$('syncbox')?.contains(document.activeElement)) { const y = $('content').scrollTop; renderSettings(); $('content').scrollTop = y; } return; }
   if (type === 'mode') { if (s && ui.shuffle !== s.shuffle) { ui.shuffle = s.shuffle; applyUi(); save(); } return; } // cambiato dall'orologio
   if (type !== 'state' || !s || !('count' in s)) return;
@@ -959,6 +960,11 @@ function openPlaylist(n, from) {
   leave(); openList = n; $('query').value = ''; $('content').scrollTop = 0;
   render(); Shelf.arrive(a);
 }
+// un artista toccato sul widget
+function called() {
+  let w = null; try { w = JSON.parse(native?.wanted?.() || 'null'); } catch {}
+  if (w?.name) { Modal.close(); go('library'); openArtist(w.name, w.id ? { id: w.id } : {}); }
+}
 function go(v) {
   trail.length = 0; disc = null; Heard.fresh(); setTimeout(reach);
   if (!PHONE) Lyrics.close();
@@ -1051,6 +1057,7 @@ const start = async () => {
   const scene = /url\("?([^")]+)/.exec(getComputedStyle($('scene')).backgroundImage)?.[1], ready = [document.fonts?.ready];
   if (scene) { const i = new Image(); i.src = scene; ready.push(i.decode().catch(() => {})); }
   await Promise.race([Promise.all(ready), new Promise(r => setTimeout(r, 1500))]);
+  called();
   introAtStart.appReady();
   await introAtStart.playing;
   document.documentElement.classList.remove('booting');

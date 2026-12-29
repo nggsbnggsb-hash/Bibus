@@ -54,7 +54,17 @@ echo "== playlist condivisa"; tocca 179 640; sleep 2; foto 9a-playlist; tocca 60
 tocca 110 280; sleep 2; C=$(printf '%012d' "${GITHUB_RUN_ID:-0}"); for k in 0 4 8; do adb shell input text "${C:$k:4}"; sleep 3; done; foto 9c-codice; adb shell input keyevent 66; sleep 5; foto 9d-cerco; sleep 30; foto 9e-entrato
 tocca 106 132; sleep 3; foto 9f-aggiorno; sleep 25; foto 9g-aggiornata
 echo "== selezione ed eliminazione"; adb shell am force-stop $P; sleep 1; adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 16; tocca 25 640; sleep 2; foto B1-libreria; echo "prima: $(adb shell ls $D | tr '\n' ' ')"
-adb shell input swipe $((110*36/10)) $((276*36/10)) $((110*36/10)) $((276*36/10)) 900; sleep 2; foto B2-premuto; tocca 110 415; sleep 2; foto B3-due
-tocca 150 173; sleep 1; foto B4-conferma; tocca 150 173; sleep 3; foto B5-eliminati; echo "dopo: $(adb shell ls $D | tr '\n' ' ')"; stato | head -1
+scorri() { adb shell input swipe $(($1*36/10)) $(($2*36/10)) $(($3*36/10)) $(($4*36/10)) ${5:-900}; }
+scorri 280 248 10 248 300; sleep 2; foto B1b-raccolte; tocca 225 248; sleep 2; foto B1c-scaricati
+scorri 110 359 110 359; sleep 2; foto B2-premuto; tocca 110 520; sleep 2; foto B3-due
+tocca 128 166; sleep 1; foto B4-conferma; tocca 128 166; sleep 3; foto B5-eliminati; echo "dopo: $(adb shell ls $D | tr '\n' ' ')"; stato | head -1
+echo "== widget"; adb shell am force-stop $P; sleep 1; adb shell am broadcast -n $P/.Prova --es prepara si >/dev/null; sleep 4; adb logcat -d -s PROVA | grep preparato; adb shell am force-stop $P
+adb shell appwidget grantbind --package $P --user 0; adb shell am start -n $P/.ProvaHost >/dev/null; sleep 14; foto C1-widget; adb logcat -d -s PROVA | grep collegato
+tocca 206 142; sleep 5; foto C2-suona; stato | head -2; tocca 206 142; sleep 3; stato | head -1
+for k in 3-playlist 4-ultimi 5-piu 6-artisti; do tocca 265 72; sleep 4; foto C$k; done
+tocca 62 125; sleep 18; foto C7-profilo; scorri 150 480 150 150 1200; sleep 5; foto C7b-album; tocca 75 330; sleep 9; foto C7c-aperto; adb shell input keyevent 4; sleep 2; foto C7d-indietro
+adb shell am start -n $P/.ProvaHost >/dev/null; sleep 5; tocca 265 72; sleep 3; tocca 72 255; sleep 9; foto C8-disco; stato | head -3; adb shell dumpsys activity services $P | grep isForeground | head -2
+echo "== novita' 13"; adb shell am force-stop $P; sleep 1; adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 14; foto D1-libreria; scorri 150 480 150 260 1200; sleep 2; foto D2-raccolte
+tocca 271 640; sleep 3; tocca 67 270; sleep 4; foto D3-wrapped; adb shell input keyevent 4; sleep 2; scorri 150 480 150 280 1500; sleep 2; foto D4-backup; tocca 62 379; sleep 3; foto D5-salvato; adb shell ls -la /sdcard/Download
 adb logcat -d > $O/tutto.txt; echo "== copertine"; grep -iE "BibusArt|BitmapLoad|Failed to load bitmap|NotificationProvider|decodeStream" $O/tutto.txt | head; echo "== errori"; grep -vE "D AndroidRuntime|I AndroidRuntime" $O/tutto.txt | grep -E "FATAL|AndroidRuntime|panicked|F DEBUG|F libc|Fatal signal|ExoPlayerImplInternal|AudioTrack.*(rror|fail)|am_kill|Killing.*bibus|Bibus   :|UnsatisfiedLink|ANR in $P" | cut -c1-260 | head -60
 adb shell pidof $P >/dev/null && echo "processo vivo" || echo "PROCESSO MORTO"

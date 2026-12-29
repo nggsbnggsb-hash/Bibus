@@ -71,6 +71,7 @@ class BibusMediaService : MediaLibraryService() {
         Engine.onLikes = null
         Engine.player.removeListener(heart)
         session?.release(); session = null
+        Widgets.touch()
         super.onDestroy()
     }
 

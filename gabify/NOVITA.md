@@ -1,3 +1,14 @@
+## 13.0.0
+
+- Libreria a righe: artisti seguiti, album preferiti e le raccolte su CD (Preferiti, Ultimi ascoltati, Più ascoltati, Scaricati). Tocchi un disco e la lista scende.
+- Dieci dischi disegnati tra cui scegliere, anche per le tue playlist, oppure una tua immagine stampata sul CD.
+- Album: nel profilo degli artisti, da ascoltare in ordine. Con il cuore finiscono nella Libreria e in Playlist. In Personalizza scegli tra copertina e vinile.
+- Ascolti: quante volte e per quanto hai sentito un brano (tienilo premuto, poi Dettagli) o un artista (nel profilo), e il Wrapped dell’anno. Con il Sync telefono e PC si sommano.
+- Riordina playlist, preferiti e coda trascinando i brani.
+- Backup completo in un file, con ripristino, e playlist in CSV.
+- Playlist condivise: una riga di artisti in alto, scelti da voi.
+- Android: due widget, il lettore con le schede e lo sfondo che vuoi, e un disco che suona un album al tocco.
+
 ## 12.6.0
 
 - Eliminare i brani scaricati: il cestino accanto a ogni brano, oppure più brani insieme. Nelle playlist resta la versione online.

@@ -10,7 +10,7 @@ main = mains[0]
 pkg = re.search(r"^package\s+(\S+)", main.read_text(), re.M).group(1)
 print("package:", pkg, "->", main.parent)
 
-for name in ("BibusMedia", "BibusMediaService", "Engine", "Core", "Sound", "BibusArt", "Watch"):
+for name in ("BibusMedia", "BibusMediaService", "Engine", "Core", "Sound", "BibusArt", "Watch", "Widget"):
     (main.parent / (name + ".kt")).write_text((here / (name + ".kt")).read_text().replace("__PACKAGE__", pkg))
 main.write_text((here / "MainActivity.kt.tpl").read_text().replace("__PACKAGE__", pkg))
 
@@ -41,6 +41,17 @@ if "BibusMediaService" not in x:
             </intent-filter>
         </service>
         <service android:name="{pkg}.BibusSendService" android:exported="false" android:foregroundServiceType="dataSync" />
+        <receiver android:name="{pkg}.BibusWidget" android:exported="true" android:label="Bibus">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/bibus_widget" />
+        </receiver>
+        <receiver android:name="{pkg}.BibusDiscWidget" android:exported="true" android:label="@string/w_disco">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/bibus_disco" />
+        </receiver>
+        <activity android:name="{pkg}.BibusDiscPick" android:exported="true" android:excludeFromRecents="true" android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" /></intent-filter>
+        </activity>
         <provider android:name="{pkg}.BibusArt" android:authorities="{pkg}.art" android:exported="true" />
         <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />
 """
@@ -129,7 +140,38 @@ import xml.dom.minidom
 xml.dom.minidom.parse(str(mf))
 print("icone ok")
 
+# widget: gli stessi dischi dell'app, piu' sfondi e anteprime
+(res / "layout").mkdir(exist_ok=True)
+for f in ("bibus_widget", "bibus_disco"):
+    (res / "layout" / (f + ".xml")).write_text((here / "widget" / (f + ".xml")).read_text())
+for f in (here.parent / "ui/discs").glob("*.webp"):
+    (res / "drawable-nodpi" / ("disco_" + f.name)).write_bytes(f.read_bytes())
+for f in (here / "widget").glob("*.webp"):
+    (res / "drawable-nodpi" / f.name).write_bytes(f.read_bytes())
+HEAD = '<?xml version="1.0" encoding="utf-8"?>\n'
+NS = 'xmlns:android="http://schemas.android.com/apk/res/android"'
+for name, path in {
+    "left": "M15.400,5.400L14,4l-8,8 8,8 1.400,-1.400L8.800,12z", "right": "M8.600,5.400L10,4l8,8 -8,8 -1.400,-1.400L15.200,12z",
+    "play": "M7,4.600v14.800L19.500,12z", "pause": "M6,5h4v14H6zM14,5h4v14h-4z",
+    "prev": "M6,5h2.400v14H6zM20,5.200v13.600L9.300,12z", "next": "M15.600,5H18v14h-2.400zM4,5.200v13.600L14.700,12z",
+}.items():
+    (res / f"drawable/w_{name}.xml").write_text(HEAD + f'<vector {NS} android:width="26dp" android:height="26dp" android:viewportWidth="24" android:viewportHeight="24"><path android:fillColor="#FFFFFFFF" android:pathData="{path}" /></vector>\n')
+(res / "drawable/w_pill.xml").write_text(HEAD + f'<shape {NS} android:shape="rectangle"><solid android:color="#40FFFFFF" /><corners android:radius="21dp" /></shape>\n')
+for d, r in (("drawable", "22dp"), ("drawable-v31", "@android:dimen/system_app_widget_background_radius")):
+    (res / d).mkdir(exist_ok=True)
+    (res / d / "w_round.xml").write_text(HEAD + f'<shape {NS} android:shape="rectangle"><solid android:color="#00000000" /><corners android:radius="{r}" /></shape>\n')
+(res / "values/bibus_widget.xml").write_text(HEAD + '<resources><style name="BibusOmbra"><item name="android:shadowColor">#CC000000</item><item name="android:shadowRadius">4</item><item name="android:shadowDy">1</item></style>'
+    '<string name="w_disco">Bibus disc</string><string name="w_testo">Player, most played songs and playlists, artists</string><string name="w_testo_disco">An album or playlist: tap and it plays</string></resources>\n')
+(res / "values-it").mkdir(exist_ok=True)
+(res / "values-it/bibus_widget.xml").write_text(HEAD + '<resources><string name="w_disco">Disco Bibus</string><string name="w_testo">Lettore, brani e playlist più ascoltati, artisti</string><string name="w_testo_disco">Un album o una playlist: tocchi e suona</string></resources>\n')
+info = lambda size, extra: HEAD + f'<appwidget-provider {NS} {size} android:resizeMode="horizontal|vertical" android:updatePeriodMillis="0" android:widgetCategory="home_screen" {extra} />\n'
+(res / "xml/bibus_widget.xml").write_text(info('android:minWidth="250dp" android:minHeight="110dp" android:minResizeWidth="220dp" android:minResizeHeight="110dp" android:targetCellWidth="4" android:targetCellHeight="2"',
+    'android:initialLayout="@layout/bibus_widget" android:previewImage="@drawable/widget_anteprima" android:description="@string/w_testo"'))
+(res / "xml/bibus_disco.xml").write_text(info('android:minWidth="110dp" android:minHeight="110dp" android:minResizeWidth="50dp" android:minResizeHeight="50dp" android:targetCellWidth="2" android:targetCellHeight="2"',
+    f'android:initialLayout="@layout/bibus_disco" android:previewImage="@drawable/disco_anteprima" android:description="@string/w_testo_disco" android:configure="{pkg}.BibusDiscPick" android:widgetFeatures="reconfigurable"'))
+print("widget ok")
+
 if os.environ.get("BIBUS_PROVA"):
     (main.parent / "Prova.kt").write_text((here / "prova/Prova.kt").read_text().replace("__PACKAGE__", pkg))
-    mf.write_text(mf.read_text().replace("</application>", f'        <receiver android:name="{pkg}.Prova" android:exported="true" />\n    </application>', 1))
+    mf.write_text(mf.read_text().replace("</application>", f'        <receiver android:name="{pkg}.Prova" android:exported="true" />\n        <activity android:name="{pkg}.ProvaHost" android:exported="true" />\n    </application>', 1))
     print("build di prova")

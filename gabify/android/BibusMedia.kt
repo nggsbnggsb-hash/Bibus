@@ -26,6 +26,13 @@ object BibusMedia {
     /** Usato solo dalla build di prova. */
     var appForTest: Context? = null
     var onExpanded: ((Boolean) -> Unit)? = null
+    @Volatile var wanted: String? = null
+    fun open(i: android.content.Intent?) {
+        val u = i?.data?.takeIf { it.scheme == "bibus" && it.authority == "artista" } ?: return
+        wanted = JSONObject().put("id", u.getQueryParameter("id") ?: "").put("name", u.getQueryParameter("name") ?: return).toString()
+        i.data = null
+        send("open")
+    }
     private val main = Handler(Looper.getMainLooper())
     private var link: ListenableFuture<MediaController>? = null
 
@@ -89,7 +96,7 @@ object BibusMedia {
         @JavascriptInterface fun seek(ms: Double) = go { Engine.player.seekTo(ms.toLong()) }
         @JavascriptInterface fun state(): String = Engine.state()
         @JavascriptInterface fun queue(): String = Engine.queue()
-        @JavascriptInterface fun likes() { Engine.work.execute { try { Engine.readLikes() } catch (_: Throwable) {} } }
+        @JavascriptInterface fun likes() { Engine.work.execute { try { Engine.readLikes() } catch (_: Throwable) {}; Engine.main.post { Widgets.touch() } } }
 
         @JavascriptInterface
         fun options(json: String) = go {
@@ -163,6 +170,27 @@ object BibusMedia {
             val i = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text)
             activity?.startActivity(android.content.Intent.createChooser(i, null))
         }
+
+        /** Un file preparato dal nucleo (backup o CSV) finisce tra i Download, dove si trova con qualunque app. */
+        @JavascriptInterface
+        fun saveFile(path: String, name: String): Boolean = try {
+            val f = java.io.File(path)
+            if (Build.VERSION.SDK_INT < 29 || !f.canonicalPath.startsWith(ctx.cacheDir.canonicalPath + "/")) false else {
+                val v = android.content.ContentValues().apply {
+                    put(android.provider.MediaStore.Downloads.DISPLAY_NAME, name)
+                    put(android.provider.MediaStore.Downloads.MIME_TYPE, if (name.endsWith(".csv")) "text/csv" else "application/json")
+                }
+                val u = ctx.contentResolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v)!!
+                ctx.contentResolver.openOutputStream(u)!!.use { o -> f.inputStream().use { it.copyTo(o) } }
+                f.delete(); true
+            }
+        } catch (e: Throwable) { android.util.Log.w("Bibus", "salvataggio", e); false }
+
+        /** Cambiato qualcosa che i widget mostrano. */
+        @JavascriptInterface fun widget() = go { Widgets.touch() }
+
+        /** Artista toccato su un widget: la pagina lo ritira quando e' pronta. */
+        @JavascriptInterface fun wanted(): String { val w = wanted; wanted = null; return w ?: "null" }
 
         @JavascriptInterface
         fun callWatch() = go { Watch.call() }

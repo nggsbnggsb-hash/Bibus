@@ -94,3 +94,15 @@ s = near(a, np.deg2rad(3), .13) * smooth(.52, .6, r) * smooth(.93, .82, r) * .85
 s = s * gr2 + .05 * (near(a, np.deg2rad(-60), .5) + near(a, np.deg2rad(120), .5))
 for R0, w, k in ((.985, .004, .9), (.965, .0025, .45), (.93, .0018, .35)): s += k * np.exp(-((r - R0) / w) ** 2) * (.45 + .55 * np.cos(a * 1.0 + .8) ** 2)
 save("riflessi", np.ones((N, N, 3)), np.clip(s, 0, .95))
+
+# sfondo astratto del widget
+W, H = 1000, 520
+def wide(s, sd): v = G(np.random.default_rng(sd).normal(size=(H, W)), s, mode="wrap"); return v / v.std()
+i, j = np.mgrid[0:H, 0:W]
+f = M(wide((40, 130), 71), [i + 60 * wide(70, 72), j + 90 * wide(80, 73)], order=1, mode="wrap")
+fold = (1 - np.abs(np.sin(np.pi * f * .8))) ** 5
+t = smooth(-1.6, 1.6, wide((90, 160), 74))[..., None]
+base = np.array([.10, .07, .24]) * (1 - t) + np.array([.42, .10, .30]) * t
+light = np.array([.42, .62, 1]) * (1 - t) + np.array([1, .62, .44]) * t
+rgb = base * (.55 + .30 * f.clip(-1.5, 1.5)[..., None]) + light * (fold * .55 + .10 * smooth(0, 2, f))[..., None]
+Image.fromarray((np.clip(rgb, 0, 1) * 255).astype("uint8")).save(f"{out}/_astratto.png")

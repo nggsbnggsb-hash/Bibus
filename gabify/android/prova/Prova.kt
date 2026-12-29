@@ -17,6 +17,7 @@ class Prova : BroadcastReceiver() {
     private fun log(s: String) { Log.i("PROVA", s) }
     override fun onReceive(ctx: Context, intent: Intent) {
         val app = ctx.applicationContext
+        if (intent.hasExtra("prepara")) return prepara(app)
         val query = intent.getStringExtra("cerca") ?: "brano"
         val f = MediaBrowser.Builder(app, SessionToken(app, ComponentName(app, BibusMediaService::class.java))).buildAsync()
         thread {
@@ -58,10 +59,23 @@ class Prova : BroadcastReceiver() {
                 log("di nuovo " + ui { "${b.isPlaying} titolo=${b.mediaMetadata.title}" })
                 BibusMedia.appForTest = app; orologio { j -> ui(j) }
                 qualita(app) { j -> ui(j) }
+                conta(app) { j -> ui(j) }
                 ui { b.setMediaItem(MediaItem.Builder().setMediaId(lib[1 % lib.size].mediaId).build()); b.prepare(); b.play() }; Thread.sleep(1500)
             } catch (e: Throwable) { log("ERRORE $e"); Log.e("PROVA", "traccia", e) }
             log("FINE")
         }
+    }
+
+    /** Una libreria finta per vedere widget, dischi e Wrapped; va chiamata ad app chiusa, prima che parta il nucleo. */
+    private fun prepara(app: Context) {
+        fun t(i: Int, n: String, a: String) = """{"id":"prova00000$i","source":"youtube","title":"$n","artist":"$a","album":"","duration":180,"quality":"YouTube Music","cover":"https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"}"""
+        val l = listOf(t(1, "Notte chiara", "Lena"), t(2, "Vetro", "Marea"), t(3, "Onde corte", "Lena"), t(4, "Riva", "Nord"))
+        java.io.File(app.dataDir, "settings.json").writeText("""{"folders":[],"quality":"max","cookies":"","playlists":{"Preferiti":[${l[1]}],"Viaggio":[${l.joinToString(",")}],"Studio":[${l[3]}]},
+            "ui":{"lang":"it","intro":"off","artists":[{"id":"UCuAXFkgsw1L7xaCfnd5JJOw","name":"Lena","image":""},{"id":"","name":"Marea","image":""},{"id":"","name":"Nord","image":""}],
+            "albums":[{"id":"MPREb_vZl4Fu7nWgB","title":"Album di prova","artist":"Lena","kind":"album","year":2025,"cover":"https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"}]}}""")
+        val d = "0".repeat(32); val now = System.currentTimeMillis()
+        java.io.File(app.dataDir, "ascolti.json").writeText("""{"songs":{${l.withIndex().joinToString(",") { (i, x) -> """"prova00000${i + 1}":{"track":$x,"last":${now - i * 60000L},"by":{"$d":{"2026-11":[${9 - i},${(9 - i) * 170}],"2026-12":[${5 + i},${(5 + i) * 175}]}}}""" }}}}""")
+        log("preparato " + app.dataDir.list()?.joinToString())
     }
 
     /** Registra i campioni che vanno davvero all'uscita audio: poi confronto.py li mette accanto agli originali. */
@@ -86,6 +100,14 @@ class Prova : BroadcastReceiver() {
         ui { Engine.options(org.json.JSONObject(piatto)) }
     }
 
+    /** Un brano di 8 secondi sentito due volte di fila e una terza interrotta subito: devono risultare 2 ascolti e circa 17 secondi. */
+    private fun conta(app: Context, ui: (() -> Unit) -> Unit) {
+        val dir = app.getExternalFilesDir("Music")!!; val f = java.io.File(dir, "Conta [abcdefghijk].flac"); java.io.File(dir, "qb.flac").copyTo(f, true)
+        ui { Engine.options(org.json.JSONObject("""{"repeat":"one"}""")); Engine.load(listOf(org.json.JSONObject().put("id", f.path).put("source", "local").put("title", "Conta").put("artist", "Prova").put("duration", 8)), 0, 0, true) }
+        Thread.sleep(17500); ui { Engine.player.pause(); Engine.options(org.json.JSONObject("""{"repeat":"off"}""")) }; Thread.sleep(1500)
+        log("ascolti " + Core.ask("heard_short")); f.delete()
+    }
+
     /** Comandi come se arrivassero dall'orologio, e cio' che gli verrebbe risposto. */
     private fun orologio(ui: (() -> Unit) -> Unit) {
         Watch.spy = { p, t -> log("orologio $p ${t.take(330)}") }
@@ -103,4 +125,26 @@ class Prova : BroadcastReceiver() {
         val x = java.io.ByteArrayOutputStream(); Sender.write(BibusMedia.appForTest!!, org.json.JSONArray().put("/data/data/altro").put("").put("").put(1).put("l"), x); log("invio vietato: " + String(x.toByteArray()).drop(4))
         Watch.spy = null; Watch.quiet()
     }
+}
+
+/** Fa da schermata Home: mette i due widget su uno sfondo e lascia che la prova li tocchi. */
+@UnstableApi
+class ProvaHost : android.app.Activity() {
+    private val host by lazy { android.appwidget.AppWidgetHost(applicationContext, 77) }
+    override fun onCreate(b: android.os.Bundle?) {
+        super.onCreate(b)
+        val man = android.appwidget.AppWidgetManager.getInstance(this); val d = resources.displayMetrics.density
+        val box = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.VERTICAL; setBackgroundColor(0xFF4A6076.toInt()); setPadding((14 * d).toInt(), (70 * d).toInt(), (14 * d).toInt(), 0) }
+        for ((c, w, h) in listOf(Triple(BibusWidget::class.java, 380, 170), Triple(BibusDiscWidget::class.java, 170, 170))) {
+            val id = host.allocateAppWidgetId(); val o = android.os.Bundle().apply { putInt("appWidgetMinWidth", w); putInt("appWidgetMaxWidth", w); putInt("appWidgetMinHeight", h); putInt("appWidgetMaxHeight", h) }
+            if (c == BibusDiscWidget::class.java) getSharedPreferences("widget", MODE_PRIVATE).edit().putString("disco$id", """{"k":"list","id":"Viaggio","title":"Viaggio"}""").commit()
+            val ok = man.bindAppWidgetIdIfAllowed(id, ComponentName(this, c), o)
+            Log.i("PROVA", "widget ${c.simpleName} $id collegato=$ok")
+            if (!ok) continue
+            box.addView(host.createView(applicationContext, id, man.getAppWidgetInfo(id)), android.widget.LinearLayout.LayoutParams((w * d).toInt(), (h * d).toInt()).apply { bottomMargin = (24 * d).toInt() })
+        }
+        setContentView(box)
+    }
+    override fun onStart() { super.onStart(); host.startListening() }
+    override fun onStop() { super.onStop(); host.stopListening() }
 }

@@ -29,6 +29,7 @@ class MainActivity : TauriActivity() {
     }
     onBackPressedDispatcher.addCallback(this, back)
     BibusMedia.onExpanded = { back.isEnabled = it }
+    if (savedInstanceState == null) BibusMedia.open(intent)
   }
 
   /** Chiede la frequenza piu' alta dello schermo (90, 120, 144 Hz) alla risoluzione attuale. */
@@ -45,6 +46,11 @@ class MainActivity : TauriActivity() {
       a.preferredRefreshRate = best.refreshRate
       window.attributes = a
     } catch (_: Throwable) {}
+  }
+
+  override fun onNewIntent(intent: android.content.Intent) {
+    super.onNewIntent(intent)
+    BibusMedia.open(intent)
   }
 
   override fun onResume() {

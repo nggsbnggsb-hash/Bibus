@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import androidx.core.net.toUri
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -41,6 +42,8 @@ object Engine {
 
     /** Cresce a ogni modifica della coda fatta da qui: la pagina capisce che deve rileggerla. */
     @Volatile var rev = 0
+    /** Il disco del widget tondo che ha riempito la coda, finche' non la cambia qualcun altro. */
+    @Volatile var from = ""
     @Volatile private var snapshot = "{}"
     @Volatile private var queueText = "[]"
     @Volatile var likes: Set<String> = emptySet()
@@ -55,7 +58,7 @@ object Engine {
     fun init(ctx: Context) {
         if (::app.isInitialized) return
         app = ctx.applicationContext
-        Core.attach(app)
+        Core.attach(app); Widgets.init(app)
         main.post { try { Watch.init(app) } catch (_: Throwable) {} }
         work.execute { try { Core.base; readLikes(); readOptions() } catch (_: Throwable) {} }
     }
@@ -112,18 +115,52 @@ object Engine {
     }
 
     /** Mentre suona si segna il punto ogni dieci secondi: se il sistema chiude l'app si riparte da li'. */
-    private val beat = object : Runnable { override fun run() { remember(); main.postDelayed(this, 10_000) } }
+    private val beat = object : Runnable { override fun run() { remember(); listened(); if (due > 0 || unsent > 60_000) report(); main.postDelayed(this, 10_000) } }
 
     private val events = object : Player.Listener {
-        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) { error = null; retried.clear(); radio() }
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) { heard(mediaItem); error = null; retried.clear(); radio() }
         override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
             if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) writeQueue()
         }
         override fun onPlaybackStateChanged(state: Int) { if (state == Player.STATE_READY) { failures = 0; error = null } }
-        override fun onIsPlayingChanged(isPlaying: Boolean) { remember(); main.removeCallbacks(beat); if (isPlaying) main.postDelayed(beat, 10_000) }
+        override fun onIsPlayingChanged(isPlaying: Boolean) { if (isPlaying) since = SystemClock.elapsedRealtime() else { listened(); report() }; remember(); main.removeCallbacks(beat); if (isPlaying) main.postDelayed(beat, 10_000) }
         override fun onEvents(p: Player, e: Player.Events) = push()
         override fun onPlayerError(e: PlaybackException) = failed(e)
     }
+
+    // ---------- ascolti ----------
+    // vale dopo 30 secondi, o meta' brano se e' piu' corto; la stessa regola e' in ui/heard.js per il PC
+    private var song: JSONObject? = null
+    private var since = 0L
+    private var unsent = 0L
+    private var whole = 0L
+    private var due = 0
+    private var counted = false
+
+    private fun listened() {
+        if (since == 0L) return
+        val now = SystemClock.elapsedRealtime(); val d = now - since
+        since = if (made?.isPlaying == true) now else 0
+        unsent += d; whole += d
+        val long = (song?.optLong("duration") ?: 0) * 1000
+        if (!counted && whole >= if (long > 0) minOf(30_000, long / 2) else 30_000) { counted = true; due = 1 }
+    }
+    private fun report() {
+        val t = song ?: return; val secs = unsent / 1000; val plays = due
+        if (secs == 0L && plays == 0) return
+        unsent -= secs * 1000; due = 0
+        val month = java.text.SimpleDateFormat("yyyy-MM", java.util.Locale.ROOT).format(java.util.Date())
+        work.execute { try { Core.ask("heard", "track" to t, "plays" to plays, "secs" to secs, "month" to month); if (plays > 0) Widgets.touch() } catch (_: Throwable) {} }
+    }
+    /** Cambia il brano, o lo stesso ricomincia da capo. */
+    private fun heard(next: MediaItem?) {
+        listened(); report()
+        song = track(next); unsent = 0; whole = 0; due = 0; counted = false
+        since = if (made?.isPlaying == true) SystemClock.elapsedRealtime() else 0
+    }
+    fun now(): MediaItem? = made?.currentMediaItem
+    fun empty() = (made?.mediaItemCount ?: 0) == 0
+    fun sounding() = made?.let { it.playWhenReady && it.playbackState != Player.STATE_ENDED && it.playbackState != Player.STATE_IDLE } ?: false
 
     private fun failed(e: PlaybackException) {
         val p = player
@@ -168,7 +205,7 @@ object Engine {
     // ---------- comandi della pagina ----------
     fun load(tracks: List<JSONObject>, index: Int, at: Long, play: Boolean) {
         if (tracks.isEmpty()) return
-        askedRadio = ""; failures = 0; error = null
+        askedRadio = ""; failures = 0; error = null; from = ""
         val p = player
         p.setMediaItems(tracks.map { item(it) }, index.coerceIn(tracks.indices), if (at > 0) at else C.TIME_UNSET)
         p.prepare(); p.playWhenReady = play
@@ -234,7 +271,7 @@ object Engine {
             .put("shuffle", p.shuffleModeEnabled).put("repeat", p.repeatMode)
             .put("error", error ?: JSONObject.NULL).toString()
         BibusMedia.send("state", snapshot)
-        Watch.changed()
+        Watch.changed(); Widgets.player(id, sounding())
     }
     fun state() = snapshot
     fun queue() = queueText
