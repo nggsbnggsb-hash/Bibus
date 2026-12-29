@@ -1,0 +1,132 @@
+/* ===== Libreria a righe, dischi, finestrelle, Wrapped ===== */
+:root{--disc:164px}
+.phone{--disc:min(41vw,172px)}
+.shelfname{grid-column:1/-1;font-size:1.25em;margin:16px 6px 8px}
+.phone .shelfname{font-size:1.3em;margin:12px 6px 8px}
+.shelfhint{margin:6px 6px 14px}
+.strip.discs{gap:16px;padding:2px 6px 16px;scroll-snap-type:x proximity;scroll-padding:6px}
+html:not(.phone) .strip.discs{scrollbar-width:thin}
+.phone .strip.discs{margin-right:-12px;padding-right:18px}
+.phone .strip.mine,.phone .strip.faces{margin-right:-12px}
+.dcard:not(#x){flex:none;scroll-snap-align:start;width:var(--disc);min-height:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;clip-path:none;color:inherit;text-align:left;display:flex;flex-direction:column;gap:2px;font-weight:inherit;-webkit-backdrop-filter:none;backdrop-filter:none}
+.dcard .aname{margin-top:8px;max-width:100%}
+.dcard .small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;min-height:1.4em}
+.cd{position:relative;flex:none;width:100%;aspect-ratio:1;transition:transform .2s cubic-bezier(.2,.8,.2,1)}
+.cd img{position:absolute;inset:0;width:100%;height:100%;display:block;-webkit-user-drag:none}
+/* il disco sta dentro la custodia nello stesso punto in cui l'ho disegnato */
+.cd .cdart{left:6.84%;top:5.86%;width:87.1%;height:87.1%;border-radius:50%;object-fit:cover}
+.cd.vinyl .cdart{left:33%;top:33%;width:34%;height:34%;background:#222}
+.cd.front img{border-radius:min(var(--radius),14px);object-fit:cover;background:var(--surface);box-shadow:0 0 0 1px color-mix(in srgb,var(--text) 10%,transparent)}
+.cd.vinyl .cdcase,.cd.plain img{filter:drop-shadow(0 3px 8px rgba(0,0,0,.35))}
+.dcard:active .cd{transform:scale(.96)}
+html:not(.phone) .dcard:hover .cd{transform:translateX(5px)}
+.dcard:focus-visible .cd{outline:2px solid var(--accent);outline-offset:3px}
+
+.dhead{grid-column:1/-1;display:flex;gap:18px;align-items:center;padding:4px 6px 18px}
+.dhead .cd{width:196px;z-index:1}
+.phone .dhead .cd{width:min(42vw,180px)}
+.dhead .cd[title]{cursor:pointer}
+.dinfo{min-width:0;flex:1;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.phone .dhead{gap:14px;padding-bottom:14px}
+.phone .dinfo .heroDo{justify-content:flex-start;gap:8px}
+.dinfo .heroDo{align-items:center}
+.dlove:not(#x){display:grid;place-items:center;width:42px;height:42px;padding:0}
+.dlove svg{width:21px;height:21px}
+.dlove.liked{color:var(--accent)}
+.row.plist>.cd{width:max(var(--cover),52px)}
+.phone .row .plays{display:block!important;flex:none;font-size:.82em;white-space:nowrap}
+.row .plays{white-space:nowrap}
+/* sul telefono lo spazio serve al titolo */
+.phone .row:has(.plays) button:nth-of-type(n+3):not(.grip){display:none}
+
+/* riordino */
+.grip:not(#x){cursor:grab;touch-action:none}
+html:not(.phone) .row:not(:hover) .grip:not(:focus-visible){opacity:.25}
+.sorting.phone .row button:not(.grip){display:none}
+.sorting.phone .grip{width:48px;height:48px}
+.sorting #content>.row{cursor:default;content-visibility:visible}
+.dragging #content>.row{transition:transform .16s;content-visibility:visible}
+.dragging #content>.row.lifted{transition:none;position:relative;z-index:3;background:var(--surface);box-shadow:0 8px 24px rgba(0,0,0,.4);opacity:.96}
+.dragging,.dragging *{cursor:grabbing!important;user-select:none;-webkit-user-select:none}
+[data-skin=angel] .dragging #content>.row.lifted,[data-skin=angel].dragging #content>.row.lifted{background:#1c1c1c}
+
+/* finestrella */
+.modal{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:16px;background:rgba(0,0,0,.55)}
+.phone .modal{padding:calc(var(--sat) + 12px) 12px calc(var(--sab) + 12px)}
+.mcard{display:flex;flex-direction:column;width:min(560px,100%);max-height:100%;border-radius:min(calc(var(--radius) + 8px),28px);background:var(--surface);color:var(--text);box-shadow:0 24px 70px rgba(0,0,0,.55),inset 0 0 0 1px color-mix(in srgb,var(--text) 14%,transparent)}
+.material .mcard{background:var(--m-high)}
+.mhead{display:flex;align-items:center;gap:10px;padding:14px 12px 6px 20px}
+.mhead h2{flex:1;min-width:0;margin:0;font-size:1.3em;overflow-wrap:anywhere}
+.mclose:not(#x){display:grid;place-items:center;flex:none;width:42px;height:42px;min-height:0;padding:0;border:0;border-radius:50%;background:none;box-shadow:none}
+.mbody{overflow:auto;padding:6px 20px 20px}
+.mart{display:block;width:min(180px,46vw);aspect-ratio:1;object-fit:cover;border-radius:min(var(--radius),16px);margin:4px auto 14px}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:9px 18px}
+.facts dt{opacity:.65}
+.facts dd{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.facts+p{margin-top:14px}
+
+/* scelta dei dischi e degli artisti */
+.dgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:14px 12px;margin:10px 0}
+fieldset .dgrid{max-width:520px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.dpick:not(#x){min-height:0;padding:6px 6px 8px;border:2px solid transparent;border-radius:14px;background:none;box-shadow:none;clip-path:none;color:inherit;font-size:.9em;line-height:1.25;text-align:center;display:flex;flex-direction:column;gap:6px}
+.dpick.chosen:not(#x){border-color:var(--accent)}
+.facegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:12px;margin-top:12px}
+.facepick:not(#x){position:relative;min-width:0;min-height:0;padding:8px 4px;border:2px solid transparent;border-radius:14px;background:none;box-shadow:none;color:inherit;font-size:.88em;line-height:1.25;display:flex;flex-direction:column;align-items:center;gap:6px;overflow-wrap:anywhere}
+.facepick .avatar{width:64px;height:64px;display:grid;place-items:center;font-size:1.5em;background:color-mix(in srgb,var(--text) 14%,transparent)}
+.facepick.chosen:not(#x){border-color:var(--accent)}
+.facepick:disabled{opacity:.45}
+.strip.faces .acard{width:84px}.strip.faces .avatar{width:62px;height:62px}
+.strip.faces{align-items:flex-start}
+.addface:not(#x){flex:none;width:84px;min-height:0;padding:0;border:0;background:none;box-shadow:none;color:inherit;display:flex;flex-direction:column;align-items:center;gap:6px}
+.addface span:first-child{display:grid;place-items:center;width:62px;height:62px;border-radius:50%;border:2px dashed color-mix(in srgb,var(--text) 45%,transparent);font-size:1.6em;line-height:1}
+.strip.faces.none .addface:not(#x){flex-direction:row;width:auto;padding:0 14px 0 6px}
+.strip.faces.none .addface span:first-child{width:34px;height:34px;font-size:1.1em}
+
+/* widget in Personalizza */
+.wcards{display:grid;gap:6px;max-width:460px;margin-top:10px}
+.wcard{display:flex;align-items:center;gap:6px;min-height:46px;padding:2px 4px 2px 14px;border-radius:min(var(--radius),14px);background:color-mix(in srgb,var(--text) 8%,transparent)}
+.wcard span{flex:1;min-width:0}
+.wcard.off{background:none;opacity:.7}
+.wcard button:not(#x){width:42px;height:42px;min-height:0;padding:0;flex:none}
+.wcard button:disabled{opacity:.3}
+
+/* Wrapped: una pagina da scorrere */
+.wrapped{max-width:760px;margin:0 auto;padding:0 4px 30px;display:grid;gap:34px}
+.wrapped>select{justify-self:start}
+.wrapped>*{min-width:0}
+.wbig{padding-top:14px}
+.dshuf:not(#x){display:grid;place-items:center;width:42px;height:42px;padding:0}
+.dshuf svg{width:20px;height:20px}
+.mlist{display:grid;gap:8px}
+.mlist button{min-height:48px;text-align:left}
+.wbig b{display:block;font-size:clamp(76px,25vw,190px);line-height:.88;letter-spacing:-.045em;font-weight:800;font-variant-numeric:tabular-nums;color:color-mix(in srgb,var(--accent) 70%,var(--text))}
+.wbig p{font-size:1.45em;margin-top:10px}.wbig p.dim{font-size:1em;margin-top:4px}
+.wsong{display:flex;gap:26px;align-items:center}
+.wsong .cd{width:min(52%,320px)}
+.wsong>div:last-child{min-width:0;display:grid;gap:4px;justify-items:start}
+.wsong b{font-size:1.7em;line-height:1.12;overflow-wrap:anywhere}
+.wsong button{margin-top:12px}
+.phone .wsong{flex-direction:column;align-items:stretch;gap:16px}.phone .wsong .cd{width:min(78vw,340px)}
+.wrapped h2{font-size:1.4em;margin:0 0 12px}
+.wlist ol{list-style:none;counter-reset:w;display:grid;gap:4px}
+.wlist li{counter-increment:w;display:flex;align-items:center;gap:14px;padding:6px 0;cursor:pointer}
+.wlist li::before{content:counter(w);width:1.1em;font-size:1.7em;font-weight:800;text-align:center;font-variant-numeric:tabular-nums}
+.wlist img{width:54px;height:54px;flex:none;object-fit:cover;border-radius:min(calc(var(--radius)/2),10px)}
+.wlist img.round{border-radius:50%}
+.wlist li>div{flex:1;min-width:0;display:grid}
+.wlist li>div>*{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wlist li>span{white-space:nowrap;font-size:.9em}
+.wbars{display:flex;gap:6px;height:150px}
+.wbars>div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;text-align:center;font-size:.85em}
+.wbars i{display:block;border-radius:4px 4px 0 0;background:color-mix(in srgb,var(--text) 26%,transparent)}
+.wbars .best i{background:var(--accent)}
+.wbars span{padding-top:6px;flex:none}
+/* Angel: dietro c'e' lo scenario, i testi restano leggibili */
+[data-skin=angel] :is(.shelfname,.wrapped h2){font-size:2.3em;line-height:1}
+[data-skin=angel] .mhead h2{font-size:2.1em;line-height:1}
+[data-skin=angel] .mcard{border-radius:0;background:#0b0b0b}
+[data-skin=angel] :is(.dcard,.acard,.dinfo,.addface,.shelfhint,.wrapped){text-shadow:0 0 6px #000,0 0 2px #000}
+[data-skin=angel] .wbig b{color:#fff;font-family:"Bibus Angel",Tinos,serif;letter-spacing:0}
+[data-skin=angel] .wrapped>section{background:rgba(0,0,0,.72);padding:16px}
+[data-skin=angel] :is(.dgrid,.wcard,.facegrid) button{border-radius:0}
+[data-skin=angel] .dlove:not(#x){background:rgba(0,0,0,.72);border:1px solid rgba(255,255,255,.55)}

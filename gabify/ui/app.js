@@ -8,7 +8,7 @@ const DEFAULT_UI = {
   theme: 'viola', colors: { bg: '#0f0f14', surface: '#1a1a23', text: '#f2f2f7', accent: '#8b5cf6' },
   radius: 16, font: 'system-ui, sans-serif', size: 14, cover: 44, blur: 40,
   nav: 'left', player: 'bottom', layout: 'list', showAlbum: true, showQuality: true, showArt: true,
-  volume: 0.8, glass: true, frost: 3, bend: 75, skin: '', saved: {}, artists: [], lang: '', style: 'glass', dyn: true, icon: 'scura', intro: 'wings', buddy: { on: true, name: 'Bibo', vibe: false }, shuffle: false, repeat: 'off', autoRadio: true, autoResume: false, eqOn: false, eq: Array(10).fill(0), css: '',
+  volume: 0.8, glass: true, frost: 3, bend: 75, skin: '', saved: {}, artists: [], albums: [], albumArt: 'cover', shared: {}, discs: {}, widget: null, lang: '', style: 'glass', dyn: true, icon: 'scura', intro: 'wings', buddy: { on: true, name: 'Bibo', vibe: false }, shuffle: false, repeat: 'off', autoRadio: true, autoResume: false, eqOn: false, eq: Array(10).fill(0), css: '',
   keys: { play: 'Space', next: 'KeyN', prev: 'KeyP', forward: 'ArrowRight', back: 'ArrowLeft', louder: 'ArrowUp', quieter: 'ArrowDown', search: 'KeyF', lyrics: 'KeyL' },
 };
 const LOOK = { skin: '', radius: 16, font: 'system-ui, sans-serif', blur: 40, glass: true, frost: 3, bend: 75 };
@@ -34,7 +34,7 @@ const native = PHONE ? window.BibusNative : null;
 let boot, settings, ui;
 let scanned = false, library = [], results = [], queue = [], index = -1, view = 'library', openList = null;
 let artistHits = [], artistFrom = null;
-let prevView = 'library', artistName = '', artistInfo = null, artistTracks = [];
+let disc = null, artistName = '', artistInfo = null, artistTracks = [];
 const artistCache = new Map();
 let playToken = 0, retried = false, seeking = false, audioCtx, mediaNode, preamp, filters, toastTimer, saveTimer;
 
@@ -68,8 +68,11 @@ function save() {
 
 function mergeUi(saved) {
   const s = saved && typeof saved === 'object' ? saved : {};
-  return { ...structuredClone(DEFAULT_UI), ...s, colors: { ...DEFAULT_UI.colors, ...s.colors }, keys: { ...DEFAULT_UI.keys, ...s.keys }, saved: { ...s.saved }, artists: Array.isArray(s.artists) ? s.artists.filter(a => a?.name) : [], buddy: { ...DEFAULT_UI.buddy, ...s.buddy } };
+  return { ...structuredClone(DEFAULT_UI), ...s, colors: { ...DEFAULT_UI.colors, ...s.colors }, keys: { ...DEFAULT_UI.keys, ...s.keys }, saved: { ...s.saved }, artists: Array.isArray(s.artists) ? s.artists.filter(a => a?.name) : [], albums: Array.isArray(s.albums) ? s.albums.filter(a => a?.id && a.title) : [], shared: { ...s.shared }, discs: { ...s.discs }, widget: Widgets.clean(s.widget), buddy: { ...DEFAULT_UI.buddy, ...s.buddy } };
 }
+
+// cio' che non e' aspetto: importando un tema o tornando ai predefiniti resta com'e'
+const mine = () => Object.fromEntries(['icon', 'intro', 'lang', 'buddy', 'nick', 'artists', 'albums', 'shared', 'discs', 'widget'].map(k => [k, ui[k]]).filter(e => e[1] !== undefined));
 
 function luma(hex) {
   const [r, g, b] = [1, 3, 5].map(i => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2);
@@ -284,7 +287,7 @@ window.bibusAction = a => {
   else if (a === 'toggle') toggle();
   else if (a === 'next') next();
   else if (a === 'prev') prev();
-  else if (a === 'collapse') { if (Sync.scanning()) Sync.closeScan(); else if (Buddy.isOpen()) Buddy.close(); else if (Lyrics.isOpen()) Lyrics.close(); else setFull(false); }
+  else if (a === 'collapse') { if (Sync.scanning()) Sync.closeScan(); else if (Modal.close()) return; else if (Buddy.isOpen()) Buddy.close(); else if (Lyrics.isOpen()) Lyrics.close(); else if (fullOn) setFull(false); else back(); }
   else if (a.startsWith('seek:')) { const v = parseFloat(a.slice(5)); if (Number.isFinite(v)) audio.currentTime = v; }
 };
 /* Il mini player diventa il player grande: la lastra si allarga dalla sua posizione, copertina e titolo volano al loro posto. */
@@ -303,7 +306,7 @@ function setFull(on) {
   const p = $('player'), text = document.querySelector('.now>div'), cover = $('sheet');
   if (on === fullOn) return;
   fullOn = on;
-  try { native?.setExpanded(on); } catch {}
+  reach();
   const id = ++moving;
   sheet.forEach(a => a.cancel()); sheet = []; cover.hidden = true; cover.replaceChildren(); p.classList.remove('landing');
   const run = (el, frames, o) => { const a = el.animate(frames, { fill: 'both', ...o }); sheet.push(a); return a; };
@@ -499,7 +502,7 @@ function artistLinks(t) {
   ]).filter(Boolean);
 }
 async function openArtist(name, from = {}) {
-  if (view !== 'artist') prevView = view;
+  leave();
   if ($('player').classList.contains('full')) setFull(false);
   if (!PHONE) Lyrics.close();
   view = 'artist'; openList = null; artistName = name; artistFrom = from; artistInfo = null;
@@ -542,7 +545,7 @@ function hero() {
   const bio = h('p', { className: 'bio dim', textContent: !i ? L('Carico il profilo…') : i.error ? L('Profilo online non disponibile (solo i tuoi brani).') : i.description || '' });
   bio.onclick = () => bio.classList.toggle('open');
   return h('div', { className: 'hero' }, img,
-    h('div', { className: 'heroText' }, h('div', { className: 'heroName', textContent: i?.name || artistName }), h('div', { className: 'dim', textContent: subs }), bio,
+    h('div', { className: 'heroText' }, h('div', { className: 'heroName', textContent: i?.name || artistName }), h('div', { className: 'dim', textContent: subs }), Heard.summary(Heard.artist(i?.name || artistName)) && h('div', { className: 'dim', textContent: L('Per te: {0}', Heard.summary(Heard.artist(i?.name || artistName))) }), bio,
       h('div', { className: 'heroDo' }, artistTracks.length ? h('button', { className: 'primary', textContent: L('▶ Riproduci tutto'), onclick: () => playList(artistTracks, 0) }) : null, Follow.button())));
 }
 
@@ -554,12 +557,13 @@ function baseList() {
   if (view === 'favorites') return favorites();
   if (view === 'queue') return queue;
   if (view === 'artist') return artistTracks;
+  if (view === 'disc') return Shelf.tracks(disc);
   if (view === 'playlists' && openList) return settings.playlists[openList] || [];
   return [];
 }
 function visible() {
   const list = baseList();
-  const q = view === 'search' ? '' : $('query').value.trim().toLowerCase();
+  const q = view === 'search' || view === 'wrapped' ? '' : $('query').value.trim().toLowerCase();
   return q ? list.filter(t => `${t.title} ${t.artist} ${t.album}`.toLowerCase().includes(q)) : list;
 }
 const ICONS = {
@@ -620,11 +624,12 @@ function row(t, list, i) {
   const art = hd(artUrl(t), ui.layout === 'grid' ? 544 : 226);
   const thumb = art ? h('img', { className: 'thumb', loading: 'lazy', decoding: 'async', src: art, alt: '' }) : h('div', { className: 'thumb' });
   thumb.onerror = () => thumb.replaceWith(h('div', { className: 'thumb' }));
-  const removable = view === 'queue' || (view === 'playlists' && openList);
+  const removable = view === 'queue' || (view === 'playlists' && openList), plays = view === 'disc' && disc.kind === 'top' && Heard.of(t)?.plays;
   return Pick.hook(h('div', { className: 'row' + (same(t, queue[index]) ? ' playing' : ''), onclick: () => view === 'queue' ? play(queue.indexOf(t)) : playList(list, i) },
     h('div', { className: 'cover' }, thumb, h('i', { className: 'bars' }), h('i', { className: 'tick' })),
     h('div', { className: 'meta' }, h('div', { className: 'name', textContent: t.title }), h('div', { className: 'dim' }, ...artistLinks(t))),
     h('div', { className: 'album dim', textContent: t.album }),
+    plays && h('span', { className: 'plays dim', textContent: Heard.times(plays) }),
     h('span', { className: 'q', textContent: t.quality }),
     timeCell(t),
     icon(liked ? '♥' : '♡', L('Preferito'), () => {
@@ -645,7 +650,8 @@ function row(t, list, i) {
           } else { settings.playlists[openList] = settings.playlists[openList].filter(x => !same(x, t)); save(); }
           render();
         })
-      : icon('⇥', L('Riproduci dopo'), () => { queue.splice(index + 1, 0, t); engine?.edit(queue, index); toast(L('Aggiunto alla coda')); })), t);
+      : icon('⇥', L('Riproduci dopo'), () => { queue.splice(index + 1, 0, t); engine?.edit(queue, index); toast(L('Aggiunto alla coda')); }),
+    Sort.grip(i)), t);
 }
 
 const MOTTO = 'Everyone is a slave to something. At least you can listen to music freely now, and not be a slave to this.';
@@ -658,25 +664,26 @@ function render() {
   if (now) { now.value = was[0]; now.focus({ preventScroll: true }); try { now.setSelectionRange(was[1], was[2]); } catch {} }
 }
 function redraw() {
-  const picking = Pick.check();
+  const picking = Pick.check(); Sort.check();
   if (view === 'settings') return; // non ricostruire mentre si modifica
-  const titles = { artist: artistName, library: L('Libreria'), search: L('Cerca'), favorites: L('Preferiti'), playlists: openList || 'Playlist', queue: L('Coda') };
+  const titles = { artist: artistName, library: L('Libreria'), search: L('Cerca'), favorites: L('Preferiti'), playlists: openList || 'Playlist', queue: L('Coda'), disc: disc && Shelf.title(disc), wrapped: 'Wrapped' };
   $('title').textContent = titles[view];
-  $('query').hidden = false;
+  $('query').hidden = view === 'wrapped' || (view === 'disc' && disc.kind === 'album');
   $('query').placeholder = view === 'search' ? L('Titolo o artista, poi Invio') : L('Filtra…');
   const actions = [];
   const content = $('content');
   const scroll = content.scrollTop;
-  if (view === 'artist') actions.push(h('button', { textContent: L('← Indietro'), onclick: () => go(prevView) }));
+  if (view === 'artist' || view === 'disc' || view === 'wrapped') actions.push(h('button', { textContent: L('← Indietro'), onclick: () => back() || go('library') }));
   if (view === 'library') actions.push(
     !/Android/.test(navigator.userAgent) && h('button', { textContent: L('Aggiungi cartella'), onclick: addFolder }),
     h('button', { textContent: L('Riscansiona'), onclick: scan }));
   if (view === 'playlists') {
     if (openList) actions.push(
-      h('button', { textContent: L('← Tutte'), onclick: () => { openList = null; render(); } }),
+      h('button', { textContent: L('← Tutte'), onclick: () => { if (!back()) { openList = null; render(); } } }),
       ...Share.buttons(openList),
+      h('button', { textContent: 'CSV', title: L('Salva la playlist in un file CSV'), onclick: () => Backup.csv(openList) }),
       h('button', { textContent: L('Elimina playlist'), onclick: e => {
-        if (e.target.dataset.sure) { Share.forget(openList); delete settings.playlists[openList]; openList = null; save(); render(); }
+        if (e.target.dataset.sure) { Share.forget(openList); delete settings.playlists[openList]; delete ui.shared[openList]; delete ui.discs['list:' + openList]; save(); if (!back()) { openList = null; render(); } }
         else { e.target.dataset.sure = 1; e.target.textContent = L('Confermi?'); }
       } }));
     else {
@@ -691,28 +698,35 @@ function redraw() {
       actions.push(input, h('button', { textContent: L('Crea'), onclick: create }), Share.joinButton(), h('button', { textContent: L('Da Spotify'), title: L('Importa da Spotify'), onclick: Import.open }), h('button', { textContent: 'Sync', onclick: Sync.open }));
     }
   }
-  if (view === 'favorites' || view === 'queue' || (view === 'playlists' && openList)) {
+  if (view === 'favorites' || view === 'queue' || (view === 'disc' && disc.kind !== 'downloads') || (view === 'playlists' && openList)) {
     actions.push(h('button', { textContent: L('Scarica tutti'), onclick: () => download(baseList()) }));
   }
   if (view === 'favorites') actions.push(h('button', { textContent: 'Sync', onclick: Sync.open }));
-  if (view !== 'playlists' || openList) actions.push(Pick.button());
-  $('actions').replaceChildren(...(picking ? Pick.bar() : actions.filter(Boolean)));
+  if (view !== 'wrapped' && (view !== 'playlists' || openList) && !(view === 'library' && !$('query').value.trim())) actions.push(Sort.button(), Pick.button());
+  let shown = actions.filter(Boolean);
+  if (PHONE && view === 'playlists' && openList && shown.length > 4) {
+    const front = shown.filter((b, i) => i === 0 || b.classList.contains('primary') || b.dataset.front);
+    shown = [...front, Shelf.more(openList, shown.filter(b => !front.includes(b)))];
+  }
+  $('actions').replaceChildren(...(picking ? Pick.bar() : shown));
 
   if (view === 'playlists' && !openList) {
     content.className = '';
     content.replaceChildren(...Object.entries(settings.playlists).filter(([n]) => n !== 'Preferiti').map(([n, l]) =>
-      h('div', { className: 'row', onclick: () => { openList = n; render(); } }, h('div', { className: 'meta', textContent: n }), Share.badge(n) && h('span', { className: 'sharewith', textContent: Share.badge(n) }), h('span', { className: 'dim', textContent: L('{0} brani', l.length) }))));
-  } else {
+      h('div', { className: 'row plist', onclick: e => openPlaylist(n, e.currentTarget.querySelector('.cd')) }, Disc.of('list:' + n), h('div', { className: 'meta', textContent: n }), Share.badge(n) && h('span', { className: 'sharewith', textContent: Share.badge(n) }), h('span', { className: 'dim', textContent: L('{0} brani', l.length) }))), ...Shelf.favourites());
+  } else if (view === 'wrapped') { content.className = ''; content.replaceChildren(Heard.wrapped()); }
+  else if (view === 'library' && !$('query').value.trim()) { content.className = ''; content.replaceChildren(...Shelf.rows()); }
+  else {
     const list = visible();
-    content.className = ui.layout === 'grid' ? 'grid' : '';
-    content.replaceChildren(...(view === 'artist' ? (picking ? [] : [hero()]) : view === 'library' ? [Follow.strip()].filter(Boolean) : view === 'search' && artistHits.length && !picking ? [artistStrip(artistHits)] : []), ...list.map((t, i) => row(t, list, i)));
+    content.className = ui.layout === 'grid' && !Sort.on() ? 'grid' : '';
+    content.replaceChildren(...(view === 'artist' ? (picking ? [] : [hero(), ...Shelf.profile()]) : view === 'disc' ? [Shelf.head(disc)] : Sort.on() ? [] : view === 'playlists' ? [Shelf.head({ kind: 'list', name: openList }), Share.badge(openList) && !picking && Faces.strip(openList)].filter(Boolean) : view === 'search' && artistHits.length && !picking ? [artistStrip(artistHits)] : []), ...list.map((t, i) => row(t, list, i)));
   }
-  if (!content.querySelector('.row') && !(view === 'library' && !scanned)) {
+  if (!content.querySelector('.row') && view !== 'wrapped' && !(view === 'library' && !$('query').value.trim())) {
     content.className = '';
-    content.append(h('div', { className: 'empty', textContent: view === 'library' && PHONE ? L('Nessun brano scaricato. Cerca una canzone e tocca la freccia per averla qui.') : view === 'library' ? L('Nessun brano. Aggiungi una cartella con la tua musica.') : view === 'search' ? L('Cerca un brano.') : L('Qui non c’è ancora nulla.') }));
+    content.append(h('div', { className: 'empty', textContent: view === 'disc' ? Shelf.empty(disc) : view === 'library' ? L('Nessun brano con questo nome.') : view === 'search' ? L('Cerca un brano.') : L('Qui non c’è ancora nulla.') }));
     if (['library', 'favorites', 'queue'].includes(view)) content.lastChild.dataset.angel = ''; // nelle altre la frase e' gia' nell'immagine
   }
-  if (view === 'playlists') { const b = Share.top(); if (b) content.prepend(b); }
+  if (view === 'playlists' && !Sort.on()) { const b = Share.top(); if (b) content.prepend(b); }
   if (view === 'library') content.append(motto());
   content.scrollTop = scroll;
   Glass.dirty();
@@ -745,6 +759,7 @@ async function setIcon(k) {
   const y = $('content').scrollTop; renderSettings(); $('content').scrollTop = y;
 }
 function renderSettings() {
+  Sort.check();
   $('title').textContent = L('Personalizza');
   $('query').hidden = true;
   $('actions').replaceChildren(Update.box());
@@ -822,7 +837,11 @@ function renderSettings() {
   const buddyInput = (key, type, extra) => input(type, ui.buddy[key], v => (ui.buddy[key] = type === 'text' ? v.trim() || 'Bibo' : v), extra);
   content.replaceChildren(...[
     box(L('Lingua'), select(lang, [['it', 'Italiano'], ['en', 'English']], later(v => (ui.lang = v)))),
+    box(L('I tuoi ascolti'),
+      h('p', { textContent: Heard.summary(Heard.total()) || L('Ancora niente: si comincia a contare da adesso.') }),
+      h('div', { className: 'line' }, h('button', { className: 'primary', textContent: L('Apri il Wrapped'), onclick: Heard.open }))),
     box('Sync', Sync.box()),
+    box('Backup', ...Backup.box()),
     box(L('Importa da Spotify'), Import.box()),
     ...(!watchState ? [] : [box(L('Orologio'),
       h('p', { className: 'dim', textContent: watchState.startsWith('muto:') ? L('{0} è collegato, ma Bibus lì non risponde. Aprilo sull’orologio e premi Cerca.', watchState.slice(5)) : watchState === 'ok' ? L('Bibus è collegato al tuo orologio.') : L('Bibus è sull’orologio. Per far partire la musica dal polso anche ad app chiusa, Android deve lasciarlo lavorare in background.') }),
@@ -861,6 +880,11 @@ function renderSettings() {
       ...[['bg', L('Sfondo')], ['surface', L('Pannelli')], ['text', L('Testo')], ['accent', L('Accento')]].map(([k, l]) =>
         line(l, input('color', ui.colors[k], v => { ui.colors[k] = v; ui.theme = 'custom'; }))),
       slider(L('Sfocatura copertina'), 'blur', 0, 100)),
+    box(L('Dischi'),
+      line(L('Album'), select(ui.albumArt, [['cover', L('Copertina')], ['vinyl', L('Vinile')]], v => (ui.albumArt = v))),
+      h('div', { className: 'dgrid' }, ...[['fav', L('Preferiti')], ['recent', L('Ultimi ascoltati')], ['top', L('Più ascoltati')]].map(([k, n]) => h('button', { className: 'dpick', title: L('Cambia disco'), onclick: () => Disc.choose(k, n) }, Disc.of(k), h('span', { textContent: n })))),
+      h('p', { className: 'dim', textContent: L('Quello di una playlist si cambia toccandolo, dentro la playlist.') })),
+    Widgets.has() && box('Widget', ...Widgets.box()),
     box(L('Aspetto'),
       line('Font', input('text', ui.font, v => (ui.font = v))),
       slider(L('Dimensione testo'), 'size', 11, 22), slider(L('Arrotondamento'), 'radius', 0, 28), slider(L('Copertine'), 'cover', 28, 90),
@@ -897,10 +921,10 @@ function renderSettings() {
           try {
             const data = JSON.parse(backup.value);
             if (!data || typeof data !== 'object' || (data.eq && data.eq.length !== 10)) throw new Error('formato');
-            ui = settings.ui = mergeUi({ ...data, icon: ui.icon, intro: ui.intro, lang: ui.lang, buddy: ui.buddy, artists: ui.artists, saved: { ...ui.saved, ...data.saved } }); change(); renderSettings();
+            ui = settings.ui = mergeUi({ ...data, ...mine(), saved: { ...ui.saved, ...data.saved } }); change(); renderSettings();
           } catch { toast(L('JSON non valido.')); }
         } }),
-        h('button', { textContent: L('Ripristina predefiniti'), onclick: () => { ui = settings.ui = mergeUi({ saved: ui.saved, artists: ui.artists, lang: ui.lang, buddy: ui.buddy, icon: ui.icon, intro: ui.intro }); change(); renderSettings(); } })),
+        h('button', { textContent: L('Ripristina predefiniti'), onclick: () => { ui = settings.ui = mergeUi({ ...mine(), saved: ui.saved }); change(); renderSettings(); } })),
       backup,
       h('p', { className: 'dim', textContent: L('File di configurazione: {0}', boot.config_path) })),
     PHONE && native?.hertz && h('p', { className: 'dim small', textContent: L('Schermo a {0} Hz', native.hertz()) }),
@@ -909,7 +933,34 @@ function renderSettings() {
 }
 
 /* ---------- eventi ---------- */
+/* Da dove si e' arrivati: album, raccolte, playlist e artisti si aprono uno dentro l'altro, e Indietro li richiude uno alla volta. */
+const trail = [];
+// il tasto indietro di Android serve a noi solo se c'e' qualcosa da chiudere
+const reach = () => { try { native?.setExpanded(fullOn || trail.length > 0 || Modal.isOpen()); } catch {} };
+function leave() {
+  trail.push({ view, openList, disc, artistName, artistFrom, artistInfo, artistTracks, q: $('query').value, y: $('content').scrollTop });
+  if (trail.length > 30) trail.shift();
+  reach();
+}
+function back() {
+  const s = trail.pop();
+  if (!s) return false;
+  ({ view, openList, disc, artistName, artistFrom, artistInfo, artistTracks } = s);
+  $('query').value = s.q;
+  document.querySelectorAll('#nav [data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === view || (view === 'disc' && b.dataset.view === 'library')));
+  moveDrop();
+  view === 'settings' ? renderSettings() : render();
+  $('content').scrollTop = s.y;
+  enter(); reach();
+  return true;
+}
+function openPlaylist(n, from) {
+  const a = from?.getBoundingClientRect();
+  leave(); openList = n; $('query').value = ''; $('content').scrollTop = 0;
+  render(); Shelf.arrive(a);
+}
 function go(v) {
+  trail.length = 0; disc = null; Heard.fresh(); setTimeout(reach);
   if (!PHONE) Lyrics.close();
   view = v;
   document.documentElement.dataset.view = v; // il tema Angel cambia scenario
@@ -989,6 +1040,7 @@ const start = async () => {
   applyUi();
   if (!engine) restore();
   Share.load();
+  Heard.load().then(() => view === 'library' && render());
   go('library');
   scan().then?.(() => { if (parked !== null && ui.autoResume && !audio.src) toggle(); });
   if (!engine) { setInterval(() => { if (!audio.paused) keep(); }, 3000); for (const ev of ['pause', 'play', 'seeked']) audio.addEventListener(ev, keep); addEventListener('pagehide', keep); }

@@ -199,7 +199,7 @@ const Buddy = (() => {
   function close() {
     if (!open) return;
     open = listening = false; asked = 0; clearTimeout(holdT);
-    try { native?.setExpanded($('player').classList.contains('full')); } catch {}
+    reach();
     const end = () => { if (open) return; box.hidden = true; box.replaceChildren(); brand.classList.remove('away'); rest(); };
     if (calm()) end(); else fly(true).onfinish = end;
   }

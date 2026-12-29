@@ -3,7 +3,7 @@
 const Pick = (() => {
   let picked = null, place = '', timer = 0, from = null, eat = false;
   const key = t => t.source + '|' + t.id;
-  const here = () => [view, openList, view === 'artist' && artistName].join('|');
+  const here = () => [view, openList, view === 'artist' && artistName, disc?.kind, disc?.id].join('|');
   const list = () => [...picked.values()];
 
   function start(t) {
@@ -45,6 +45,8 @@ const Pick = (() => {
   }
   // dopo una pressione lunga la riga e' stata ridisegnata: il tocco finale arriva a quella nuova
   document.addEventListener('pointerup', () => { clearTimeout(timer); if (eat) setTimeout(() => (eat = false), 60); }, true);
+  // e la schermata sotto il dito puo' essersi spostata: quel tocco non deve premere nulla
+  document.addEventListener('click', e => { if (eat) { eat = false; e.stopPropagation(); e.preventDefault(); } }, true);
   document.addEventListener('scroll', () => clearTimeout(timer), true);
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && picked) stop(); });
 
@@ -109,10 +111,11 @@ const Pick = (() => {
     const all = visible(), l = list(), n = l.length, b = (text, fn, off) => h('button', { textContent: text, onclick: fn, disabled: !!off });
     const files = l.filter(fileOf), online = l.filter(t => t.source === 'youtube' && !downloaded(t));
     const full = all.length && all.every(t => picked.has(key(t)));
-    const mine = view === 'favorites' ? 'Preferiti' : view === 'playlists' && openList;
+    const mine = view === 'favorites' || (view === 'disc' && disc.kind === 'fav') ? 'Preferiti' : view === 'playlists' && openList;
     return [
       h('b', { className: 'count', textContent: n === 1 ? L('1 scelto') : L('{0} scelti', n) }),
       b(full ? L('Nessuno') : L('Tutti'), () => { picked = new Map(full ? [] : all.map(t => [key(t), t])); render(); }),
+      n === 1 && b(L('Dettagli'), () => Heard.details(l[0])),
       b(L('+ Playlist'), () => addToPlaylist(l), !n),
       view !== 'favorites' && b('♥\uFE0E ' + L('Preferiti'), () => {
         const add = l.filter(t => !favorites().some(f => same(f, t)));

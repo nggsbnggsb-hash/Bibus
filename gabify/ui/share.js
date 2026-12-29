@@ -16,7 +16,8 @@ const Share = (() => {
     return L('«{0}» è in pari con {1}.', o.list, who(o.peer)) + ' ' + (n ? L('Qui: {0}.', n) : L('Qui era già tutto a posto.')) + (o.local ? ' ' + L('{0} file solo locali restano qui.', o.local) : '');
   }
   async function done(o) {
-    settings.playlists = (await invoke('boot')).settings.playlists; settings.playlists.Preferiti ??= [];
+    const s = (await invoke('boot')).settings;
+    settings.playlists = s.playlists; settings.playlists.Preferiti ??= []; ui.shared = s.ui?.shared || {};
     await refresh();
     const joined = mode?.kind === 'join'; mode = null; state = null; typed = '';
     if (joined && view === 'playlists') openList = o.list;
@@ -125,7 +126,7 @@ const Share = (() => {
     top: () => (openList ? (mode && mode.list === openList) || (Object.hasOwn(info, openList) && !(mode?.list === openList)) : mode?.kind === 'join') ? box() : null,
     buttons: list => mode?.list === list ? [] : Object.hasOwn(info, list)
       ? [h('button', { className: 'primary', textContent: info[list].peer ? L('Aggiorna con {0}', info[list].peer) : L('Aggiorna'), onclick: () => update(list) }), h('button', { textContent: L('Nuovo invito'), onclick: () => invite(list) })]
-      : [h('button', { textContent: L('Condividi'), title: L('Condividi con un’altra persona'), onclick: () => invite(list) })],
+      : [(() => { const b = h('button', { textContent: L('Condividi'), title: L('Condividi con un’altra persona'), onclick: () => invite(list) }); b.dataset.front = 1; return b; })()],
     joinButton: () => h('button', { textContent: L('Entra con un codice'), onclick: () => { if (LIVE()) invoke('share_stop'); mode = { kind: 'join' }; state = null; trouble = ''; paint(); } }),
     badge: n => Object.hasOwn(info, n) ? L('con {0}', who(info[n].peer)) : '',
     /* codice letto dal QR, da qualunque scanner */

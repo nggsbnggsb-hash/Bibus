@@ -23,7 +23,7 @@ const Sync = (() => {
   async function done(o) {
     const s = (await invoke('boot')).settings;
     settings.playlists = s.playlists; settings.playlists.Preferiti ??= [];
-    ui.saved = s.ui?.saved || {};
+    ui.saved = s.ui?.saved || {}; ui.artists = s.ui?.artists || []; ui.albums = s.ui?.albums || []; Heard.load();
     if (ui.theme.startsWith('mio:') && !Object.hasOwn(ui.saved, ui.theme.slice(4))) ui.theme = 'custom';
     if (openList && !settings.playlists[openList]) openList = null;
     try { localStorage.bibusSync = JSON.stringify({ peer: o.peer, at: Date.now() }); } catch {}
@@ -99,7 +99,7 @@ const Sync = (() => {
     const e = eye; eye = null;
     if (!e) return;
     e.stream?.getTracks().forEach(t => t.stop());
-    if (e.node.isConnected) { e.node.remove(); try { native.setExpanded(false); } catch {} }
+    if (e.node.isConnected) { e.node.remove(); reach(); }
   }
   // fuori dall'app la fotocamera si spegne
   document.addEventListener('visibilitychange', () => { if (document.hidden && eye?.stream) close(); });
