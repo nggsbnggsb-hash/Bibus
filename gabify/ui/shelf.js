@@ -37,14 +37,14 @@ const Disc = (() => {
 
   /* un'immagine della galleria: quadrata, al centro, della misura che serve */
   async function fromFile(file) {
-    const u = URL.createObjectURL(file), i = new Image();
-    try {
-      i.src = u; await i.decode();
-      const c = h('canvas', { width: 640, height: 640 }), s = Math.min(i.naturalWidth, i.naturalHeight);
-      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 640, 640);
-      g.drawImage(i, (i.naturalWidth - s) / 2, (i.naturalHeight - s) / 2, s, s, 0, 0, 640, 640);
-      return 'img:' + await invoke('art_save', { data: c.toDataURL('image/jpeg', .88).split(',')[1] });
-    } finally { URL.revokeObjectURL(u); }
+    // indirizzo data: perche' la pagina, per sicurezza, non apre altro
+    const i = new Image();
+    i.src = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(file); });
+    await i.decode();
+    const c = h('canvas', { width: 640, height: 640 }), s = Math.min(i.naturalWidth, i.naturalHeight), g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, 640, 640);
+    g.drawImage(i, (i.naturalWidth - s) / 2, (i.naturalHeight - s) / 2, s, s, 0, 0, 640, 640);
+    return 'img:' + await invoke('art_save', { data: c.toDataURL('image/jpeg', .88).split(',')[1] });
   }
   function choose(slot, title) {
     const mine = [...new Set([...Object.values(ui.discs), ui.widget.bg].filter(v => good(v) && v.startsWith('img:')))];

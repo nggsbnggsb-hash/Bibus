@@ -126,7 +126,7 @@ const Sync = (() => {
     box.oninput = () => (typed = box.value);
     box.onkeydown = e => { if (e.key === 'Enter') join(); }; // con le graffe: restituire false annullerebbe ogni altro tasto
     node.replaceChildren(...[
-      say(L('Unisce preferiti, playlist e temi salvati con un altro dispositivo. Servono Bibus aperto su entrambi e la stessa rete Wi-Fi.')),
+      say(L('Unisce preferiti, playlist, artisti, album, temi salvati e ascolti con un altro dispositivo. Servono Bibus aperto su entrambi e la stessa rete Wi-Fi.')),
       h('div', { className: 'line' }, h('button', { className: 'primary', textContent: L('Mostra QR e codice'), onclick: show, disabled: busy }), native && navigator.mediaDevices && h('button', { textContent: L('Scansiona QR'), onclick: () => scan(), disabled: busy })),
       h('div', { className: 'line' }, box, h('button', { textContent: busy ? L('Un attimo…') : L('Usa il codice'), onclick: join, disabled: busy })),
       trouble && h('p', { className: 'syncbad', role: 'alert', textContent: trouble }),

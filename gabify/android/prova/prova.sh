@@ -26,9 +26,9 @@ tocca 127 640; sleep 2; tocca 119 132; sleep 2; foto 6b-sync
 echo "== scanner QR"
 testo() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; local b=$(adb shell cat /sdcard/u.xml | tr '>' '\n' | grep -iE "text=\"($1)\"" | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | tail -1 | tr -c '0-9' ' '); set -- $b; [ -n "$4" ] && adb shell input tap $((($1+$3)/2)) $((($2+$4)/2)) && echo "toccato $b" || echo "NON TROVATO"; }
 camera() { adb shell dumpsys media.camera | grep -iE "Camera ID:.*open|Client Package Name|Device .* is (open|closed)|Client package|Current client" | sort -u | head -4; }
-tocca 160 177; sleep 4; foto 6s1-permesso; testo "While using the app"; sleep 1; adb shell dumpsys window | grep -m1 mCurrentFocus; if adb shell dumpsys window | grep mCurrentFocus | grep -qi permission; then adb shell input keyevent 61; adb shell input keyevent 66; fi; sleep 6; foto 6s2-scanner; echo "camera aperta: $(camera)"
+tocca 168 222; sleep 4; foto 6s1-permesso; testo "While using the app"; sleep 1; adb shell dumpsys window | grep -m1 mCurrentFocus; if adb shell dumpsys window | grep mCurrentFocus | grep -qi permission; then adb shell input keyevent 61; adb shell input keyevent 66; fi; sleep 6; foto 6s2-scanner; echo "camera aperta: $(camera)"
 [ -n "$(adb shell dumpsys window | grep mCurrentFocus | grep $P)" ] && adb shell input keyevent 4; sleep 3; foto 6s3-indietro; echo "camera dopo: $(camera)"; adb shell dumpsys package $P | grep "CAMERA: granted"
-tocca 72 177; sleep 2; foto 6c-codice; sleep 5; foto 6d-codice; adb logcat -d | grep -iE "Console|chromium" | tail -5 | cut -c1-300; tocca 25 640; sleep 1
+tocca 75 222; sleep 2; foto 6c-codice; sleep 5; foto 6d-codice; adb logcat -d | grep -iE "Console|chromium" | tail -5 | cut -c1-300; tocca 25 640; sleep 1
 echo "== testi"; adb shell settings put global hide_error_dialogs 1; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null; if adb shell dumpsys window | grep mCurrentFocus | grep -q "Not Responding"; then tocca 100 378; sleep 3; fi; acceso() { adb shell dumpsys window windows | grep -A25 "$P/" | grep -c "KEEP_SCREEN_ON"; }
 tocca 110 566; sleep 3; foto 6t1-grande; tocca 274 40; sleep 4; foto 6t2-testo; sleep 1; foto 6t3-testo; echo "schermo tenuto acceso: $(acceso)"
 adb shell dumpsys gfxinfo $P reset >/dev/null; sleep 8; adb shell dumpsys gfxinfo $P | grep -E "Total frames|Janky frames:|50th|90th" | head -4
@@ -55,15 +55,15 @@ tocca 110 280; sleep 2; C=$(printf '%012d' "${GITHUB_RUN_ID:-0}"); for k in 0 4 
 tocca 106 132; sleep 3; foto 9f-aggiorno; sleep 25; foto 9g-aggiornata
 echo "== selezione ed eliminazione"; adb shell am force-stop $P; sleep 1; adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 16; tocca 25 640; sleep 2; foto B1-libreria; echo "prima: $(adb shell ls $D | tr '\n' ' ')"
 scorri() { adb shell input swipe $(($1*36/10)) $(($2*36/10)) $(($3*36/10)) $(($4*36/10)) ${5:-900}; }
-scorri 280 248 10 248 300; sleep 2; foto B1b-raccolte; tocca 225 248; sleep 2; foto B1c-scaricati
+scorri 250 248 25 248 300; sleep 2; foto B1b-raccolte; tocca 225 248; sleep 2; foto B1c-scaricati
 scorri 110 359 110 359; sleep 2; foto B2-premuto; tocca 110 520; sleep 2; foto B3-due
 tocca 128 166; sleep 1; foto B4-conferma; tocca 128 166; sleep 3; foto B5-eliminati; echo "dopo: $(adb shell ls $D | tr '\n' ' ')"; stato | head -1
 echo "== widget"; adb shell am force-stop $P; sleep 1; adb shell am broadcast -n $P/.Prova --es prepara si >/dev/null; sleep 4; adb logcat -d -s PROVA | grep preparato; adb shell am force-stop $P
 adb shell appwidget grantbind --package $P --user 0; adb shell am start -n $P/.ProvaHost >/dev/null; sleep 14; foto C1-widget; adb logcat -d -s PROVA | grep collegato
-tocca 206 142; sleep 5; foto C2-suona; stato | head -2; tocca 206 142; sleep 3; stato | head -1
-for k in 3-playlist 4-ultimi 5-piu 6-artisti; do tocca 265 72; sleep 4; foto C$k; done
-tocca 62 125; sleep 18; foto C7-profilo; scorri 150 480 150 150 1200; sleep 5; foto C7b-album; tocca 75 330; sleep 9; foto C7c-aperto; adb shell input keyevent 4; sleep 2; foto C7d-indietro
-adb shell am start -n $P/.ProvaHost >/dev/null; sleep 5; tocca 265 72; sleep 3; tocca 72 255; sleep 9; foto C8-disco; stato | head -3; adb shell dumpsys activity services $P | grep isForeground | head -2
+tocca 198 178; sleep 5; foto C2-suona; stato | head -2; tocca 198 178; sleep 3; stato | head -1; foto C2b-pausa
+for k in 3-playlist 4-ultimi 5-piu 6-artisti; do tocca 258 113; sleep 4; foto C$k; done
+tocca 62 161; sleep 18; foto C7-profilo; scorri 150 480 150 150 1200; sleep 5; foto C7b-album; tocca 75 330; sleep 9; foto C7c-aperto; adb shell input keyevent 4; sleep 2; foto C7d-indietro
+adb shell am start -n $P/.ProvaHost >/dev/null; sleep 5; tocca 258 113; sleep 3; tocca 71 291; sleep 9; foto C8-disco; stato | head -3; adb shell dumpsys activity services $P | grep isForeground | head -2
 echo "== novita' 13"; adb shell am force-stop $P; sleep 1; adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 14; foto D1-libreria; scorri 150 480 150 260 1200; sleep 2; foto D2-raccolte
 tocca 271 640; sleep 3; tocca 67 270; sleep 4; foto D3-wrapped; adb shell input keyevent 4; sleep 2; scorri 150 480 150 280 1500; sleep 2; foto D4-backup; tocca 62 379; sleep 3; foto D5-salvato; adb shell ls -la /sdcard/Download
 adb logcat -d > $O/tutto.txt; echo "== copertine"; grep -iE "BibusArt|BitmapLoad|Failed to load bitmap|NotificationProvider|decodeStream" $O/tutto.txt | head; echo "== errori"; grep -vE "D AndroidRuntime|I AndroidRuntime" $O/tutto.txt | grep -E "FATAL|AndroidRuntime|panicked|F DEBUG|F libc|Fatal signal|ExoPlayerImplInternal|AudioTrack.*(rror|fail)|am_kill|Killing.*bibus|Bibus   :|UnsatisfiedLink|ANR in $P" | cut -c1-260 | head -60

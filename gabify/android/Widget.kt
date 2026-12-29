@@ -67,10 +67,10 @@ object Widgets {
     private fun all() { for (id in ids(app, BibusWidget::class.java)) main(id); for (id in ids(app, BibusDiscWidget::class.java)) disc(id) }
 
     // ---------- immagini ----------
-    fun res(name: String): Bitmap? {
-        val id = app.resources.getIdentifier(name, "drawable", app.packageName)
-        return if (id == 0) null else BitmapFactory.decodeResource(app.resources, id)
-    }
+    // nominate una per una: cercandole per nome, la build definitiva le crederebbe inutilizzate e le butterebbe via
+    private val DESIGNS = linkedMapOf("olo" to R.drawable.disco_olo, "angelo" to R.drawable.disco_angelo, "ali" to R.drawable.disco_ali, "sagoma" to R.drawable.disco_sagoma, "cromo" to R.drawable.disco_cromo,
+        "eclissi" to R.drawable.disco_eclissi, "farfalla" to R.drawable.disco_farfalla, "tribale" to R.drawable.disco_tribale, "rosa" to R.drawable.disco_rosa, "onde" to R.drawable.disco_onde)
+    private fun res(id: Int): Bitmap? = BitmapFactory.decodeResource(app.resources, id, BitmapFactory.Options().apply { inScaled = false })
     private fun own(hash: String): Bitmap? = if (!Regex("[0-9a-f]{24}").matches(hash)) null else BitmapFactory.decodeFile(File(app.dataDir, "dischi/$hash").path)
     fun cover(t: JSONObject): Bitmap? = try { Engine.art(t)?.let { u -> app.contentResolver.openInputStream(u)!!.use { BitmapFactory.decodeStream(it) } } } catch (_: Throwable) { null }
     fun web(url: String): Bitmap? = if (!url.startsWith("https://")) null else try { app.contentResolver.openInputStream(BibusArt.uri(app, Engine.hd(url)))!!.use { BitmapFactory.decodeStream(it) } } catch (_: Throwable) { null }
@@ -93,14 +93,14 @@ object Widgets {
         val out = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888); val c = Canvas(out)
         val r = RectF(n * .0684f, n * .0586f, n * .9394f, n * .9296f)
         c.save(); c.clipPath(Path().apply { addOval(r, Path.Direction.CW) }); if (art != null) c.fill(art, r) else c.drawColor(0xFF15171D.toInt()); c.restore()
-        res("disco_custodia")?.let { c.drawBitmap(it, null, RectF(0f, 0f, n.toFloat(), n.toFloat()), soft) }
+        res(R.drawable.disco_custodia)?.let { c.drawBitmap(it, null, RectF(0f, 0f, n.toFloat(), n.toFloat()), soft) }
         return out
     }
     fun vinyl(label: Bitmap?, n: Int = 420): Bitmap {
         val out = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888); val c = Canvas(out)
         val r = RectF(n * .33f, n * .33f, n * .67f, n * .67f)
         c.save(); c.clipPath(Path().apply { addOval(r, Path.Direction.CW) }); if (label != null) c.fill(label, r) else c.drawColor(0xFF9A9DA6.toInt()); c.restore()
-        res("disco_vinile")?.let { c.drawBitmap(it, null, RectF(0f, 0f, n.toFloat(), n.toFloat()), soft) }
+        res(R.drawable.disco_vinile)?.let { c.drawBitmap(it, null, RectF(0f, 0f, n.toFloat(), n.toFloat()), soft) }
         return out
     }
     /** La copertina stampata su un CD, tonda e senza custodia. */
@@ -113,19 +113,18 @@ object Widgets {
         p.style = Paint.Style.FILL; p.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR); c.drawCircle(m, m, n * .055f, p)
         return out
     }
-    private val DESIGNS = listOf("olo", "angelo", "ali", "sagoma", "cromo", "eclissi", "farfalla", "tribale", "rosa", "onde")
     /** Come Disc.chosen in ui/shelf.js: chi non ha scelto un disco ha sempre lo stesso. */
     fun design(ui: JSONObject, slot: String): Bitmap? {
         val v = ui.optJSONObject("discs")?.optString(slot) ?: ""
         if (v.startsWith("img:")) own(v.drop(4))?.let { return it }
         val name = v.takeIf { it in DESIGNS } ?: when (slot) { "fav" -> "angelo"; "recent" -> "olo"; "top" -> "eclissi"; else -> auto(slot.removePrefix("list:")) }
-        return res("disco_$name")
+        return res(DESIGNS.getValue(name))
     }
-    private fun auto(n: String): String { var h = 7L; var i = 0; while (i < n.length) { val c = n.codePointAt(i); h = (h * 31 + c) and 0xFFFFFFFFL; i += Character.charCount(c) }; return DESIGNS[(h % DESIGNS.size).toInt()] }
+    private fun auto(n: String): String { var h = 7L; var i = 0; while (i < n.length) { val c = n.codePointAt(i); h = (h * 31 + c) and 0xFFFFFFFFL; i += Character.charCount(c) }; return DESIGNS.keys.elementAt((h % DESIGNS.size).toInt()) }
 
     private fun background(ui: JSONObject, w: Int, h: Int): Bitmap {
         val v = ui.optJSONObject("widget")?.optString("bg") ?: ""
-        val pic = if (v.startsWith("img:")) own(v.drop(4)) else if (v == "scuro") null else res(if (v == "astratto") "widget_astratto" else "widget_angel")
+        val pic = if (v.startsWith("img:")) own(v.drop(4)) else if (v == "scuro") null else res(if (v == "astratto") R.drawable.widget_astratto else R.drawable.widget_angel)
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); val c = Canvas(out); val r = RectF(0f, 0f, w.toFloat(), h.toFloat())
         // gli angoli li taglia gia' il sistema da Android 12; prima ci pensa il disegno
         c.clipPath(Path().apply { val q = 22 * app.resources.displayMetrics.density * w / width(w); addRoundRect(r, q, q, Path.Direction.CW) })

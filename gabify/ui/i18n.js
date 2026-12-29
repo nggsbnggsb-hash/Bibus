@@ -86,7 +86,7 @@ const EN = {
   'Questo QR non è di Bibus.': 'This isn’t a Bibus QR code.',
   'Usa il codice': 'Use code',
   'Un attimo…': 'One moment…',
-  'Unisce preferiti, playlist e temi salvati con un altro dispositivo. Servono Bibus aperto su entrambi e la stessa rete Wi-Fi.': 'Merges favorites, playlists and saved themes with another device. Bibus must be open on both, on the same Wi-Fi network.',
+  'Unisce preferiti, playlist, artisti, album, temi salvati e ascolti con un altro dispositivo. Servono Bibus aperto su entrambi e la stessa rete Wi-Fi.': 'Merges favorites, playlists, artists, albums, saved themes and plays with another device. Bibus must be open on both, on the same Wi-Fi network.',
   'Ultima volta: con {0}, {1}.': 'Last time: with {0}, {1}.',
   'Lingua': 'Language', 'Temi': 'Themes', 'I tuoi temi': 'Your themes', 'Nome del tema': 'Theme name', 'Salva tema': 'Save theme', 'Scrivi un nome per il tema.': 'Type a name for the theme.',
   'Tema “{0}” salvato': 'Theme “{0}” saved', 'Tema “{0}” aggiornato': 'Theme “{0}” updated', 'Elimina {0}': 'Delete {0}', 'Elimina?': 'Delete?', 'Salva colori, font, forme, vetro e CSS come li vedi ora.': 'Saves colors, font, shapes, glass and CSS as you see them now.',
