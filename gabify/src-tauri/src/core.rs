@@ -62,6 +62,7 @@ pub fn start(dirs: Dirs) -> Result<Shared, String> {
         share: Mutex::default(),
         update: Mutex::default(),
         import: Mutex::default(),
+        heard: Mutex::default(),
     });
     tauri::async_runtime::spawn(server::serve(state.clone(), listener));
     let warm = state.http.clone();
@@ -89,6 +90,7 @@ impl App {
             share: Mutex::default(),
             update: Mutex::default(),
         import: Mutex::default(),
+        heard: Mutex::default(),
         }
     }
 

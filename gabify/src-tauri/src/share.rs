@@ -5,7 +5,7 @@
 //! Prima volta: un codice di 12 caratteri. Da quello nascono le chiavi di entrambi, cosi' chi lo scrive sa chi chiamare e chi
 //! lo ha creato riconosce chi risponde. Durante l'incontro ci si scambia un segreto: le volte dopo il codice non serve.
 use crate::{
-    sync::{agree, apply, checked, key, merge, portable, qr, Base, Data},
+    sync::{agree, apply, artist_key, both, checked, good_artist, key, merge, portable, qr, union, Base, Data},
     App, Shared,
 };
 use iroh::{endpoint::{presets, Connection, RecvStream, SendStream}, Endpoint, EndpointAddr, EndpointId, SecretKey};
@@ -36,6 +36,9 @@ struct Pair {
     peer: String,
     /// com'era dopo l'ultima volta: distingue "aggiunto qui" da "tolto la'"
     base: Vec<String>,
+    /// come `base`, per gli artisti in cima alla playlist; assente finche' l'altro non ha la 13
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    faces: Option<Vec<String>>,
     at: u64,
 }
 
@@ -191,11 +194,26 @@ struct Offer {
     title: String,
     list: Vec<Value>,
     base: Option<Vec<String>>,
+    /// artisti scelti per questa playlist, e nient'altro della libreria
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    artists: Option<Vec<Value>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    faces: Option<Vec<String>>,
 }
 
 #[derive(Serialize, Deserialize)]
 struct Answer {
     list: Vec<Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    artists: Option<Vec<Value>>,
+}
+
+const FACES: usize = 40;
+
+/// Solo nome, canale, foto e iscritti: cio' che serve per mostrarlo.
+fn faces(l: &Value) -> Vec<Value> {
+    let mut seen = std::collections::HashSet::new();
+    l.as_array().into_iter().flatten().filter_map(good_artist).filter(|v| seen.insert(artist_key(v))).take(FACES).collect()
 }
 
 fn one(list: Vec<Value>) -> Data {
@@ -203,7 +221,7 @@ fn one(list: Vec<Value>) -> Data {
 }
 
 fn base(ids: Option<Vec<String>>) -> Base {
-    Base { lists: ids.map(|l| (ONE.to_string(), l)).into_iter().collect(), themes: BTreeMap::new() }
+    Base { lists: ids.map(|l| (ONE.to_string(), l)).into_iter().collect(), ..Default::default() }
 }
 
 fn unite(theirs: Vec<Value>, mine: Vec<Value>, a: Option<Vec<String>>, b: Option<Vec<String>>) -> Vec<Value> {
@@ -261,8 +279,26 @@ impl App {
         Some((ok, all.iter().filter(|t| key(t).is_none()).count()))
     }
 
+    fn faces(&self, list: &str) -> Vec<Value> {
+        faces(&self.settings.lock().unwrap().ui["shared"][list])
+    }
+
+    pub fn shares_json(&self) -> Value {
+        json!(self.shares())
+    }
+
+    /// Dal backup tornano i legami che qui non ci sono.
+    pub fn shares_join(&self, v: &Value) {
+        let Ok(old) = serde_json::from_value::<BTreeMap<String, Pair>>(v.clone()) else { return };
+        let mut now = self.shares();
+        for (n, p) in old {
+            if p.id.len() == 32 && p.secret.len() == 64 && !now.values().any(|x| x.id == p.id) { now.entry(n).or_insert(p); }
+        }
+        let _ = self.save_shares(&now);
+    }
+
     /// Scrive la playlist unita e il ricordo di com'era. Con `list` assente la playlist e' nuova.
-    fn share_finish(&self, list: Option<String>, title: &str, merged: Vec<Value>, pair: Pair, local: usize) -> Result<Outcome, String> {
+    fn share_finish(&self, list: Option<String>, title: &str, merged: Vec<Value>, artists: Option<Vec<Value>>, mut pair: Pair, local: usize) -> Result<Outcome, String> {
         let mut s = self.settings.lock().unwrap();
         let mut new = s.clone();
         if !new.playlists.is_object() { new.playlists = json!({}); }
@@ -275,6 +311,12 @@ impl App {
         let ids: Vec<String> = data.lists[ONE].iter().filter_map(key).collect();
         let (out, added, removed) = apply(&json!({ ONE: all.get(&name).cloned().unwrap_or(json!([])) }), &data);
         all.insert(name.clone(), out[ONE].clone());
+        if let Some(a) = artists.map(|a| faces(&json!(a))) {
+            if !new.ui.is_object() { new.ui = json!({}); }
+            pair.faces = Some(a.iter().filter_map(artist_key).collect());
+            if !new.ui["shared"].is_object() { new.ui["shared"] = json!({}); }
+            new.ui["shared"][&name] = a.into();
+        }
         crate::write_settings(&self.file, &new)?;
         *s = new;
         self.sync.lock().unwrap().stale = true;
@@ -346,9 +388,10 @@ async fn offer(app: &App, conn: &Connection, job: &Job, name: &str) -> Result<Ou
     pair.peer = nick(&hi.name);
     // la playlist si rilegge adesso: nell'attesa puo' essere cambiata
     let (songs, local) = app.songs(list).ok_or("Questa playlist non c’è più.")?;
-    put(&mut tx, &Offer { name: name.into(), id: pair.id.clone(), secret: pair.secret.clone(), title: list.clone(), list: songs, base: old.map(|p| p.base) }).await?;
+    let was = old.as_ref().and_then(|p| p.faces.clone());
+    put(&mut tx, &Offer { name: name.into(), id: pair.id.clone(), secret: pair.secret.clone(), title: list.clone(), list: songs, base: old.map(|p| p.base), artists: Some(app.faces(list)), faces: was }).await?;
     let a: Answer = get(&mut rx).await?;
-    let done = app.share_finish(Some(list.clone()), list, a.list, pair, local)?;
+    let done = app.share_finish(Some(list.clone()), list, a.list, a.artists, pair, local)?;
     put(&mut tx, &true).await?;
     let _ = tx.finish();
     // l'altro chiude quando ha salvato anche lui
@@ -368,12 +411,15 @@ async fn accept(app: &App, conn: &Connection, job: &Job, name: &str) -> Result<O
     };
     let (songs, local) = known.as_deref().and_then(|n| app.songs(n)).unwrap_or_default();
     let list = known.filter(|n| app.songs(n).is_some());
-    let mine = list.as_ref().and_then(|n| app.shares().remove(n)).map(|p| p.base);
-    let merged = unite(o.list, songs, o.base, mine);
-    put(&mut tx, &Answer { list: merged.clone() }).await?;
+    let old = list.as_ref().and_then(|n| app.shares().remove(n));
+    let was = old.as_ref().and_then(|p| p.faces.clone());
+    // chi invita ha ancora un Bibus vecchio: gli artisti di qua restano dove sono
+    let artists = o.artists.map(|a| union(&faces(&json!(a)), &list.as_ref().map(|n| app.faces(n)).unwrap_or_default(), &both(o.faces.as_ref(), was.as_ref()), artist_key));
+    let merged = unite(o.list, songs, o.base, old.map(|p| p.base));
+    put(&mut tx, &Answer { list: merged.clone(), artists: artists.clone() }).await?;
     let _ = tx.finish();
     get::<bool>(&mut rx).await?;
-    app.share_finish(list, &o.title, merged, Pair { id: o.id, secret: o.secret, host: false, peer: nick(&o.name), ..Default::default() }, local)
+    app.share_finish(list, &o.title, merged, artists, Pair { id: o.id, secret: o.secret, host: false, peer: nick(&o.name), faces: was, ..Default::default() }, local)
 }
 
 fn launch(app: Shared, job: Job, name: String, net: Net) {
@@ -428,6 +474,33 @@ mod tests {
     fn edit(a: &App, f: impl FnOnce(&mut Value)) {
         f(&mut a.settings.lock().unwrap().playlists)
     }
+    fn face(name: &str) -> Value { json!({ "id": "", "name": name, "image": "", "subscribers": 5 }) }
+    fn stars(a: &App, list: &str) -> Vec<String> {
+        a.settings.lock().unwrap().ui["shared"][list].as_array().into_iter().flatten().map(|x| x["name"].as_str().unwrap().into()).collect()
+    }
+
+    /// L'altro ha ancora la 12.6: i messaggi si leggono nei due sensi e gli artisti non spariscono.
+    #[test]
+    fn con_un_bibus_vecchio() {
+        #[derive(Serialize, Deserialize)]
+        struct OldOffer { name: String, id: String, secret: String, title: String, list: Vec<Value>, base: Option<Vec<String>> }
+        #[derive(Serialize, Deserialize)]
+        struct OldAnswer { list: Vec<Value> }
+        let new = Offer { name: "A".into(), id: "i".into(), secret: "s".into(), title: "t".into(), list: vec![t("a")], base: None, artists: Some(vec![face("Mosy")]), faces: None };
+        let old: OldOffer = serde_json::from_slice(&serde_json::to_vec(&new).unwrap()).unwrap();
+        assert_eq!(old.list.len(), 1);
+        let back: Offer = serde_json::from_slice(&serde_json::to_vec(&old).unwrap()).unwrap();
+        assert!(back.artists.is_none() && back.faces.is_none());
+        let ans: Answer = serde_json::from_slice(&serde_json::to_vec(&OldAnswer { list: vec![] }).unwrap()).unwrap();
+        assert!(ans.artists.is_none());
+        let dir = std::env::temp_dir().join(format!("bibus-share-v-{}", std::process::id()));
+        let a = app(&dir, json!({ "Viaggio": [t("a")] }));
+        a.settings.lock().unwrap().ui = json!({ "shared": { "Viaggio": [face("Mosy")] } });
+        a.share_finish(Some("Viaggio".into()), "Viaggio", vec![t("a"), t("b")], None, Pair { faces: Some(vec!["n:mosy".into()]), ..Default::default() }, 0).unwrap();
+        assert_eq!((stars(&a, "Viaggio"), titles(&a, "Viaggio").len(), a.shares()["Viaggio"].faces.as_ref().map(Vec::len)), (vec!["Mosy".to_string()], 2, Some(1)));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
     async fn end(a: &App) -> Result<Outcome, String> {
         for _ in 0..(if std::env::var("BIBUS_CODICE").is_ok() { 18_000 } else { 1200 }) {
             match a.share_status() {
@@ -459,6 +532,9 @@ mod tests {
         let solo = json!({ "id": "/m/vecchio.mp3", "source": "local", "title": "V" });
         let a = app(&dir.join("a"), json!({ "Preferiti": [t("segreto")], "Viaggio": [t("a"), t("b"), solo] }));
         let b = app(&dir.join("b"), json!({ "Preferiti": [], "Viaggio": [t("mio")] }));
+        // cose private di Ada, che di la' non devono arrivare mai
+        a.settings.lock().unwrap().ui = json!({ "artists": [{ "id": "UCx", "name": "seguito-privato" }], "albums": [{ "id": "MPREb_x", "title": "album-privato" }], "shared": { "Viaggio": [face("Mosy")], "Altra": [face("altra-privata")] } });
+        a.heard_add(&serde_json::from_value(t("ascolto")).unwrap(), 9, 999, "2026-12");
         let at = std::time::Instant::now();
         let i = invite_with(a.clone(), "Viaggio".into(), "Ada".into(), new_code(), net(0)).unwrap();
         launch(b.clone(), Job::Join { code: i.code }, "Bruno".into(), net(0));
@@ -467,11 +543,21 @@ mod tests {
         // chi entra ha gia' una "Viaggio" sua: non si tocca
         assert_eq!((ra.peer.as_str(), ra.added, ra.local, rb.peer.as_str(), rb.list.as_str(), rb.added), ("Bruno", 0, 1, "Ada", "Viaggio 2", 2));
         assert_eq!((titles(&b, "Viaggio"), titles(&b, "Viaggio 2")), (vec!["mio".into()], vec!["a".to_string(), "b".into()]));
-        assert!(!std::fs::read_to_string(dir.join("b/settings.json")).unwrap().contains("segreto"));
+        assert_eq!(stars(&b, "Viaggio 2"), ["Mosy"]);
+        let clean = || {
+            for f in std::fs::read_dir(dir.join("b")).unwrap().flatten().filter(|f| f.path().is_file()) {
+                let s = std::fs::read_to_string(f.path()).unwrap();
+                for x in ["segreto", "privat", "ascolt"] { assert!(!s.contains(x), "{x} in {:?}", f.path()); }
+            }
+            assert!(b.heard_rows().is_empty() && b.settings.lock().unwrap().ui["artists"].is_null());
+        };
+        clean();
         assert_eq!(a.share_info()["Viaggio"].peer, "Bruno");
         // qualche giorno dopo
         edit(&a, |p| { let l = p["Viaggio"].as_array_mut().unwrap(); l.retain(|x| x["title"] != "a"); l.push(t("c")); });
         edit(&b, |p| p["Viaggio 2"].as_array_mut().unwrap().push(t("d")));
+        b.settings.lock().unwrap().ui["shared"]["Viaggio 2"].as_array_mut().unwrap().push(face("jo D"));
+        a.settings.lock().unwrap().ui["shared"]["Viaggio"] = json!([]);
         let at = std::time::Instant::now();
         launch(b.clone(), Job::Update { list: "Viaggio 2".into() }, "Bruno".into(), net(1));
         tokio::time::sleep(Duration::from_millis(2500)).await; // chi chiama arriva prima di chi aspetta
@@ -480,6 +566,9 @@ mod tests {
         println!("CONDIVISA aggiornamento {:?}", at.elapsed());
         assert_eq!((ra.added, ra.removed, rb.added, rb.removed), (1, 0, 1, 1));
         assert_eq!((titles(&a, "Viaggio"), titles(&b, "Viaggio 2")), (vec!["V".into(), "b".into(), "c".into(), "d".into()], vec!["b".to_string(), "c".into(), "d".into()]));
+        assert_eq!((stars(&a, "Viaggio"), stars(&b, "Viaggio 2")), (vec!["jo D".to_string()], vec!["jo D".to_string()]));
+        assert_eq!(stars(&a, "Altra"), ["altra-privata"]);
+        clean();
         // si rifa' l'invito: di la' resta la stessa playlist, non ne nasce un'altra
         let i = invite_with(a.clone(), "Viaggio".into(), "Ada".into(), new_code(), net(2)).unwrap();
         launch(b.clone(), Job::Join { code: i.code }, "Bruno".into(), net(2));

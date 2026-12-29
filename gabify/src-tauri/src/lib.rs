@@ -2,6 +2,8 @@
 mod android;
 mod core;
 mod download;
+mod backup;
+mod heard;
 mod library;
 mod lyrics;
 mod server;
@@ -25,7 +27,8 @@ use std::{
 };
 use tauri::{Manager, State};
 
-#[derive(Debug, Serialize, Deserialize, Clone, Default)]
+#[derive(Debug, Serialize, Deserialize, Clone, Default, PartialEq)]
+#[serde(default)]
 pub struct Track {
     pub id: String,
     pub source: String,
@@ -65,6 +68,7 @@ pub struct App {
     share: Mutex<share::Share>,
     update: Mutex<update::Status>,
     import: Mutex<import::Import>,
+    heard: Mutex<Option<heard::Heard>>,
 }
 pub type Shared = Arc<App>;
 
@@ -96,7 +100,9 @@ fn save_settings(s: State<Shared>, mut settings: Settings) -> Result<(), String>
     if s.sync.lock().unwrap().stale {
         // appena sincronizzato: la pagina non ha ancora visto le playlist nuove
         settings.playlists = current.playlists.clone();
-        settings.ui["saved"] = current.ui["saved"].clone();
+        for k in ["saved", "artists", "albums", "shared"] {
+            settings.ui[k] = current.ui[k].clone();
+        }
     }
     if current.quality != settings.quality || current.cookies != settings.cookies {
         s.streams.lock().unwrap().clear();
@@ -132,6 +138,67 @@ async fn search_artists(s: State<'_, Shared>, query: String) -> Result<Vec<youtu
 #[tauri::command]
 async fn artist(s: State<'_, Shared>, name: String, id: Option<String>, track: Option<String>) -> Result<youtube::Profile, String> {
     youtube::artist(&s.rp, &name, id, track).await
+}
+
+/// Tutti i dischi di un artista, dal piu' recente.
+#[tauri::command]
+async fn albums(s: State<'_, Shared>, id: String) -> Result<Vec<youtube::Album>, String> {
+    youtube::albums(&s.rp, &id).await
+}
+
+#[tauri::command]
+async fn album(s: State<'_, Shared>, id: String) -> Result<youtube::Album, String> {
+    youtube::album(&s.rp, &id).await
+}
+
+#[tauri::command]
+fn heard_add(s: State<Shared>, track: Track, plays: u32, secs: u32, month: String) {
+    s.heard_add(&track, plays, secs, &month);
+}
+
+#[tauri::command]
+fn heard(s: State<Shared>) -> Vec<heard::Row> {
+    s.heard_rows()
+}
+
+/// Un'immagine scelta dall'utente per un CD o per il widget: resta in una cartella dell'app.
+#[tauri::command]
+fn art_save(s: State<Shared>, data: String) -> Result<String, String> {
+    use base64::Engine;
+    s.art_save(&base64::engine::general_purpose::STANDARD.decode(data).map_err(|e| e.to_string())?)
+}
+
+/// Prepara un file da salvare: tutto (`list` assente) o una playlist in CSV. Su PC chiede dove, su Android lo mette da parte
+/// e ci pensa il ponte nativo.
+#[tauri::command]
+async fn export_file(app: tauri::AppHandle, s: State<'_, Shared>, list: Option<String>, name: String) -> Result<Option<String>, String> {
+    let bytes = match &list {
+        Some(l) => s.csv(l)?,
+        None => s.backup()?,
+    };
+    #[cfg(desktop)]
+    let path = {
+        use tauri_plugin_dialog::DialogExt;
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        let kind = if list.is_some() { ("CSV", "csv") } else { ("Bibus", "json") };
+        app.dialog().file().set_file_name(&name).add_filter(kind.0, &[kind.1]).save_file(move |p| { let _ = tx.send(p); });
+        match rx.await.ok().flatten().and_then(|p| p.into_path().ok()) {
+            Some(p) => p,
+            None => return Ok(None),
+        }
+    };
+    #[cfg(mobile)]
+    let path = {
+        let _ = (&app, &name);
+        s.cache.join(if list.is_some() { "esporta.csv" } else { "esporta.json" })
+    };
+    std::fs::write(&path, bytes).map_err(|e| format!("Non riesco a salvare il file. ({e})"))?;
+    Ok(Some(path.display().to_string()))
+}
+
+#[tauri::command]
+fn backup_restore(s: State<Shared>, text: String) -> Result<backup::Restored, String> {
+    s.restore(&text)
 }
 
 /// Risolve lo stream e restituisce l'etichetta di qualità.
@@ -368,7 +435,7 @@ pub fn run() {
             app.manage(state);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![boot, save_settings, scan_library, search, radio, artist, search_artists, prepare, diagnose, download, delete_tracks, set_icon, sync_host, sync_join, sync_status, sync_stop, import_read, import_start, import_news, import_stop, open_exportify, lyrics, lengths, share_info, share_invite, share_join, share_update, share_status, share_stop, share_forget, version, update_start, update_status, update_restart])
+        .invoke_handler(tauri::generate_handler![boot, save_settings, scan_library, search, radio, artist, search_artists, prepare, diagnose, download, delete_tracks, albums, album, heard, heard_add, art_save, export_file, backup_restore, set_icon, sync_host, sync_join, sync_status, sync_stop, import_read, import_start, import_news, import_stop, open_exportify, lyrics, lengths, share_info, share_invite, share_join, share_update, share_status, share_stop, share_forget, version, update_start, update_status, update_restart])
         .run(tauri::generate_context!())
         .expect("errore nell'avvio di Bibus");
 }

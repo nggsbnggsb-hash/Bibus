@@ -158,6 +158,66 @@ fn channel_id(id: &str) -> bool {
     id.len() == 24 && id.starts_with("UC") && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
+#[derive(serde::Serialize)]
+pub struct Album {
+    pub id: String,
+    pub title: String,
+    pub artist: String,
+    /// album, ep, single
+    pub kind: &'static str,
+    pub year: Option<u16>,
+    pub cover: String,
+    pub tracks: Vec<Track>,
+}
+
+fn kind(k: rustypipe::model::AlbumType) -> &'static str {
+    use rustypipe::model::AlbumType::*;
+    match k { Single => "single", Ep => "ep", _ => "album" }
+}
+
+fn big(c: &[rustypipe::model::Thumbnail]) -> String {
+    c.iter().max_by_key(|c| c.width).map(|c| c.url.clone()).unwrap_or_default()
+}
+
+fn names(a: &[rustypipe::model::ArtistId]) -> String {
+    a.iter().map(|a| a.name.as_str()).collect::<Vec<_>>().join(", ")
+}
+
+/// I dischi di un artista: tutti, oppure quelli mostrati nel suo profilo.
+pub async fn albums(rp: &RustyPipe, id: &str) -> Result<Vec<Album>, String> {
+    if !channel_id(id) { return Ok(vec![]); }
+    let found = match rp.query().music_artist_albums(id, None, None).await {
+        Ok(a) if !a.is_empty() => a,
+        _ => rp.query().music_artist(id, false).await.map_err(|e| e.to_string())?.albums,
+    };
+    let mut seen = std::collections::HashSet::new();
+    let mut out: Vec<Album> = found.into_iter().filter(|a| seen.insert(a.id.clone())).map(|a| Album {
+        artist: names(&a.artists),
+        kind: kind(a.album_type),
+        year: a.year,
+        cover: big(&a.cover),
+        title: a.name,
+        id: a.id,
+        tracks: vec![],
+    }).collect();
+    // prima i dischi interi, poi EP e singoli; dentro, dal piu' recente
+    out.sort_by_key(|a| (match a.kind { "album" => 0, "ep" => 1, _ => 2 }, std::cmp::Reverse(a.year)));
+    Ok(out)
+}
+
+pub async fn album(rp: &RustyPipe, id: &str) -> Result<Album, String> {
+    if !(id.starts_with("MPRE") && id.len() < 40) { return Err("Album non trovato.".into()); }
+    let a = rp.query().music_album(id).await.map_err(|e| e.to_string())?;
+    let (cover, artist) = (big(&a.cover), names(&a.artists));
+    let tracks = a.tracks.into_iter().map(to_track).map(|mut t| {
+        if t.cover.is_empty() { t.cover = cover.clone(); }
+        if t.artist.is_empty() { t.artist = artist.clone(); }
+        t.album = a.name.clone();
+        t
+    }).filter(|t| valid_id(&t.id)).collect();
+    Ok(Album { id: a.id, title: a.name, kind: kind(a.album_type), year: a.year, artist, cover, tracks })
+}
+
 /// Durate dei brani che ne sono privi: prima dagli elenchi dell'artista (una richiesta per tutti), poi uno a uno.
 pub async fn lengths(rp: &RustyPipe, lists: Vec<String>, ids: Vec<String>) -> HashMap<String, u32> {
     let mut out = HashMap::new();

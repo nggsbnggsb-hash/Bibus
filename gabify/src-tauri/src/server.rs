@@ -20,6 +20,7 @@ pub async fn serve(state: Shared, listener: std::net::TcpListener) {
         .route("/file", get(file))
         .route("/cover", get(cover))
         .route("/yt", get(yt))
+        .route("/disc", get(disc))
         .with_state(state);
     if let Ok(l) = tokio::net::TcpListener::from_std(listener) {
         let _ = axum::serve(l, app).await;
@@ -93,6 +94,14 @@ async fn cover(State(s): State<Shared>, Query(q): Params) -> Result<Response, St
     let (mime, data) = library::cover(&path).ok_or(StatusCode::NOT_FOUND)?;
     let keep = "private, max-age=86400".to_string();
     Ok(([(header::CONTENT_TYPE, mime), (header::CACHE_CONTROL, keep), (header::ACCESS_CONTROL_ALLOW_ORIGIN, "*".to_string())], data).into_response())
+}
+
+/// Le immagini scelte dall'utente per i CD.
+async fn disc(State(s): State<Shared>, Query(q): Params) -> Result<Response, StatusCode> {
+    check(&s, &q)?;
+    let data = q.get("n").and_then(|n| s.art_read(n)).ok_or(StatusCode::NOT_FOUND)?;
+    let keep = "private, max-age=31536000, immutable";
+    Ok(([(header::CONTENT_TYPE, crate::backup::mime(&data).unwrap_or("image/jpeg")), (header::CACHE_CONTROL, keep), (header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")], data).into_response())
 }
 
 /// YouTube rifiuta o rallenta le richieste grandi: si scarica a blocchi.

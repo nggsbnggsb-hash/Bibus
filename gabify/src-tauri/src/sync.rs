@@ -136,6 +136,68 @@ pub(crate) struct Data {
 pub(crate) struct Base {
     pub lists: BTreeMap<String, Vec<String>>,
     pub themes: BTreeMap<String, Value>,
+    /// artisti seguiti e album preferiti; assente se di la' c'era un Bibus che non li conosceva
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kept: Option<BTreeMap<String, Vec<String>>>,
+}
+
+/// Le cose arrivate con la 13: un Bibus piu' vecchio le ignora, e se non le manda qui non si tocca niente.
+#[derive(Serialize, Deserialize, Default, Clone, Debug)]
+#[serde(default)]
+struct More {
+    kept: BTreeMap<String, Vec<Value>>,
+    heard: crate::heard::Heard,
+}
+
+const KEPT: [&str; 2] = ["artists", "albums"];
+
+fn text(v: &Value, k: &str, max: usize) -> String {
+    v[k].as_str().unwrap_or_default().chars().take(max).collect()
+}
+
+/// Un'immagine di Google e di nessun altro: l'indirizzo puo' arrivare da un'altra persona.
+fn picture(v: &Value, k: &str) -> String {
+    let u = text(v, k, 500);
+    let host = u.strip_prefix("https://").and_then(|r| r.split('/').next()).unwrap_or_default();
+    if [".googleusercontent.com", ".ggpht.com", ".ytimg.com"].iter().any(|h| host.ends_with(h)) { u } else { String::new() }
+}
+
+pub(crate) fn artist_key(v: &Value) -> Option<String> {
+    let (id, name) = (text(v, "id", 40), text(v, "name", 200).trim().to_lowercase());
+    if !id.is_empty() { Some(id) } else if !name.is_empty() { Some(format!("n:{name}")) } else { None }
+}
+
+pub(crate) fn good_artist(v: &Value) -> Option<Value> {
+    let name = text(v, "name", 200);
+    let id = Some(text(v, "id", 40)).filter(|i| i.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')).unwrap_or_default();
+    (!name.trim().is_empty()).then(|| json!({ "id": id, "name": name, "image": picture(v, "image"), "subscribers": v["subscribers"].as_u64() }))
+}
+
+fn good_album(v: &Value) -> Option<Value> {
+    let id = text(v, "id", 40);
+    (id.starts_with("MPRE")).then(|| json!({ "id": id, "title": text(v, "title", 300), "artist": text(v, "artist", 300), "kind": text(v, "kind", 10), "year": v["year"].as_u64(), "cover": picture(v, "cover") }))
+}
+
+fn kept_key(kind: &str, v: &Value) -> Option<String> {
+    if kind == "artists" { artist_key(v) } else { v["id"].as_str().map(Into::into) }
+}
+
+fn kept_good(kind: &str, l: &Value) -> Vec<Value> {
+    let mut seen = HashSet::new();
+    l.as_array().into_iter().flatten().filter_map(|v| if kind == "artists" { good_artist(v) } else { good_album(v) }).filter(|v| seen.insert(kept_key(kind, v))).take(2000).collect()
+}
+
+/// Unione di due elenchi: cio' che entrambi ricordavano e da una parte non c'e' piu', e' stato tolto.
+pub(crate) fn union(a: &[Value], b: &[Value], old: &HashSet<String>, key: impl Fn(&Value) -> Option<String>) -> Vec<Value> {
+    let ids = |l: &[Value]| l.iter().filter_map(&key).collect::<HashSet<_>>();
+    let (ka, kb) = (ids(a), ids(b));
+    let gone = |v: &&Value, other: &HashSet<String>| key(v).is_some_and(|k| !other.contains(&k) && old.contains(&k));
+    a.iter().filter(|v| !gone(v, &kb)).chain(b.iter().filter(|v| key(v).is_some_and(|k| !ka.contains(&k)) && !gone(v, &ka))).cloned().collect()
+}
+
+/// Cio' che i due ricordi hanno in comune.
+pub(crate) fn both(a: Option<&Vec<String>>, b: Option<&Vec<String>>) -> HashSet<String> {
+    match (a, b) { (Some(a), Some(b)) => a.iter().filter(|x| b.contains(x)).cloned().collect(), _ => HashSet::new() }
 }
 
 #[derive(Serialize, Deserialize, Default, Clone, Debug, PartialEq)]
@@ -203,7 +265,7 @@ pub(crate) fn checked(d: Data) -> Data {
 }
 
 fn base_of(d: &Data) -> Base {
-    Base { lists: d.lists.iter().map(|(n, l)| (n.clone(), l.iter().filter_map(key).collect())).collect(), themes: d.themes.clone() }
+    Base { lists: d.lists.iter().map(|(n, l)| (n.clone(), l.iter().filter_map(key).collect())).collect(), themes: d.themes.clone(), kept: None }
 }
 
 /// Se i due ricordi non coincidono (una volta interrotta a meta') vale solo cio' su cui concordano: nel dubbio non si cancella.
@@ -214,6 +276,7 @@ pub(crate) fn agree(a: Base, b: &Base) -> Base {
             Some((n, l.into_iter().filter(|i| other.contains(i)).collect()))
         }).collect(),
         themes: a.themes.into_iter().filter(|(n, v)| b.themes.get(n) == Some(v)).collect(),
+        kept: None,
     }
 }
 
@@ -341,6 +404,8 @@ struct Hello {
     name: String,
     data: Data,
     base: Base,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    more: Option<More>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -348,6 +413,8 @@ struct Reply {
     id: String,
     name: String,
     data: Data,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    more: Option<More>,
 }
 
 // ---------- stato ----------
@@ -383,7 +450,7 @@ impl App {
         self.file.with_file_name("sync")
     }
 
-    fn device_id(&self) -> String {
+    pub(crate) fn device_id(&self) -> String {
         let f = self.sync_dir().join("id");
         if let Ok(id) = std::fs::read_to_string(&f) {
             if id.len() == 32 && id.bytes().all(|b| b.is_ascii_hexdigit()) {
@@ -408,7 +475,12 @@ impl App {
         export(&s.playlists, &s.ui["saved"])
     }
 
-    fn finish(&self, id: &str, peer: String, data: &Data, local: usize) -> Result<Outcome, String> {
+    fn more(&self) -> More {
+        let ui = self.settings.lock().unwrap().ui.clone();
+        More { kept: KEPT.iter().map(|k| (k.to_string(), kept_good(k, &ui[*k]))).collect(), heard: self.heard_all() }
+    }
+
+    fn finish(&self, id: &str, peer: String, data: &Data, more: Option<More>, local: usize) -> Result<Outcome, String> {
         let mut s = self.settings.lock().unwrap();
         let mut new = s.clone();
         let (lists, added, removed) = apply(&s.playlists, data);
@@ -417,12 +489,27 @@ impl App {
             new.ui = json!({});
         }
         new.ui["saved"] = json!(data.themes);
+        let mut kept = self.base(id).kept;
+        if let Some(m) = &more {
+            for k in KEPT {
+                // le voci che c'erano gia' restano com'erano e al loro posto, le nuove in fondo
+                let all = kept_good(k, &json!(m.kept.get(k)));
+                let want: HashSet<_> = all.iter().filter_map(|v| kept_key(k, v)).collect();
+                let mut mine: Vec<Value> = s.ui[k].as_array().into_iter().flatten().filter(|v| kept_key(k, v).is_some_and(|x| want.contains(&x))).cloned().collect();
+                let have: HashSet<_> = mine.iter().filter_map(|v| kept_key(k, v)).collect();
+                mine.extend(all.into_iter().filter(|v| kept_key(k, v).is_some_and(|x| !have.contains(&x))));
+                new.ui[k] = mine.into();
+                kept.get_or_insert_default().insert(k.into(), want.into_iter().collect());
+            }
+        }
         crate::write_settings(&self.file, &new)?;
         *s = new;
         self.sync.lock().unwrap().stale = true;
         if let Some(f) = self.base_file(id) {
-            let _ = std::fs::write(f, serde_json::to_vec(&base_of(data)).unwrap_or_default());
+            let _ = std::fs::write(f, serde_json::to_vec(&Base { kept, ..base_of(data) }).unwrap_or_default());
         }
+        drop(s);
+        if let Some(m) = more { self.heard_join(m.heard); }
         Ok(Outcome { peer: peer.chars().take(40).collect(), added, removed, local })
     }
 
@@ -509,11 +596,22 @@ async fn serve(app: &App, mut io: TcpStream, code: &str, name: &str) -> Result<O
         return Ok(None);
     };
     let (mine, local) = app.snapshot();
-    let merged = merge(&mine, &checked(hello.data), &agree(app.base(&hello.id), &hello.base));
-    ch.put(&Reply { id: app.device_id(), name: name.into(), data: merged.clone() }).await?;
+    let before = app.base(&hello.id);
+    let more = hello.more.map(|theirs| {
+        let mut m = app.more();
+        for k in KEPT {
+            let old = both(before.kept.as_ref().and_then(|b| b.get(k)), hello.base.kept.as_ref().and_then(|b| b.get(k)));
+            let all = union(&m.kept[k], &kept_good(k, &json!(theirs.kept.get(k))), &old, |v| kept_key(k, v));
+            m.kept.insert(k.into(), all);
+        }
+        m.heard.join(theirs.heard);
+        m
+    });
+    let merged = merge(&mine, &checked(hello.data), &agree(before, &hello.base));
+    ch.put(&Reply { id: app.device_id(), name: name.into(), data: merged.clone(), more: more.clone() }).await?;
     // si scrive qui solo quando l'altro ha gia' salvato
     ch.get::<bool>().await?.ok_or("risposta non valida")?;
-    app.finish(&hello.id, hello.name, &merged, local).map(Some)
+    app.finish(&hello.id, hello.name, &merged, more, local).map(Some)
 }
 
 const NO_NET: &str = "Collega questo dispositivo al Wi-Fi (o alla rete di casa) e riprova.";
@@ -566,9 +664,9 @@ async fn talk(app: &App, mut io: TcpStream, name: &str, code: &str) -> Result<Ou
     let secret = state.finish(theirs).map_err(|_| "Risposta non valida.")?;
     let mut ch = Channel::new(io, &secret, false);
     let (data, local) = app.snapshot();
-    ch.put(&Hello { id: app.device_id(), name: name.into(), data, base }).await?;
+    ch.put(&Hello { id: app.device_id(), name: name.into(), data, base, more: Some(app.more()) }).await?;
     let reply: Reply = ch.get().await?.ok_or(WRONG)?;
-    let done = app.finish(&reply.id, reply.name, &checked(reply.data), local)?;
+    let done = app.finish(&reply.id, reply.name, &checked(reply.data), reply.more, local)?;
     // da qui in poi e' fatta anche se la conferma si perde: la volta dopo si rimette tutto in pari
     let _ = ch.put(&true).await;
     Ok(done)
@@ -664,6 +762,46 @@ mod tests {
             assert!(p.get("Palestra").is_none() && ids(&p["Viaggio"]) == ["v"]);
         }
         assert!(std::fs::read_to_string(dir.join("tel/settings.json")).unwrap().contains("Viaggio"));
+        // artisti, album e ascolti: si uniscono, si tolgono, e rifarlo non conta due volte
+        let ada = json!({ "id": "UCada", "name": "Ada", "image": "https://lh3.googleusercontent.com/a" });
+        let bea = json!({ "id": "", "name": "Bea", "image": "https://spia.example/x.gif" });
+        let disc = json!({ "id": "MPREb_uno", "title": "Uno", "artist": "Ada", "cover": "" });
+        pc.settings.lock().unwrap().ui["artists"] = json!([ada]);
+        tel.settings.lock().unwrap().ui["artists"] = json!([bea]);
+        tel.settings.lock().unwrap().ui["albums"] = json!([disc]);
+        let song: Track = serde_json::from_value(t("a")).unwrap();
+        pc.heard_add(&song, 2, 100, "2026-12");
+        tel.heard_add(&song, 3, 50, "2026-12");
+        let who = |a: &Shared| { let mut v: Vec<String> = a.settings.lock().unwrap().ui["artists"].as_array().unwrap().iter().map(|x| x["name"].as_str().unwrap().into()).collect(); v.sort(); v };
+        for _ in 0..2 { run(&pc, &tel); }
+        for a in [&pc, &tel] {
+            assert_eq!(who(a), ["Ada", "Bea"]);
+            assert_eq!(a.settings.lock().unwrap().ui["albums"][0]["title"], "Uno");
+            let r = serde_json::to_value(a.heard_rows()).unwrap();
+            assert_eq!((r[0]["plays"].as_u64(), r[0]["secs"].as_u64()), (Some(5), Some(150)));
+        }
+        assert!(!pc.settings.lock().unwrap().ui.to_string().contains("spia.example"));
+        pc.settings.lock().unwrap().ui["artists"].as_array_mut().unwrap().retain(|x| x["name"] != "Bea");
+        run(&tel, &pc);
+        assert_eq!((who(&pc), who(&tel)), (vec!["Ada".to_string()], vec!["Ada".to_string()]));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// Un Bibus di prima della 13 non manda `more`: artisti e album di qua non si toccano.
+    #[test]
+    fn con_un_bibus_vecchio() {
+        let dir = std::env::temp_dir().join(format!("bibus-sync-v-{}", std::process::id()));
+        let a = app(&dir, json!({ "playlists": {}, "ui": { "artists": [{ "id": "UCada", "name": "Ada" }] } }));
+        let hello: Hello = serde_json::from_value(json!({ "id": "a", "name": "x", "data": { "lists": {}, "themes": {} }, "base": { "lists": {}, "themes": {} } })).unwrap();
+        assert!(hello.more.is_none());
+        a.finish(&"c".repeat(32), "x".into(), &Data::default(), None, 0).unwrap();
+        assert_eq!(a.settings.lock().unwrap().ui["artists"][0]["name"], "Ada");
+        // e quello che mandiamo noi, lui lo legge ignorando il resto
+        #[derive(Deserialize)]
+        #[allow(dead_code)]
+        struct Old { id: String, name: String, data: Data }
+        let new = serde_json::to_vec(&Reply { id: "i".into(), name: "n".into(), data: Data::default(), more: Some(a.more()) }).unwrap();
+        assert!(serde_json::from_slice::<Old>(&new).is_ok());
         let _ = std::fs::remove_dir_all(dir);
     }
 

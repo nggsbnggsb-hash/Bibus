@@ -21,6 +21,8 @@ pub struct Want {
     title: String,
     artist: String,
     seconds: u32,
+    /// gia' noto: e' un CSV fatto da Bibus
+    id: String,
 }
 
 #[derive(Clone, Default, Debug)]
@@ -70,6 +72,7 @@ fn read_csv(bytes: &[u8], file: &str, lists: &mut Vec<List>) {
     let artist = col(&["artist name(s)", "artist name", "artists", "artist", "artista", "nome artista"]);
     let list = col(&["playlist name", "playlist"]);
     let ms = col(&["duration (ms)", "track duration (ms)", "duration_ms", "duration ms"]);
+    let id = col(&["youtube id"]);
     let text = |rec: &csv::ByteRecord, i: Option<usize>| i.and_then(|i| rec.get(i)).map(|b| String::from_utf8_lossy(b).trim().to_string()).unwrap_or_default();
     let own = pretty(file);
     for rec in r.byte_records().flatten().take(200_000) {
@@ -78,6 +81,7 @@ fn read_csv(bytes: &[u8], file: &str, lists: &mut Vec<List>) {
             title: text(&rec, Some(title)),
             artist: text(&rec, artist),
             seconds: text(&rec, ms).parse::<f64>().map_or(0, |m| (m / 1000.0).round() as u32),
+            id: Some(text(&rec, id)).filter(|i| crate::youtube::valid_id(i)).unwrap_or_default(),
         });
     }
 }
@@ -90,14 +94,14 @@ fn read_json(bytes: &[u8], lists: &mut Vec<List>) {
         let name = text(&p["name"]);
         for i in p["items"].as_array().into_iter().flatten() {
             for t in [&i["track"], &i["localTrack"]] {
-                push(lists, if name.is_empty() { "Playlist" } else { &name }, Want { title: text(&t["trackName"]), artist: text(&t["artistName"]), seconds: 0 });
+                push(lists, if name.is_empty() { "Playlist" } else { &name }, Want { title: text(&t["trackName"]), artist: text(&t["artistName"]), ..Default::default() });
             }
         }
     }
     // YourLibrary.json: i "Brani che ti piacciono"
     if v["playlists"].is_null() {
         for t in v["tracks"].as_array().into_iter().flatten() {
-            push(lists, FAVORITES, Want { title: text(&t["track"]), artist: text(&t["artist"]), seconds: 0 });
+            push(lists, FAVORITES, Want { title: text(&t["track"]), artist: text(&t["artist"]), ..Default::default() });
         }
     }
 }
@@ -327,6 +331,11 @@ async fn work(app: &Shared, lists: Vec<List>) -> Result<(), String> {
         loop {
             while set.len() < TOGETHER {
                 let Some((n, w)) = todo.next() else { break };
+                if !w.id.is_empty() {
+                    got[n] = Some(Track { source: "youtube".into(), cover: format!("https://i.ytimg.com/vi/{}/hqdefault.jpg", w.id), quality: "YouTube Music".into(), duration: w.seconds, id: w.id, title: w.title, artist: w.artist, ..Default::default() });
+                    app.import.lock().unwrap().status.done += 1;
+                    continue;
+                }
                 if let Some(t) = memory.get(&key(&w)) {
                     got[n] = t.clone();
                     app.import.lock().unwrap().status.done += 1;
@@ -372,7 +381,7 @@ async fn work(app: &Shared, lists: Vec<List>) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn w(title: &str, artist: &str, seconds: u32) -> Want { Want { title: title.into(), artist: artist.into(), seconds } }
+    fn w(title: &str, artist: &str, seconds: u32) -> Want { Want { title: title.into(), artist: artist.into(), seconds, ..Default::default() } }
     fn t(title: &str, artist: &str, duration: u32) -> Track { Track { title: title.into(), artist: artist.into(), duration, ..Default::default() } }
 
     #[test]

@@ -38,6 +38,13 @@ fn run(cmd: &str, a: Value) -> Result<Value, String> {
         "search" => to(serde_json::to_value(block_on(youtube::search(&s.rp, &text("query")))?)),
         "search_all" => to(serde_json::to_value(block_on(youtube::search_all(&s.rp, &text("query")))?)),
         "radio" => to(serde_json::to_value(block_on(youtube::radio(&s.rp, &text("id")))?)),
+        "album" => to(serde_json::to_value(block_on(youtube::album(&s.rp, &text("id")))?)),
+        "heard" => {
+            let t: crate::Track = serde_json::from_value(a["track"].clone()).map_err(|e| e.to_string())?;
+            s.heard_add(&t, a["plays"].as_u64().unwrap_or(0) as u32, a["secs"].as_u64().unwrap_or(0) as u32, &text("month"));
+            Ok(Value::Null)
+        }
+        "heard_short" => Ok(s.heard_short(60)),
         "like" => s.like(a["track"].clone()).map(Value::from),
         "diagnose" => Ok(s.report.lock().unwrap().trim().into()),
         _ => Err(format!("comando sconosciuto: {cmd}")),
