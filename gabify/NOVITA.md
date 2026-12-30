@@ -1,3 +1,11 @@
+## 13.0.1
+
+- Nel profilo di un artista ci sono tutti i suoi brani, anche quelli vecchi: il filtro ora li trova.
+- Pulsante per vedere i brani in griglia, con il titolo intero: negli artisti, nei dischi, nelle playlist e nei preferiti.
+- Riordina le playlist trascinandole, e trovale con il filtro.
+- Tornando indietro da un disco o da una playlist la lista risale e il disco torna al suo posto.
+- La scelta dei dischi ora scorre fino in fondo.
+
 ## 13.0.0
 
 - Libreria a righe: artisti seguiti, album preferiti e le raccolte su CD (Preferiti, Ultimi ascoltati, Più ascoltati, Scaricati). Tocchi un disco e la lista scende.

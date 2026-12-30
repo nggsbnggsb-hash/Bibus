@@ -111,7 +111,7 @@ const EN = {
   'Con Vibing la mascotte ascolta lo spettro del brano e ne indovina l’umore. È una stima, non sempre ci prende.': 'With Vibing the mascot listens to the track’s spectrum and guesses its mood. It’s an estimate, so it can get it wrong.',
   'Chiama {0}': 'Call {0}', 'Nome della mascotte': 'Mascot’s name',
   // messaggi che arrivano da Rust
-  'Altro': 'More', 'Artisti': 'Artists',
+  'Altro': 'More', 'Cerco tra tutti i suoi brani…': 'Searching all their songs…', 'Mostra in elenco': 'Show as list', 'Mostra in griglia': 'Show as grid', 'Artisti': 'Artists',
   'Raccolte': 'Collections',
   'Ultimi ascoltati': 'Recently played',
   'Più ascoltati': 'Most played',

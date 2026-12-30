@@ -8,7 +8,7 @@ const DEFAULT_UI = {
   theme: 'viola', colors: { bg: '#0f0f14', surface: '#1a1a23', text: '#f2f2f7', accent: '#8b5cf6' },
   radius: 16, font: 'system-ui, sans-serif', size: 14, cover: 44, blur: 40,
   nav: 'left', player: 'bottom', layout: 'list', showAlbum: true, showQuality: true, showArt: true,
-  volume: 0.8, glass: true, frost: 3, bend: 75, skin: '', saved: {}, artists: [], albums: [], albumArt: 'cover', shared: {}, discs: {}, widget: null, lang: '', style: 'glass', dyn: true, icon: 'scura', intro: 'wings', buddy: { on: true, name: 'Bibo', vibe: false }, shuffle: false, repeat: 'off', autoRadio: true, autoResume: false, eqOn: false, eq: Array(10).fill(0), css: '',
+  volume: 0.8, glass: true, frost: 3, bend: 75, skin: '', saved: {}, artists: [], albums: [], albumArt: 'cover', order: [], tiles: {}, shared: {}, discs: {}, widget: null, lang: '', style: 'glass', dyn: true, icon: 'scura', intro: 'wings', buddy: { on: true, name: 'Bibo', vibe: false }, shuffle: false, repeat: 'off', autoRadio: true, autoResume: false, eqOn: false, eq: Array(10).fill(0), css: '',
   keys: { play: 'Space', next: 'KeyN', prev: 'KeyP', forward: 'ArrowRight', back: 'ArrowLeft', louder: 'ArrowUp', quieter: 'ArrowDown', search: 'KeyF', lyrics: 'KeyL' },
 };
 const LOOK = { skin: '', radius: 16, font: 'system-ui, sans-serif', blur: 40, glass: true, frost: 3, bend: 75 };
@@ -38,8 +38,9 @@ let disc = null, artistName = '', artistInfo = null, artistTracks = [];
 const artistCache = new Map();
 let playToken = 0, retried = false, seeking = false, audioCtx, mediaNode, preamp, filters, toastTimer, saveTimer;
 
-function h(tag, props = {}, ...kids) {
+function h(tag, { dataset, ...props } = {}, ...kids) {
   const el = Object.assign(document.createElement(tag), props);
+  if (dataset) Object.assign(el.dataset, dataset);
   el.append(...kids.filter(k => k != null && k !== false));
   return el;
 }
@@ -68,11 +69,11 @@ function save() {
 
 function mergeUi(saved) {
   const s = saved && typeof saved === 'object' ? saved : {};
-  return { ...structuredClone(DEFAULT_UI), ...s, colors: { ...DEFAULT_UI.colors, ...s.colors }, keys: { ...DEFAULT_UI.keys, ...s.keys }, saved: { ...s.saved }, artists: Array.isArray(s.artists) ? s.artists.filter(a => a?.name) : [], albums: Array.isArray(s.albums) ? s.albums.filter(a => a?.id && a.title) : [], shared: { ...s.shared }, discs: { ...s.discs }, widget: Widgets.clean(s.widget), buddy: { ...DEFAULT_UI.buddy, ...s.buddy } };
+  return { ...structuredClone(DEFAULT_UI), ...s, colors: { ...DEFAULT_UI.colors, ...s.colors }, keys: { ...DEFAULT_UI.keys, ...s.keys }, saved: { ...s.saved }, artists: Array.isArray(s.artists) ? s.artists.filter(a => a?.name) : [], albums: Array.isArray(s.albums) ? s.albums.filter(a => a?.id && a.title) : [], shared: { ...s.shared }, discs: { ...s.discs }, order: Array.isArray(s.order) ? s.order.filter(n => typeof n === 'string') : [], tiles: { ...s.tiles }, widget: Widgets.clean(s.widget), buddy: { ...DEFAULT_UI.buddy, ...s.buddy } };
 }
 
 // cio' che non e' aspetto: importando un tema o tornando ai predefiniti resta com'e'
-const mine = () => Object.fromEntries(['icon', 'intro', 'lang', 'buddy', 'nick', 'artists', 'albums', 'shared', 'discs', 'widget'].map(k => [k, ui[k]]).filter(e => e[1] !== undefined));
+const mine = () => Object.fromEntries(['icon', 'intro', 'lang', 'buddy', 'nick', 'artists', 'albums', 'shared', 'discs', 'order', 'widget'].map(k => [k, ui[k]]).filter(e => e[1] !== undefined));
 
 function luma(hex) {
   const [r, g, b] = [1, 3, 5].map(i => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2);
@@ -502,6 +503,13 @@ function artistLinks(t) {
     h('span', { className: 'alink', textContent: n, onclick: e => { e.stopPropagation(); openArtist(n, { track: videoOf(t) }); } }),
   ]).filter(Boolean);
 }
+// prima i brani del profilo, poi tutti gli altri suoi, poi i file che abbiamo gia'
+function songsOf(info, name) {
+  const ids = new Set(), out = [];
+  for (const t of [...info.tracks, ...(info.all || [])]) if (!ids.has(t.id)) { ids.add(t.id); out.push(t); }
+  const local = library.filter(t => String(t.artist).split(/,\s*/).some(n => sameName(n, name)) && !ids.has(videoOf(t)));
+  return [...out, ...local];
+}
 async function openArtist(name, from = {}) {
   leave();
   if ($('player').classList.contains('full')) setFull(false);
@@ -520,10 +528,18 @@ async function openArtist(name, from = {}) {
     if (!info) { info = await invoke('artist', { name, id: from.id || null, track: from.track || null }); artistCache.set(key, info); }
     if (view !== 'artist' || artistFrom !== from) return;
     artistInfo = info;
-    const local = library.filter(t => String(t.artist).split(/,\s*/).some(n => sameName(n, name)));
-    artistTracks = [...info.tracks, ...local.filter(l => !info.tracks.some(t => same(t, l)))];
+    artistTracks = songsOf(info, name);
     render();
-    askLengths(info.tracks, info.lists); // YouTube nel profilo non le manda
+    if (info.all) return;
+    // il profilo mostra solo i brani piu' noti, o gli ultimi video: gli altri arrivano subito dopo
+    info.all = [];
+    const rest = info.id ? await invoke('artist_all', { id: info.id, name: info.name || name, lists: info.lists || [] }).catch(() => null) : [];
+    if (rest) info.all = rest; else delete info.all; // la prossima volta ci riprova
+    info.done = true;
+    if (view === 'artist' && artistInfo === info) { artistTracks = songsOf(info, name); render(); }
+    // YouTube nel profilo non manda le durate: si chiedono a gruppi, prima quelle in alto
+    const ask = songsOf(info, name).filter(t => t.source === 'youtube' && !t.duration).slice(0, 240);
+    for (let i = 0; i < ask.length; i += 60) await askLengths(ask.slice(i, i + 60), i ? [] : info.lists);
   } catch (e) {
     if (view === 'artist' && artistFrom === from) { artistInfo = { error: String(e) }; render(); }
   }
@@ -562,6 +578,21 @@ function baseList() {
   if (view === 'playlists' && openList) return settings.playlists[openList] || [];
   return [];
 }
+// elenchi in cui il pulsante sceglie tra righe e griglia; gli altri seguono Personalizza
+const tileKey = () => view === 'artist' ? 'artist' : view === 'disc' || view === 'favorites' || (view === 'playlists' && openList) ? 'list' : '';
+const tiled = () => (tileKey() && ui.tiles[tileKey()]) ?? (ui.layout === 'grid');
+function tileButton() {
+  if (!tileKey() || baseList().length < 2) return null;
+  const on = tiled(), t = on ? L('Mostra in elenco') : L('Mostra in griglia');
+  const b = h('button', { className: 'tilebtn', title: t, ariaLabel: t, innerHTML: `<svg viewBox="0 0 24 24" aria-hidden="true">${on ? '<path d="M4 6h16M4 12h16M4 18h16"/>' : '<path d="M4 4h6.500v6.500H4zM13.500 4H20v6.500h-6.500zM4 13.500h6.500V20H4zM13.500 13.500H20V20h-6.500z"/>'}</svg>`, onclick: () => {
+    ui.tiles[tileKey()] = !on; save(); render();
+    if (!calm()) [...$('content').querySelectorAll(':scope>.row')].slice(0, 12).forEach((el, i) => el.animate([{ transform: 'scale(.94)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 200, delay: i * 14, easing: OUT, fill: 'backwards' }));
+  } });
+  b.dataset.front = 1;
+  return b;
+}
+// le playlist nell'ordine scelto trascinando; quelle nuove, o arrivate dal Sync, in fondo
+const listNames = () => { const all = Object.keys(settings.playlists).filter(n => n !== 'Preferiti'), first = ui.order.filter(n => all.includes(n)); return [...new Set([...first, ...all])]; };
 function visible() {
   const list = baseList();
   const q = view === 'search' || view === 'wrapped' ? '' : $('query').value.trim().toLowerCase();
@@ -618,11 +649,11 @@ function learn(found) {
 }
 const askLengths = (tracks, lists = []) => {
   const ids = [...new Set(tracks.filter(t => t.source === 'youtube' && !t.duration).map(t => t.id))];
-  if (ids.length) invoke('lengths', { lists, ids }).then(learn).catch(() => {});
+  return ids.length ? invoke('lengths', { lists, ids }).then(learn).catch(() => {}) : null;
 };
 function row(t, list, i) {
   const liked = favorites().some(f => same(f, t));
-  const art = hd(artUrl(t), ui.layout === 'grid' ? 544 : 226);
+  const art = hd(artUrl(t), tiled() ? 544 : 226);
   const thumb = art ? h('img', { className: 'thumb', loading: 'lazy', decoding: 'async', src: art, alt: '' }) : h('div', { className: 'thumb' });
   thumb.onerror = () => thumb.replaceWith(h('div', { className: 'thumb' }));
   const removable = view === 'queue' || (view === 'playlists' && openList), plays = view === 'disc' && disc.kind === 'top' && Heard.of(t)?.plays;
@@ -664,6 +695,7 @@ function render() {
   const now = k && !f.isConnected && document.querySelector(`[data-keep="${k}"]`);
   if (now) { now.value = was[0]; now.focus({ preventScroll: true }); try { now.setSelectionRange(was[1], was[2]); } catch {} }
 }
+let drawn = '';
 function redraw() {
   const picking = Pick.check(); Sort.check();
   if (view === 'settings') return; // non ricostruire mentre si modifica
@@ -673,7 +705,9 @@ function redraw() {
   $('query').placeholder = view === 'search' ? L('Titolo o artista, poi Invio') : L('Filtra…');
   const actions = [];
   const content = $('content');
-  const scroll = content.scrollTop;
+  // ridisegnando la stessa schermata le righe di dischi restano dove erano state portate
+  const scroll = content.scrollTop, spot = [view, openList, disc?.id, artistName].join('|'), side = spot === drawn ? strips().map(s => s.scrollLeft) : [];
+  drawn = spot;
   if (view === 'artist' || view === 'disc' || view === 'wrapped') actions.push(h('button', { textContent: L('← Indietro'), onclick: () => back() || go('library') }));
   if (view === 'library') actions.push(
     !/Android/.test(navigator.userAgent) && h('button', { textContent: L('Aggiungi cartella'), onclick: addFolder }),
@@ -703,7 +737,8 @@ function redraw() {
     actions.push(h('button', { textContent: L('Scarica tutti'), onclick: () => download(baseList()) }));
   }
   if (view === 'favorites') actions.push(h('button', { textContent: 'Sync', onclick: Sync.open }));
-  if (view !== 'wrapped' && (view !== 'playlists' || openList) && !(view === 'library' && !$('query').value.trim())) actions.push(Sort.button(), Pick.button());
+  if (view !== 'wrapped' && (view !== 'playlists' || openList) && !(view === 'library' && !$('query').value.trim())) actions.push(Sort.button(), Pick.button(), Sort.on() ? null : tileButton());
+  if (view === 'playlists' && !openList) { const b = Sort.button(); if (Sort.on()) actions.length = 0; actions.push(b); }
   let shown = actions.filter(Boolean);
   if (PHONE && view === 'playlists' && openList && shown.length > 4) {
     const front = shown.filter((b, i) => i === 0 || b.classList.contains('primary') || b.dataset.front);
@@ -713,23 +748,25 @@ function redraw() {
 
   if (view === 'playlists' && !openList) {
     content.className = '';
-    content.replaceChildren(...Object.entries(settings.playlists).filter(([n]) => n !== 'Preferiti').map(([n, l]) =>
-      h('div', { className: 'row plist', onclick: e => openPlaylist(n, e.currentTarget.querySelector('.cd')) }, Disc.of('list:' + n), h('div', { className: 'meta', textContent: n }), Share.badge(n) && h('span', { className: 'sharewith', textContent: Share.badge(n) }), h('span', { className: 'dim', textContent: L('{0} brani', l.length) }))), ...Shelf.favourites());
+    const asked = $('query').value.trim().toLowerCase();
+    content.replaceChildren(...listNames().filter(n => n.toLowerCase().includes(asked)).map((n, i) => [n, settings.playlists[n], i]).map(([n, l, i]) =>
+      h('div', { className: 'row plist', dataset: { disc: 'list:' + n }, onclick: e => Sort.on() || openPlaylist(n, e.currentTarget.querySelector('.cd')) }, Disc.of('list:' + n), h('div', { className: 'meta', textContent: n }), Share.badge(n) && h('span', { className: 'sharewith', textContent: Share.badge(n) }), h('span', { className: 'dim', textContent: l.length === 1 ? L('1 brano') : L('{0} brani', l.length) }), Sort.grip(i))), ...(Sort.on() || asked ? [] : Shelf.favourites()));
   } else if (view === 'wrapped') { content.className = ''; content.replaceChildren(Heard.wrapped()); }
   else if (view === 'library' && !$('query').value.trim()) { content.className = ''; content.replaceChildren(...Shelf.rows()); }
   else {
     const list = visible();
-    content.className = ui.layout === 'grid' && !Sort.on() ? 'grid' : '';
+    content.className = tiled() && !Sort.on() ? 'grid' : '';
     content.replaceChildren(...(view === 'artist' ? (picking ? [] : [hero(), ...Shelf.profile()]) : view === 'disc' ? [Shelf.head(disc)] : Sort.on() ? [] : view === 'playlists' ? [Shelf.head({ kind: 'list', name: openList }), Share.badge(openList) && !picking && Faces.strip(openList)].filter(Boolean) : view === 'search' && artistHits.length && !picking ? [artistStrip(artistHits)] : []), ...list.map((t, i) => row(t, list, i)));
   }
   if (!content.querySelector('.row') && view !== 'wrapped' && !(view === 'library' && !$('query').value.trim())) {
     content.className = '';
-    content.append(h('div', { className: 'empty', textContent: view === 'disc' ? Shelf.empty(disc) : view === 'library' ? L('Nessun brano con questo nome.') : view === 'search' ? L('Cerca un brano.') : L('Qui non c’è ancora nulla.') }));
+    content.append(h('div', { className: 'empty', textContent: view === 'disc' ? Shelf.empty(disc) : view === 'artist' && artistInfo && !artistInfo.done && !artistInfo.error ? L('Cerco tra tutti i suoi brani…') : view === 'library' ? L('Nessun brano con questo nome.') : view === 'search' ? L('Cerca un brano.') : L('Qui non c’è ancora nulla.') }));
     if (['library', 'favorites', 'queue'].includes(view)) content.lastChild.dataset.angel = ''; // nelle altre la frase e' gia' nell'immagine
   }
   if (view === 'playlists' && !Sort.on()) { const b = Share.top(); if (b) content.prepend(b); }
   if (view === 'library') content.append(motto());
   content.scrollTop = scroll;
+  if (side.some(Boolean)) strips().forEach((s, i) => (s.scrollLeft = side[i] || 0));
   Glass.dirty();
   updateLike();
 }
@@ -939,21 +976,35 @@ const trail = [];
 // il tasto indietro di Android serve a noi solo se c'e' qualcosa da chiudere
 const reach = () => { try { native?.setExpanded(fullOn || trail.length > 0 || Modal.isOpen()); } catch {} };
 function leave() {
-  trail.push({ view, openList, disc, artistName, artistFrom, artistInfo, artistTracks, q: $('query').value, y: $('content').scrollTop });
+  settle();
+  trail.push({ view, openList, disc, artistName, artistFrom, artistInfo, artistTracks, q: $('query').value, y: $('content').scrollTop, x: strips().map(s => s.scrollLeft) });
   if (trail.length > 30) trail.shift();
   reach();
 }
+const strips = () => [...$('content').querySelectorAll('.strip')];
+let leaving = null; // un ritorno la cui lista sta ancora risalendo
+const settle = () => { if (leaving) { clearTimeout(leaving.timer); const f = leaving.run; leaving = null; f(); } };
 function back() {
+  settle();
   const s = trail.pop();
   if (!s) return false;
+  // chiudendo un disco la lista risale da dove era scesa, poi il disco torna al suo posto
+  const wait = Shelf.leaveAnim();
+  if (!wait) reopen(s);
+  else leaving = { run: () => reopen(s, true), timer: setTimeout(settle, wait) };
+  return true;
+}
+function reopen(s, fly) {
+  const cd = fly && Shelf.lift();
   ({ view, openList, disc, artistName, artistFrom, artistInfo, artistTracks } = s);
+  if (view === 'artist' && artistInfo?.tracks) artistTracks = songsOf(artistInfo, artistName); // nel frattempo puo' essere arrivato il resto
   $('query').value = s.q;
   document.querySelectorAll('#nav [data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === view || (view === 'disc' && b.dataset.view === 'library')));
   moveDrop();
   view === 'settings' ? renderSettings() : render();
-  $('content').scrollTop = s.y;
+  $('content').scrollTop = s.y; strips().forEach((x, i) => (x.scrollLeft = s.x?.[i] || 0));
   enter(); reach();
-  return true;
+  if (cd) Shelf.land(cd);
 }
 function openPlaylist(n, from) {
   const a = from?.getBoundingClientRect();
@@ -966,6 +1017,7 @@ function called() {
   if (w?.name) { Modal.close(); go('library'); openArtist(w.name, w.id ? { id: w.id } : {}); }
 }
 function go(v) {
+  if (leaving) { clearTimeout(leaving.timer); leaving = null; }
   trail.length = 0; disc = null; Heard.fresh(); setTimeout(reach);
   if (!PHONE) Lyrics.close();
   view = v;

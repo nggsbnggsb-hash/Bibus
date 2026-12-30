@@ -73,12 +73,13 @@ const Shelf = (() => {
   const heading = t => h('h2', { className: 'shelfname', textContent: t });
   const strip = (cards, more = '') => h('div', { className: 'strip discs ' + more }, ...cards);
   function card(d, sub) {
-    const pic = art(d), b = h('button', { className: 'dcard', onclick: () => open(d, pic) }, pic, h('span', { className: 'aname', textContent: title(d) }), h('span', { className: 'dim small', textContent: sub }));
+    const pic = art(d), b = h('button', { className: 'dcard', dataset: { disc: keyOf(d) }, onclick: () => open(d, pic) }, pic, h('span', { className: 'aname', textContent: title(d) }), h('span', { className: 'dim small', textContent: sub }));
     return b;
   }
   const kindName = a => a.kind === 'single' ? L('Singolo') : a.kind === 'ep' ? 'EP' : 'Album';
   const albumCard = (a, sub) => card({ ...a, form: a.kind, kind: 'album' }, sub ?? a.artist);
 
+  const keyOf = d => d.kind === 'list' ? 'list:' + d.name : d.kind === 'album' ? 'album:' + d.id : d.kind;
   function rows() {
     const out = [], people = Follow.strip();
     if (people) out.push(heading(L('Artisti')), people);
@@ -129,6 +130,37 @@ const Shelf = (() => {
     document.querySelector('.dinfo')?.animate([{ transform: 'translate(22px,-14px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 280, delay: 60, easing: OUT, fill: 'backwards' });
     descend();
   }
+  /* Il contrario di arrive: la lista risale verso destra, il disco resta fermo un istante e poi vola al suo posto. */
+  function leaveAnim() {
+    const cd = document.querySelector('.dhead .cd'), box = $('content').getBoundingClientRect();
+    if (!cd || calm() || cd.getBoundingClientRect().bottom < box.top) return 0;
+    const seen = [...$('content').querySelectorAll(':scope>:not(.dhead)')].filter(el => { const r = el.getBoundingClientRect(); return r.bottom > box.top && r.top < innerHeight; }).slice(0, 14);
+    const out = (el, to, delay) => el.animate([{ transform: 'none', opacity: 1 }, { transform: to, opacity: 0 }], { duration: 170, delay, easing: 'cubic-bezier(.5,0,.8,.3)', fill: 'forwards' });
+    seen.reverse().forEach((el, i) => out(el, 'translate(34px,-30px)', i * 9));
+    const info = document.querySelector('.dinfo'); if (info) out(info, 'translate(22px,-14px)', 60);
+    return 180 + seen.length * 9;
+  }
+  const headKey = () => view === 'disc' && disc ? keyOf(disc) : view === 'playlists' && openList ? 'list:' + openList : '';
+  // una copia del disco sopra la pagina: dentro la riga che scorre verrebbe tagliata
+  function lift() {
+    const cd = document.querySelector('.dhead .cd'); if (!cd) return null;
+    const r = cd.getBoundingClientRect(), g = cd.cloneNode(true), key = headKey();
+    g.classList.add('flying'); g.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`;
+    document.body.append(g);
+    return { g, r, key };
+  }
+  function land({ g, r, key }) {
+    const box = $('content').getBoundingClientRect(), to = [...document.querySelectorAll('[data-disc]')].filter(e => e.dataset.disc === key).map(e => e.querySelector('.cd')).find(c => { const b = c?.getBoundingClientRect(); return b && b.right > 0 && b.left < innerWidth && b.bottom > box.top && b.top < box.bottom; });
+    const done = () => { g.remove(); if (to) to.style.visibility = ''; };
+    let a;
+    if (to) {
+      // la riga sta entrando con la sua animazione: conta il posto finale
+      to.closest('#content>*')?.getAnimations().forEach(x => x.finish());
+      const b = to.getBoundingClientRect(); to.style.visibility = 'hidden';
+      a = g.animate([{ transform: 'none' }, { transform: `translate(${b.left - r.left}px,${b.top - r.top}px) scale(${b.width / r.width})` }], { duration: 300, easing: 'cubic-bezier(.25,.9,.3,1)', fill: 'forwards' });
+    } else a = g.animate([{ transform: 'none', opacity: 1 }, { transform: 'scale(.9)', opacity: 0 }], { duration: 180, easing: OUT, fill: 'forwards' });
+    a.onfinish = a.oncancel = done; setTimeout(done, 700);
+  }
   function descend() {
     if (calm()) return;
     [...$('content').querySelectorAll(':scope>.row')].slice(0, 14).forEach((el, i) => el.animate([{ transform: 'translate(34px,-30px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 300, delay: 70 + i * 16, easing: 'cubic-bezier(.2,.8,.25,1)', fill: 'backwards' }));
@@ -167,7 +199,7 @@ const Shelf = (() => {
     box.addEventListener('click', e => { const b = e.target.closest('button'); if (b && b !== box.firstChild && box.isConnected && !(b.dataset.sure && !asked)) Modal.close(); });
     Modal.open(name, box);
   } });
-  return { more, rows, profile, open, head, tracks, title, empty, arrive, favourites };
+  return { more, rows, profile, open, head, leaveAnim, lift, land, tracks, title, empty, arrive, favourites };
 })();
 
 /* ---------- artisti in cima alle playlist condivise ---------- */

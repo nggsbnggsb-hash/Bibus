@@ -5,8 +5,10 @@
 const Sort = (() => {
   let on = false, place = '';
   const here = () => [view, openList, disc?.kind].join('|');
-  const can = () => !$('query').value.trim() && !Pick.on() && (view === 'queue' || view === 'favorites' || (view === 'playlists' && openList) || (view === 'disc' && disc?.kind === 'fav'));
-  const grid = () => ui.layout === 'grid';
+  const lists = () => view === 'playlists' && !openList; // l'elenco delle playlist stesse
+  const size = () => lists() ? listNames().length : baseList().length;
+  const can = () => !$('query').value.trim() && !Pick.on() && (lists() || view === 'queue' || view === 'favorites' || (view === 'playlists' && openList) || (view === 'disc' && disc?.kind === 'fav'));
+  const grid = () => !lists() && tiled();
   /* a ogni ridisegno: cambiando schermata il riordino finisce */
   function check() {
     if (on && (place !== here() || !can())) on = false;
@@ -14,10 +16,11 @@ const Sort = (() => {
     return on;
   }
   // su PC la maniglia c'e' sempre; sul telefono, o con la griglia, la accende il pulsante
-  const button = () => can() && (PHONE || grid()) && baseList().length > 1 && h('button', { className: on ? 'primary' : '', textContent: on ? L('Fatto') : L('Riordina'), onclick: () => { on = !on; place = here(); render(); } });
+  const button = () => can() && (PHONE || grid()) && size() > 1 && h('button', { className: on ? 'primary' : '', textContent: on ? L('Fatto') : L('Riordina'), onclick: () => { on = !on; place = here(); render(); } });
   function move(a, b) {
     const put = l => { const c = l.slice(); c.splice(b, 0, ...c.splice(a, 1)); return c; };
-    if (view === 'queue') { const cur = queue[index]; queue = put(queue); index = queue.indexOf(cur); engine?.edit(queue, index); keep(); }
+    if (lists()) { ui.order = put(listNames()); save(); }
+    else if (view === 'queue') { const cur = queue[index]; queue = put(queue); index = queue.indexOf(cur); engine?.edit(queue, index); keep(); }
     else { const n = view === 'playlists' ? openList : 'Preferiti'; settings.playlists[n] = put(settings.playlists[n]); save(); }
     render();
   }
@@ -25,7 +28,7 @@ const Sort = (() => {
     if (!can() || (!on && (PHONE || grid()))) return null;
     const g = h('button', { className: 'grip', title: L('Trascina per spostare'), ariaLabel: L('Trascina per spostare'), innerHTML: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h14M5 15h14"/></svg>' });
     g.onclick = e => e.stopPropagation();
-    g.onkeydown = e => { const to = i + (e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0); if (to === i) return; e.preventDefault(); e.stopPropagation(); if (to < 0 || to >= baseList().length) return; move(i, to); $('content').querySelectorAll(':scope>.row')[to]?.querySelector('.grip')?.focus(); };
+    g.onkeydown = e => { const to = i + (e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0); if (to === i) return; e.preventDefault(); e.stopPropagation(); if (to < 0 || to >= size()) return; move(i, to); $('content').querySelectorAll(':scope>.row')[to]?.querySelector('.grip')?.focus(); };
     g.onpointerdown = e => { if (e.button) return; e.stopPropagation(); e.preventDefault(); drag(g, e, i); };
     return g;
   }

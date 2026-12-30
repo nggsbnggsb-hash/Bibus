@@ -53,14 +53,14 @@ html:not(.phone) .row:not(:hover) .grip:not(:focus-visible){opacity:.25}
 [data-skin=angel] .dragging #content>.row.lifted,[data-skin=angel].dragging #content>.row.lifted{background:#1c1c1c}
 
 /* finestrella */
-.modal{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:16px;background:rgba(0,0,0,.55)}
+.modal{position:fixed;inset:0;z-index:40;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;padding:16px;background:rgba(0,0,0,.55)}
 .phone .modal{padding:calc(var(--sat) + 12px) 12px calc(var(--sab) + 12px)}
 .mcard{display:flex;flex-direction:column;width:min(560px,100%);max-height:100%;border-radius:min(calc(var(--radius) + 8px),28px);background:var(--surface);color:var(--text);box-shadow:0 24px 70px rgba(0,0,0,.55),inset 0 0 0 1px color-mix(in srgb,var(--text) 14%,transparent)}
 .material .mcard{background:var(--m-high)}
 .mhead{display:flex;align-items:center;gap:10px;padding:14px 12px 6px 20px}
 .mhead h2{flex:1;min-width:0;margin:0;font-size:1.3em;overflow-wrap:anywhere}
 .mclose:not(#x){display:grid;place-items:center;flex:none;width:42px;height:42px;min-height:0;padding:0;border:0;border-radius:50%;background:none;box-shadow:none}
-.mbody{overflow:auto;padding:6px 20px 20px}
+.mbody{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;padding:6px 20px 20px}
 .mart{display:block;width:min(180px,46vw);aspect-ratio:1;object-fit:cover;border-radius:min(var(--radius),16px);margin:4px auto 14px}
 .facts{display:grid;grid-template-columns:auto 1fr;gap:9px 18px}
 .facts dt{opacity:.65}
@@ -132,3 +132,20 @@ fieldset .dgrid{max-width:520px;grid-template-columns:repeat(3,minmax(0,1fr))}
 [data-skin=angel] .wrapped>section{background:rgba(0,0,0,.72);padding:16px}
 [data-skin=angel] :is(.dgrid,.wcard,.facegrid) button{border-radius:0}
 [data-skin=angel] .dlove:not(#x){background:rgba(0,0,0,.72);border:1px solid rgba(255,255,255,.55)}
+
+/* disco in volo mentre si torna indietro: sopra la pagina, sotto lettore e barra */
+.cd.flying{position:fixed;z-index:6;margin:0;pointer-events:none;transform-origin:0 0;transition:none}
+
+/* righe o griglia */
+.tilebtn:not(#x){display:grid;place-items:center;width:44px;min-width:44px;padding:0;margin-left:auto}
+.tilebtn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+/* il titolo del disco lungo, senza il campo Filtra di mezzo, non si deve stringere accanto ai pulsanti */
+.phone #actions{flex:1 0 100%}
+/* una riga di dischi dentro la griglia tiene la sua altezza */
+.grid{grid-auto-rows:max-content}
+/* in griglia il titolo si legge tutto */
+.grid .name{white-space:normal!important;overflow-wrap:anywhere;line-height:1.25}
+.grid .meta{padding-top:4px}
+.grid>.row{height:auto}
+.grid .row .plays{display:none!important}
+.phone .grid{grid-template-columns:repeat(2,minmax(0,1fr))}

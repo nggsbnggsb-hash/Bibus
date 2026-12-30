@@ -140,6 +140,12 @@ async fn artist(s: State<'_, Shared>, name: String, id: Option<String>, track: O
     youtube::artist(&s.rp, &name, id, track).await
 }
 
+/// I brani che nel profilo non ci stanno.
+#[tauri::command]
+async fn artist_all(s: State<'_, Shared>, id: String, name: String, lists: Vec<String>) -> Result<Vec<Track>, String> {
+    youtube::artist_all(&s.rp, &id, &name, lists).await
+}
+
 /// Tutti i dischi di un artista, dal piu' recente.
 #[tauri::command]
 async fn albums(s: State<'_, Shared>, id: String) -> Result<Vec<youtube::Album>, String> {
@@ -435,7 +441,7 @@ pub fn run() {
             app.manage(state);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![boot, save_settings, scan_library, search, radio, artist, search_artists, prepare, diagnose, download, delete_tracks, albums, album, heard, heard_add, art_save, export_file, backup_restore, set_icon, sync_host, sync_join, sync_status, sync_stop, import_read, import_start, import_news, import_stop, open_exportify, lyrics, lengths, share_info, share_invite, share_join, share_update, share_status, share_stop, share_forget, version, update_start, update_status, update_restart])
+        .invoke_handler(tauri::generate_handler![boot, save_settings, scan_library, search, radio, artist, search_artists, prepare, diagnose, download, delete_tracks, artist_all, albums, album, heard, heard_add, art_save, export_file, backup_restore, set_icon, sync_host, sync_join, sync_status, sync_stop, import_read, import_start, import_news, import_stop, open_exportify, lyrics, lengths, share_info, share_invite, share_join, share_update, share_status, share_stop, share_forget, version, update_start, update_status, update_restart])
         .run(tauri::generate_context!())
         .expect("errore nell'avvio di Bibus");
 }
