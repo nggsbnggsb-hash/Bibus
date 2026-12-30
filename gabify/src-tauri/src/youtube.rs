@@ -404,6 +404,7 @@ mod tests {
     #[tokio::test]
     #[ignore]
     async fn mosy_dal_vero() {
+        sonda().await;
         let rp = RustyPipe::builder().no_storage().build().unwrap();
         for q in ["mosy", "simba la rue tunnel", "mosy tunnel", "blinding lights", "artie 5ive"] {
             for (i, t) in search_all(&rp, q).await.unwrap().iter().take(12).enumerate() { println!("VERO [{q}] {i} {} | {} | {} | {}s | {}", t.id, t.title, t.artist, t.duration, t.cover.chars().take(40).collect::<String>()); }
@@ -422,6 +423,35 @@ mod tests {
             let a = album(&rp, &l[0].id).await.unwrap();
             println!("VERO album aperto: {} di {} {:?} {}", a.title, a.artist, a.year, a.cover.chars().take(45).collect::<String>());
             for t in a.tracks { println!("VERO   {} | {} | {} | {}s", t.id, t.title, t.artist, t.duration); }
+        }
+    }
+
+    async fn sonda() {
+        let rp = RustyPipe::builder().no_storage().build().unwrap();
+        for q in ["opere d'arte mosy", "opere d'arte rmx", "opere mosy"] {
+            for t in search_all(&rp, q).await.unwrap().iter().take(14) {
+                let c = if t.title.to_lowercase().contains("opere") { rp.query().music_details(&t.id).await.ok().map(|d| format!("{:?}", d.track.artists)).unwrap_or_default() } else { String::new() };
+                println!("VERO sonda [{q}] {} | {} | {} | {c}", t.id, t.title, t.artist);
+            }
+        }
+        let p = artist(&rp, "mosy", None, Some("TVpkWJZ9Y64".into())).await.unwrap();
+        println!("VERO sonda canale {} {} brani {}", p.id, p.name, p.tracks.len());
+        for tab in [rustypipe::param::ChannelVideoTab::Videos, rustypipe::param::ChannelVideoTab::Shorts, rustypipe::param::ChannelVideoTab::Live] {
+            match rp.query().channel_videos_tab(&p.id, tab).await {
+                Ok(mut c) => {
+                    let first = c.content.items.len();
+                    let e = c.content.extend_limit(rp.query(), 1000).await;
+                    println!("VERO sonda scheda {tab:?}: prima pagina {first}, tutto {} {:?} totale {:?}", c.content.items.len(), e.err(), c.content.count);
+                    for v in &c.content.items { println!("VERO sonda   {} | {} | {:?}", v.id, v.name, v.duration); }
+                }
+                Err(e) => println!("VERO sonda scheda {tab:?}: {e}"),
+            }
+        }
+        for q in ["opere", "simba"] {
+            match rp.query().channel_search(&p.id, q).await {
+                Ok(c) => for v in c.content.items { println!("VERO sonda cerca [{q}] {} | {} | {:?}", v.id, v.name, v.channel.map(|c| c.name)); },
+                Err(e) => println!("VERO sonda cerca [{q}]: {e}"),
+            }
         }
     }
 }
