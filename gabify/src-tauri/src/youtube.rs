@@ -448,7 +448,8 @@ mod tests {
     async fn sonda() {
         let rp = RustyPipe::builder().no_storage().build().unwrap();
         for (name, track, word) in [("mosy", Some("TVpkWJZ9Y64".to_string()), "opere"), ("Simba La Rue", None, "opere"), ("jo D", None, "")] {
-            let p = artist(&rp, name, None, track).await.unwrap();
+            let id = (name == "jo D").then(|| "UCjhgzHQpyG7K6n7hE3SoIWQ".to_string()); // di jo D ce n'e' piu' d'uno
+            let p = artist(&rp, name, id, track).await.unwrap();
             let at = std::time::Instant::now();
             let all = artist_all(&rp, &p.id, &p.name, p.lists.clone()).await.unwrap();
             let hit: Vec<_> = all.iter().filter(|t| t.title.to_lowercase().contains(word)).take(3).map(|t| t.title.clone()).collect();
