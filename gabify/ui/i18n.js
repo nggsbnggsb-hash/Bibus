@@ -162,7 +162,7 @@ const EN = {
   'Anno': 'Year',
   'minuto di musica nel {0}': 'minute of music in {0}',
   'minuti di musica nel {0}': 'minutes of music in {0}',
-  '{0} canzoni diverse, {1} artisti': '{0} different songs, {1} artists',
+  '{0} canzoni diverse': '{0} different songs', '1 canzone': '1 song', '1 artista': '1 artist', '{0} artisti': '{0} artists',
   'La canzone dell’anno': 'Song of the year',
   'Le più ascoltate': 'Most played songs',
   'I tuoi artisti': 'Your artists',

@@ -84,6 +84,8 @@ const Heard = (() => {
     const by = (a, b) => b.plays - a.plays || b.secs - a.secs;
     return { songs: songs.sort(by), people: [...people.values()].sort(by), months, plays, secs };
   }
+  // la copertina di un file sta nella libreria, non nel conteggio
+  const pic = r => artUrl(playable(r) || r.track);
   function wrapped() {
     const all = years();
     if (!all.includes(year)) year = all[0] || new Date().getFullYear();
@@ -99,14 +101,14 @@ const Heard = (() => {
     }
     const chart = (title, l) => h('section', { className: 'wlist' }, h('h2', { textContent: title }), h('ol', {}, ...l));
     page.append(
-      h('section', { className: 'wbig' }, h('b', { textContent: num(mins), dataset: { n: mins } }), h('p', { textContent: L(mins === 1 ? 'minuto di musica nel {0}' : 'minuti di musica nel {0}', year) }), h('p', { className: 'dim', textContent: L('{0} canzoni diverse, {1} artisti', num(w.songs.length), num(w.people.length)) })),
-      h('section', { className: 'wsong' }, Disc.cased(hd(artUrl(first.r.track) || '', 544)),
+      h('section', { className: 'wbig' }, h('b', { textContent: num(mins), dataset: { n: mins } }), h('p', { textContent: L(mins === 1 ? 'minuto di musica nel {0}' : 'minuti di musica nel {0}', year) }), h('p', { className: 'dim', textContent: [w.songs.length === 1 ? L('1 canzone') : L('{0} canzoni diverse', num(w.songs.length)), w.people.length === 1 ? L('1 artista') : L('{0} artisti', num(w.people.length))].join(', ') })),
+      h('section', { className: 'wsong' }, Disc.cased(hd(pic(first.r) || '', 544)),
         h('div', {}, h('p', { className: 'dim', textContent: L('La canzone dell’anno') }), h('b', { textContent: first.r.track.title }), h('p', { textContent: first.r.track.artist }), h('p', { className: 'dim', textContent: `${times(first.plays)}, ${span(first.secs)}` }),
           playable(first.r) && h('button', { className: 'primary', textContent: L('▶ Riproduci'), onclick: () => playList(list(w.songs.map(s => s.r)), 0) }))),
-      chart(L('Le più ascoltate'), w.songs.slice(0, 5).map((s, i) => h('li', { onclick: () => playable(s.r) && playList(list(w.songs.map(x => x.r)), i) }, h('img', { src: hd(artUrl(s.r.track) || 'discs/vinile.webp', 226), alt: '' }), h('div', {}, h('b', { textContent: s.r.track.title }), h('span', { className: 'dim', textContent: s.r.track.artist })), h('span', { className: 'dim', textContent: times(s.plays) })))),
+      chart(L('Le più ascoltate'), w.songs.slice(0, 5).map((s, i) => h('li', { onclick: () => playable(s.r) && playList(list(w.songs.map(x => x.r)), i) }, h('img', { src: hd(pic(s.r) || 'discs/vinile.webp', 226), alt: '' }), h('div', {}, h('b', { textContent: s.r.track.title }), h('span', { className: 'dim', textContent: s.r.track.artist })), h('span', { className: 'dim', textContent: times(s.plays) })))),
       chart(L('I tuoi artisti'), w.people.slice(0, 5).map(p => {
         const known = ui.artists.find(a => sameName(a.name, p.name));
-        return h('li', { onclick: () => openArtist(p.name, known ? { id: known.id } : { track: videoOf(p.best.r.track) }) }, h('img', { className: 'round', src: hd(known?.image || artUrl(p.best.r.track) || 'discs/vinile.webp', 226), alt: '' }), h('div', {}, h('b', { textContent: p.name }), h('span', { className: 'dim', textContent: span(p.secs) })), h('span', { className: 'dim', textContent: times(p.plays) }));
+        return h('li', { onclick: () => openArtist(p.name, known ? { id: known.id } : { track: videoOf(p.best.r.track) }) }, h('img', { className: 'round', src: hd(known?.image || pic(p.best.r) || 'discs/vinile.webp', 226), alt: '' }), h('div', {}, h('b', { textContent: p.name }), h('span', { className: 'dim', textContent: span(p.secs) })), h('span', { className: 'dim', textContent: times(p.plays) }));
       })),
       h('section', { className: 'wmonths' }, h('h2', { textContent: L('Mese per mese') }), h('div', { className: 'wbars' }, ...w.months.map((s, i) => {
         const name = new Date(2024, i, 1).toLocaleString(lang, { month: 'long' }), b = h('i', { title: `${name}: ${s ? span(s) : '0'}` });
