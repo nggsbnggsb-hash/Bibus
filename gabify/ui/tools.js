@@ -90,8 +90,8 @@ const Backup = (() => {
   }
   function box() {
     let file = null; const hold = h('div', { className: 'line' });
-    const idle = () => hold.replaceChildren(h('button', { className: 'primary', textContent: L('Salva backup'), onclick: all }), filePick(L('Ripristina…'), PHONE ? '*/*' : '.json,application/json', f => { file = f; ask(); }));
-    const ask = () => hold.replaceChildren(h('span', { textContent: L('Playlist e aspetto di adesso verranno sostituiti da «{0}».', file.name) }), h('button', { className: 'primary', textContent: L('Ripristina'), onclick: () => { idle(); restore(file); } }), h('button', { textContent: L('Annulla'), onclick: idle }));
+    const idle = () => hold.replaceChildren(h('button', { className: 'primary', textContent: L('Salva backup'), onclick: all }), filePick(L('Ripristina…'), PHONE ? '*/*' : '.json,application/json', f => { file = f; ask(); Motion.fade(hold); }));
+    const ask = () => hold.replaceChildren(h('span', { textContent: L('Playlist e aspetto di adesso verranno sostituiti da «{0}».', file.name) }), h('button', { className: 'primary', textContent: L('Ripristina'), onclick: () => { idle(); restore(file); } }), h('button', { textContent: L('Annulla'), onclick: () => { idle(); Motion.fade(hold); } }));
     idle();
     return [h('p', { className: 'dim', textContent: L('Un file con playlist, preferiti, artisti, album, dischi, temi e ascolti. La musica scaricata non c’è: quella si riscarica.') }), hold];
   }
@@ -110,13 +110,13 @@ const Widgets = (() => {
   }
   function box() {
     const w = ui.widget, list = h('div', { className: 'wcards' });
-    const done = () => { save(); touch(); draw(); };
+    const done = () => { save(); touch(); Motion.shift(list, draw); };
     const small = (t, title, fn, off) => h('button', { textContent: t, title, ariaLabel: title, onclick: fn, disabled: off });
     function draw() {
       const off = Object.keys(CARDS).filter(c => !w.cards.includes(c));
-      list.replaceChildren(...w.cards.map((c, i) => h('div', { className: 'wcard' }, h('span', { textContent: L(CARDS[c]) }),
+      list.replaceChildren(...w.cards.map((c, i) => h('div', { className: 'wcard', dataset: { k: c } }, h('span', { textContent: L(CARDS[c]) }),
         small('↑', L('Sposta su'), () => { w.cards.splice(i - 1, 0, ...w.cards.splice(i, 1)); done(); }, !i), small('↓', L('Sposta giù'), () => { w.cards.splice(i + 1, 0, ...w.cards.splice(i, 1)); done(); }, i === w.cards.length - 1),
-        small('✕', L('Togli'), () => { w.cards.splice(i, 1); done(); }, w.cards.length === 1))), ...off.map(c => h('div', { className: 'wcard off' }, h('span', { textContent: L(CARDS[c]) }), small('+', L('Aggiungi'), () => { w.cards.push(c); done(); }))));
+        small('✕', L('Togli'), () => { w.cards.splice(i, 1); done(); }, w.cards.length === 1))), ...off.map(c => h('div', { className: 'wcard off', dataset: { k: c } }, h('span', { textContent: L(CARDS[c]) }), small('+', L('Aggiungi'), () => { w.cards.push(c); done(); }))));
     }
     draw();
     const back = h('select', {}, ...Object.entries(BG).map(([k, n]) => h('option', { value: k, textContent: L(n) })), w.bg.startsWith('img:') && h('option', { value: w.bg, textContent: L('La tua immagine') }));

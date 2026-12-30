@@ -4,9 +4,19 @@
 /* ---------- finestrella ---------- */
 const Modal = (() => {
   let box = null, was = null, onclose = null;
-  function close() { if (!box) return false; const b = box, f = onclose; box = onclose = null; b.remove(); reach(); if (was?.isConnected) was.focus({ preventScroll: true }); f?.(); return true; }
+  function close(now) {
+    if (!box) return false;
+    const b = box, f = onclose; box = onclose = null;
+    if (now === true || calm()) b.remove();
+    else {
+      b.classList.add('closing');
+      b.firstChild.animate([{ transform: 'none' }, { transform: 'translateY(14px) scale(.97)' }], { duration: 150, easing: OUT, fill: 'forwards' });
+      b.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, easing: OUT, fill: 'forwards' }); setTimeout(() => b.remove(), 150);
+    }
+    reach(); if (was?.isConnected) was.focus({ preventScroll: true }); f?.(); return true; }
   function open(title, ...kids) {
-    if (box) { onclose = null; close(); }
+    if (box) { onclose = null; close(true); }
+    document.querySelector('.modal.closing')?.remove();
     was = document.activeElement;
     const x = h('button', { className: 'mclose', title: L('Chiudi'), ariaLabel: L('Chiudi'), innerHTML: svg('✕'), onclick: close });
     const card = h('div', { className: 'mcard' }, h('div', { className: 'mhead' }, h('h2', { textContent: title }), x), h('div', { className: 'mbody' }, ...kids));
@@ -48,7 +58,7 @@ const Disc = (() => {
   }
   function choose(slot, title) {
     const mine = [...new Set([...Object.values(ui.discs), ui.widget.bg].filter(v => good(v) && v.startsWith('img:')))];
-    const set = v => { ui.discs[slot] = v; save(); Modal.close(); view === 'settings' ? renderSettings() : render(); Widgets.touch(); };
+    const set = v => { ui.discs[slot] = v; save(); Modal.close(); view === 'settings' ? Motion.swap(renderSettings) : render(); Widgets.touch(); };
     const one = (v, name) => { const b = h('button', { className: 'dpick' + (chosen(slot) === v ? ' chosen' : ''), onclick: () => set(v) }, cased(src(v)), h('span', { textContent: name })); b.setAttribute('aria-pressed', chosen(slot) === v); return b; };
     Modal.open(L('Disco di {0}', title),
       h('div', { className: 'line' }, filePick(L('Dalla galleria'), 'image/*', async f => { try { set(await fromFile(f)); } catch (e) { toast(typeof e === 'string' ? e : L('Questa immagine non si apre.')); } })),

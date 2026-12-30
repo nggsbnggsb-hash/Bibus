@@ -1,3 +1,10 @@
+## 13.1.0
+
+- Passaggi più morbidi tra le schermate: quella vecchia esce da un lato, la nuova arriva dall’altro, e tornando indietro succede il contrario.
+- In Personalizza le sezioni compaiono scorrendo, temi e lingua cambiano con una dissolvenza e i cursori dell’equalizzatore scivolano sui preset.
+- Nel Wrapped il numero sale, il disco arriva girando e le barre crescono.
+- Le finestrelle si chiudono con un’animazione, e i pulsanti rispondono al tocco.
+
 ## 13.0.1
 
 - Nel profilo di un artista ci sono tutti i suoi brani, anche quelli vecchi: il filtro ora li trova.

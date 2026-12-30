@@ -1,0 +1,10 @@
+/* ===== piccoli movimenti ===== */
+#content{overflow-x:hidden}
+:is(fieldset,.modal,.wrapped,.dhead,#actions) button:not(.grip){transition:transform .18s cubic-bezier(.2,.8,.25,1),background-color .22s,border-color .22s,box-shadow .22s,opacity .2s}
+:is(fieldset,.modal,.wrapped,.dhead,#actions) button:not(.grip):active{transform:scale(.95)}
+fieldset :is(input,textarea,select){transition:border-color .2s,box-shadow .2s,background-color .25s}
+.dpick .cd,.facepick .avatar{transition:transform .22s cubic-bezier(.2,.8,.25,1)}
+html:not(.phone) :is(.dpick,.facepick):hover :is(.cd,.avatar){transform:scale(1.04)}
+.wbars i{transform-origin:50% 100%}
+.modal.closing{pointer-events:none}
+@media(prefers-reduced-motion:reduce){:is(fieldset,.modal,.wrapped,.dhead,#actions) button:active{transform:none!important}}

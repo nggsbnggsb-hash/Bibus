@@ -95,11 +95,11 @@ const Heard = (() => {
     const first = w.songs[0], num = n => new Intl.NumberFormat(lang).format(n), mins = Math.max(1, Math.round(w.secs / 60));
     if (all.length > 1) {
       const s = h('select', {}, ...all.map(y => h('option', { value: y, textContent: y }))); s.value = year; s.ariaLabel = L('Anno');
-      s.onchange = () => { year = +s.value; render(); }; page.append(s);
+      s.onchange = () => { year = +s.value; render(); Motion.enter(0); Motion.wrapped(document.querySelector('.wrapped')); }; page.append(s);
     }
     const chart = (title, l) => h('section', { className: 'wlist' }, h('h2', { textContent: title }), h('ol', {}, ...l));
     page.append(
-      h('section', { className: 'wbig' }, h('b', { textContent: num(mins) }), h('p', { textContent: L(mins === 1 ? 'minuto di musica nel {0}' : 'minuti di musica nel {0}', year) }), h('p', { className: 'dim', textContent: L('{0} canzoni diverse, {1} artisti', num(w.songs.length), num(w.people.length)) })),
+      h('section', { className: 'wbig' }, h('b', { textContent: num(mins), dataset: { n: mins } }), h('p', { textContent: L(mins === 1 ? 'minuto di musica nel {0}' : 'minuti di musica nel {0}', year) }), h('p', { className: 'dim', textContent: L('{0} canzoni diverse, {1} artisti', num(w.songs.length), num(w.people.length)) })),
       h('section', { className: 'wsong' }, Disc.cased(hd(artUrl(first.r.track) || '', 544)),
         h('div', {}, h('p', { className: 'dim', textContent: L('La canzone dell’anno') }), h('b', { textContent: first.r.track.title }), h('p', { textContent: first.r.track.artist }), h('p', { className: 'dim', textContent: `${times(first.plays)}, ${span(first.secs)}` }),
           playable(first.r) && h('button', { className: 'primary', textContent: L('▶ Riproduci'), onclick: () => playList(list(w.songs.map(s => s.r)), 0) }))),
@@ -115,7 +115,18 @@ const Heard = (() => {
       }))));
     return page;
   }
-  function open() { leave(); view = 'wrapped'; openList = null; $('query').value = ''; $('content').scrollTop = 0; render(); enter(); fresh(); }
+  function open() {
+    settle();
+    // mentre la schermata di prima se ne va si leggono i numeri di adesso, cosi' il conto non cambia sotto gli occhi
+    send(); const read = load();
+    const show = () => {
+      leave(); view = 'wrapped'; openList = null; $('query').value = ''; $('content').scrollTop = 0;
+      render(); enter(1); Motion.wrapped(document.querySelector('.wrapped'));
+      const n = total().secs; read.then(() => view === 'wrapped' && total().secs !== n && render());
+    };
+    const wait = Motion.out(1);
+    if (wait) leaving = { run: show, timer: setTimeout(settle, wait) }; else show();
+  }
   const total = () => rows.reduce((s, r) => ({ plays: s.plays + r.plays, secs: s.secs + r.secs }), { plays: 0, secs: 0 });
   return { load, fresh, flush: send, recent, top, of, artist, times, span, summary, details, wrapped, open, total };
 })();

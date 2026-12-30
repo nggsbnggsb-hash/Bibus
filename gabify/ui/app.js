@@ -521,7 +521,7 @@ async function openArtist(name, from = {}) {
   moveDrop();
   $('content').scrollTop = 0;
   render();
-  enter();
+  enter(1);
   try {
     const key = [name.toLowerCase(), from.id, from.track].join('|');
     let info = artistCache.get(key);
@@ -794,7 +794,9 @@ async function setIcon(k) {
     await invoke('save_settings', { settings });
     if (native?.setIcon) native.setIcon(k); else await invoke('set_icon', { name: k });
   } catch (e) { toast(e); }
+  if (view !== 'settings') return;
   const y = $('content').scrollTop; renderSettings(); $('content').scrollTop = y;
+  const c = document.querySelector('.icard.chosen img'); if (c) pop(c);
 }
 function renderSettings() {
   Sort.check();
@@ -836,7 +838,7 @@ function renderSettings() {
     del.onclick = () => {
       if (!del.dataset.sure) { del.dataset.sure = 1; del.textContent = L('Elimina?'); return; }
       delete ui.saved[label]; if (ui.theme === key) ui.theme = 'custom';
-      save(); renderSettings();
+      save(); Motion.swap(renderSettings);
     };
     return h('div', { className: 'tsaved' }, apply, del);
   };
@@ -847,7 +849,7 @@ function renderSettings() {
     const again = Object.hasOwn(ui.saved, n);
     ui.saved[n] = structuredClone(Object.fromEntries(LOOK_KEYS.map(k => [k, ui[k]])));
     ui.theme = 'mio:' + n;
-    save(); renderSettings(); toast(again ? L('Tema “{0}” aggiornato', n) : L('Tema “{0}” salvato', n), 2500);
+    save(); Motion.swap(renderSettings); toast(again ? L('Tema “{0}” aggiornato', n) : L('Tema “{0}” salvato', n), 2500);
   };
   themeName.onkeydown = e => { if (e.key === 'Enter') saveTheme(); };
   if (ui.theme.startsWith('mio:')) themeName.value = ui.theme.slice(4);
@@ -871,7 +873,7 @@ function renderSettings() {
       b.setAttribute('aria-pressed', current === k); return b;
     }));
   };
-  const later = f => v => { f(v); setTimeout(renderSettings); };
+  const later = f => v => { f(v); setTimeout(() => Motion.swap(renderSettings)); };
   const buddyInput = (key, type, extra) => input(type, ui.buddy[key], v => (ui.buddy[key] = type === 'text' ? v.trim() || 'Bibo' : v), extra);
   content.replaceChildren(...[
     box(L('Lingua'), select(lang, [['it', 'Italiano'], ['en', 'English']], later(v => (ui.lang = v)))),
@@ -892,7 +894,7 @@ function renderSettings() {
       h('p', { className: 'dim', textContent: L('Con Vibing la mascotte ascolta lo spettro del brano e ne indovina l’umore. È una stima, non sempre ci prende.') })),
     box(L('Stile'),
       h('div', { className: 'styles' }, ...[['glass', L('Vetro liquido'), L('Pannelli di vetro che piegano ciò che ci passa sotto')], ['material', 'Material Design', L('Superfici piene e colori presi dalla copertina')]].map(([k, n, d]) => {
-        const b = h('button', { className: 'scard ' + k + (ui.style === k ? ' chosen' : ''), onclick: () => { const swap = () => { ui.style = k; change(); renderSettings(); }; document.startViewTransition && !calm() ? document.startViewTransition(swap) : swap(); } },
+        const b = h('button', { className: 'scard ' + k + (ui.style === k ? ' chosen' : ''), onclick: () => Motion.swap(() => { ui.style = k; change(); renderSettings(); }) },
           h('span', { className: 'mock' }, h('i'), h('i'), h('i')), h('b', { textContent: n }), h('span', { className: 'dim small', textContent: d }));
         b.setAttribute('aria-pressed', ui.style === k); return b;
       })),
@@ -936,7 +938,7 @@ function renderSettings() {
       check(L('Radio automatica'), 'autoRadio'),
       check(L('Riprendi a suonare appena apro l’app'), 'autoResume'),
       check(L('Equalizzatore'), 'eqOn'),
-      line('Preset', ...Object.entries(PRESETS).map(([n, g]) => h('button', { textContent: L(n), onclick: () => { ui.eq = [...g]; change(); renderSettings(); } }))),
+      line('Preset', ...Object.entries(PRESETS).map(([n, g]) => h('button', { textContent: L(n), onclick: () => { ui.eq = [...g]; change(); Motion.sliders([...eq.querySelectorAll('input')], g); } }))),
       eq,
       h('p', { className: 'dim', textContent: engine ? L('Con equalizzatore e Vibing spenti l’audio non viene elaborato e i file a 24 bit restano tali.') : L('Con l’equalizzatore spento l’audio non viene elaborato. Dopo averlo spento, riavvia l’app per tornare al percorso diretto.') })),
     ...(PHONE ? [] : [box(L('Scorciatoie'), ...Object.entries(KEY_NAMES).map(([k, label]) => {
@@ -959,10 +961,10 @@ function renderSettings() {
           try {
             const data = JSON.parse(backup.value);
             if (!data || typeof data !== 'object' || (data.eq && data.eq.length !== 10)) throw new Error('formato');
-            ui = settings.ui = mergeUi({ ...data, ...mine(), saved: { ...ui.saved, ...data.saved } }); change(); renderSettings();
+            ui = settings.ui = mergeUi({ ...data, ...mine(), saved: { ...ui.saved, ...data.saved } }); Motion.swap(() => { change(); renderSettings(); });
           } catch { toast(L('JSON non valido.')); }
         } }),
-        h('button', { textContent: L('Ripristina predefiniti'), onclick: () => { ui = settings.ui = mergeUi({ ...mine(), saved: ui.saved }); change(); renderSettings(); } })),
+        h('button', { textContent: L('Ripristina predefiniti'), onclick: () => { ui = settings.ui = mergeUi({ ...mine(), saved: ui.saved }); Motion.swap(() => { change(); renderSettings(); }); } })),
       backup,
       h('p', { className: 'dim', textContent: L('File di configurazione: {0}', boot.config_path) })),
     PHONE && native?.hertz && h('p', { className: 'dim small', textContent: L('Schermo a {0} Hz', native.hertz()) }),
@@ -989,9 +991,9 @@ function back() {
   const s = trail.pop();
   if (!s) return false;
   // chiudendo un disco la lista risale da dove era scesa, poi il disco torna al suo posto
-  const wait = Shelf.leaveAnim();
+  const flight = Shelf.leaveAnim(), wait = flight || Motion.out(-1);
   if (!wait) reopen(s);
-  else leaving = { run: () => reopen(s, true), timer: setTimeout(settle, wait) };
+  else leaving = { run: () => reopen(s, !!flight), timer: setTimeout(settle, wait) };
   return true;
 }
 function reopen(s, fly) {
@@ -1003,7 +1005,8 @@ function reopen(s, fly) {
   moveDrop();
   view === 'settings' ? renderSettings() : render();
   $('content').scrollTop = s.y; strips().forEach((x, i) => (x.scrollLeft = s.x?.[i] || 0));
-  enter(); reach();
+  enter(cd ? 0 : -1); reach();
+  if (view === 'wrapped') Motion.reveal([]);
   if (cd) Shelf.land(cd);
 }
 function openPlaylist(n, from) {
@@ -1037,10 +1040,11 @@ function glitch() {
   $('scene').animate(snap([{ opacity: 0 }, { opacity: .8, transform: 'translate(22px,-6px)', offset: .16 }, { opacity: .15, transform: 'translateX(-12px)', offset: .36 }, { opacity: 1, transform: 'none', offset: .55 }, { opacity: 1 }]), { ...o, duration: 420 });
 }
 // cambio di sezione: il contenuto si assesta, senza far aspettare
-function enter() {
+function enter(dir = 0) {
   if (calm()) return;
-  [...$('content').children].slice(0, 14).forEach((el, i) => el.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 200, delay: i * 14, easing: OUT, fill: 'backwards' }));
-  setTimeout(Glass.refresh, 420);
+  Motion.enter(dir);
+  Motion.reveal(view === 'settings' ? [...$('content').children] : []);
+  setTimeout(Glass.refresh, 640);
   if (document.documentElement.dataset.skin === 'angel') return glitch();
   $('title').animate([{ opacity: 0, transform: 'translateX(-8px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: OUT });
 }
