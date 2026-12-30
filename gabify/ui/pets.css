@@ -1,0 +1,49 @@
+/* ===== occhi veri ===== */
+.eye.real{overflow:visible;background:none;box-shadow:none;clip-path:none;border-radius:0;height:auto;aspect-ratio:1;transition:none}
+.eye.real>img{position:absolute;inset:0;width:100%;height:100%}
+.eye.real>i{margin:0;border-radius:0;background:none;transition:none;transform:none}
+.eye.real>i::after{content:none}
+.eye.real>.iris{left:50%;top:50%;width:var(--iris);height:var(--iris);margin:calc(var(--iris)/-2) 0 0 calc(var(--iris)/-2);transform:translate(calc(var(--lx,0)*var(--run)),calc(var(--ly,0)*var(--run)));transition:transform .2s ease-out}
+.iris img{display:block;width:100%;height:100%}
+.pupil{position:absolute;left:30%;top:30%;width:40%;height:40%;border-radius:50%;background:radial-gradient(closest-side,#010102 88%,transparent);transform:scale(var(--px,1),var(--py,1));transition:transform .4s cubic-bezier(.3,1.2,.5,1)}
+.pupil.slit{left:43%;top:8%;width:14%;height:84%}
+.eye.real>.lids{left:0;top:0;width:100%;height:100%;filter:drop-shadow(0 1px 1.500px rgba(0,0,0,.75))}
+.lid{position:absolute;inset:0;width:100%;height:100%;transition:clip-path .34s cubic-bezier(.3,1.2,.5,1)}
+/* accanto al nome */
+#brand .eye.real{--w:19px;filter:drop-shadow(0 0 1px rgba(0,0,0,.7))}
+#brand .lid{border-radius:50%;background:linear-gradient(#f7e2a4,#c08a35 45%,#6d4514 60%,#e2b562)}
+#brand .of-mercury .lid,#brand .of-skull .lid{background:linear-gradient(#fff,#8d98ad 42%,#2a303c 58%,#c4ccd9)}
+#brand .of-cat .lid{background:radial-gradient(#25252b,#0b0b0e)}
+#brand .of-cat>img:first-child{filter:brightness(.12)}
+
+/* ===== corpo ===== */
+.stage:has(.pet.real){height:min(232px,34vh)}
+.pet.real{width:min(232px,34vh);height:min(232px,34vh);border-radius:0;-webkit-tap-highlight-color:transparent;isolation:isolate}
+.pet.real img{pointer-events:none;-webkit-user-select:none;user-select:none}
+.pose,.float,.head,.pinion{position:absolute;inset:0;display:block}
+.pose{transform:perspective(620px) rotateY(calc(var(--gx,0)*10deg)) rotateX(calc(var(--gy,0)*-8deg));transition:transform .35s ease-out}
+.pet.real .part:not(.halo,.hollow,.bead){position:absolute;inset:0;width:100%;height:100%}
+.pet.real .eye.real{position:absolute;top:auto;left:auto;right:auto}
+.halo{position:absolute;inset:-6%;border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--tone) 62%,transparent),transparent);opacity:.5}
+.pet.real{--tone:#8fa6d8}.pet.of-cherub{--tone:#e9c46a}.pet.of-skull{--tone:#e07a3a}.pet.of-cat{--tone:#c9b23c}
+[data-mood=angry] .pet.real{--tone:#f0402e}[data-mood=sad] .pet.real{--tone:#4a86e8}[data-mood=calm] .pet.real{--tone:#2fb8a6}[data-mood=hype] .pet.real{--tone:#ff8a1e}[data-mood=care] .pet.real{--tone:#ef7fa8}
+.of-cherub .pose{scale:1.1}
+.of-cherub .float,.of-mercury .float,.of-skull .float{animation:pet-float 5.2s ease-in-out infinite alternate}
+@keyframes pet-float{from{translate:0 -1.4%}to{translate:0 1.4%}}
+.pinion.flip{transform:scaleX(-1)}
+.pinion,.pinion .part{transform-origin:56% 48%}.pinion.low,.pinion.low .part{transform-origin:56% 58%}
+.pinion.flip{transform-origin:50% 48%}.pinion.flip.low{transform-origin:50% 58%}
+.ring{transform-origin:50% 54.180%}
+.ghost{opacity:0}
+.hollow{position:absolute;left:29%;top:52%;width:42%;height:34%;border-radius:40%;background:radial-gradient(closest-side,#030406 60%,transparent)}
+.bead{position:absolute;left:45.750%;top:45.750%;width:8.500%;height:8.500%}
+.ear.dx{transform-origin:69% 31%}.ear.sx{transform-origin:31% 31%}
+.head{transform-origin:50% 72%}
+.bust{-webkit-mask-image:linear-gradient(#000 82%,transparent 99%);mask-image:linear-gradient(#000 82%,transparent 99%)}
+.cans{opacity:0;translate:0 -14%;transition:opacity .3s,translate .4s cubic-bezier(.3,1.3,.5,1)}
+#buddy:has(.vibe input:checked) .cans{opacity:1;translate:0 0}
+
+/* ===== scelta ===== */
+.looks{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px;margin:4px 0 8px;max-width:640px}
+.looks .pick img{display:block;width:100%;max-width:104px;aspect-ratio:1;margin:0 auto}
+@media(prefers-reduced-motion:reduce){.float{animation:none!important}}

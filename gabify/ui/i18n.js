@@ -107,7 +107,7 @@ const EN = {
   'CSS personalizzato (cambia qualsiasi cosa)': 'Custom CSS (change anything)', 'Cartelle musicali': 'Music folders', 'Una cartella per riga': 'One folder per line',
   'Esporta / importa aspetto': 'Export / import look', 'Esporta': 'Export', 'Importa': 'Import', 'Premi Esporta, oppure incolla qui un tema e premi Importa': 'Press Export, or paste a theme here and press Import', 'JSON non valido.': 'Invalid JSON.',
   'Ripristina predefiniti': 'Restore defaults', 'File di configurazione: {0}': 'Settings file: {0}',
-  'Mascotte': 'Mascot', 'Mostra la mascotte': 'Show the mascot', 'Nome': 'Name', 'Vibing: segue l’umore della musica': 'Vibing: follows the music’s mood',
+  'Mascotte': 'Mascot', 'Mostra la mascotte': 'Show the mascot', 'Goccia': 'Drop', 'Cherubino': 'Cherub', 'Mercurio': 'Mercury', 'Teschio': 'Skull', 'Gatto nero': 'Black cat', 'Nome': 'Name', 'Vibing: segue l’umore della musica': 'Vibing: follows the music’s mood',
   'Con Vibing la mascotte ascolta lo spettro del brano e ne indovina l’umore. È una stima, non sempre ci prende.': 'With Vibing the mascot listens to the track’s spectrum and guesses its mood. It’s an estimate, so it can get it wrong.',
   'Chiama {0}': 'Call {0}', 'Nome della mascotte': 'Mascot’s name',
   // messaggi che arrivano da Rust

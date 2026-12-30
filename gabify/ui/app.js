@@ -8,7 +8,7 @@ const DEFAULT_UI = {
   theme: 'viola', colors: { bg: '#0f0f14', surface: '#1a1a23', text: '#f2f2f7', accent: '#8b5cf6' },
   radius: 16, font: 'system-ui, sans-serif', size: 14, cover: 44, blur: 40,
   nav: 'left', player: 'bottom', layout: 'list', showAlbum: true, showQuality: true, showArt: true,
-  volume: 0.8, glass: true, frost: 3, bend: 75, skin: '', saved: {}, artists: [], albums: [], albumArt: 'cover', order: [], tiles: {}, shared: {}, discs: {}, widget: null, lang: '', style: 'glass', dyn: true, icon: 'scura', intro: 'wings', buddy: { on: true, name: 'Bibo', vibe: false }, shuffle: false, repeat: 'off', autoRadio: true, autoResume: false, eqOn: false, eq: Array(10).fill(0), css: '',
+  volume: 0.8, glass: true, frost: 3, bend: 75, skin: '', saved: {}, artists: [], albums: [], albumArt: 'cover', order: [], tiles: {}, shared: {}, discs: {}, widget: null, lang: '', style: 'glass', dyn: true, icon: 'scura', intro: 'wings', buddy: { on: true, name: 'Bibo', vibe: false, look: 'cherub' }, shuffle: false, repeat: 'off', autoRadio: true, autoResume: false, eqOn: false, eq: Array(10).fill(0), css: '',
   keys: { play: 'Space', next: 'KeyN', prev: 'KeyP', forward: 'ArrowRight', back: 'ArrowLeft', louder: 'ArrowUp', quieter: 'ArrowDown', search: 'KeyF', lyrics: 'KeyL' },
 };
 const LOOK = { skin: '', radius: 16, font: 'system-ui, sans-serif', blur: 40, glass: true, frost: 3, bend: 75 };
@@ -889,6 +889,7 @@ function renderSettings() {
       watchState === 'limitata' && h('div', { className: 'line' }, h('button', { className: 'primary', textContent: L('Consenti'), onclick: () => native.freeWatch() })))]),
     box(L('Mascotte'),
       line(L('Mostra la mascotte'), buddyInput('on', 'checkbox')),
+      Pets.picker(),
       line(L('Nome'), buddyInput('name', 'text', { maxLength: 16 })),
       line(L('Vibing: segue l’umore della musica'), buddyInput('vibe', 'checkbox')),
       h('p', { className: 'dim', textContent: L('Con Vibing la mascotte ascolta lo spettro del brano e ne indovina l’umore. È una stima, non sempre ci prende.') })),

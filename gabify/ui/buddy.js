@@ -10,6 +10,7 @@ const SAY = {
     talk: 'Se questo peso dura da un po’, parlane con una persona di cui ti fidi. Non devi portarlo solo tu.',
     more: 'Dimmene un’altra', thanks: 'Grazie', play: 'Metti i miei preferiti', bye: 'Quando vuoi. Sono qui accanto al nome.',
     poke: ['Ih, solletico!', 'Ehi!', 'Boing.', 'Di nuovo?'], angry: 'Adesso basta però! …Va bene, ti perdono.',
+    looks: { cherub: ['Non temere. Come stai?', 'Non temere, vedo tutto… ma dimmelo tu: come va?'], mercury: ['Prendo la forma del tuo umore. Qual è?', 'Scorro io, se oggi non scorre niente. Come stai?'], skull: ['Sono tutto ossa e buoni ascolti. Come va?', 'Sotto sotto siamo uguali. Come stai?'], cat: ['Mi hai svegliato. Spero per una buona canzone. Come stai?', 'Ti stavo giudicando in silenzio. Come va oggi?'] },
     vibe: 'Vibing', state: { happy: 'felice', angry: 'arrabbiato', sad: 'malinconico', calm: 'rilassato', hype: 'gasato' }, now: m => `Questa canzone mi fa sentire ${m}.`, listen: 'Fammi ascoltare qualche secondo…', silent: 'Metti una canzone e la ascolto con te.',
   },
   en: {
@@ -21,6 +22,7 @@ const SAY = {
     talk: 'If this has been weighing on you for a while, talk to someone you trust. You don’t have to carry it alone.',
     more: 'Tell me another', thanks: 'Thanks', play: 'Play my favorites', bye: 'Anytime. I’m right here next to the name.',
     poke: ['Hee, that tickles!', 'Hey!', 'Boing.', 'Again?'], angry: 'Okay, enough! …Fine, I forgive you.',
+    looks: { cherub: ['Be not afraid. How are you?', 'Be not afraid, I see everything… but you tell me: how’s it going?'], mercury: ['I take the shape of your mood. What is it?', 'I’ll do the flowing if nothing flows today. How are you?'], skull: ['I’m all bones and good taste. How’s it going?', 'Underneath we’re all the same. How are you?'], cat: ['You woke me up. I hope it’s for a good song. How are you?', 'I was judging you in silence. How’s today going?'] },
     vibe: 'Vibing', state: { happy: 'happy', angry: 'angry', sad: 'wistful', calm: 'relaxed', hype: 'hyped' }, now: m => `This song makes me feel ${m}.`, listen: 'Let me listen for a few seconds…', silent: 'Play a song and I’ll listen with you.',
   },
 };
@@ -109,11 +111,14 @@ const Buddy = (() => {
   function setMood(m) {
     mood = m; brand.dataset.mood = m; box.dataset.mood = m;
     box.querySelector('.mouth')?.setAttribute('d', MOUTH[m]);
+    if (Pets.real()) { Pets.mood(brand, m); if (open) { Pets.mood(box, m); Pets.pace(m); } }
   }
   const rest = () => setMood((ui.buddy.vibe && !audio.paused && Vibe.mood) || 'neutral');
   function feel(m, ms = 3500) { setMood(m); clearTimeout(holdT); holdT = setTimeout(() => open ? setMood(m === 'care' ? 'care' : 'neutral') : rest(), ms); }
 
   function look(x, y) { // gli occhi seguono dito e mouse
+    const pet = open && box.querySelector('.pet.real');
+    if (pet) { const b = pet.getBoundingClientRect(), f = (v, m) => Math.max(-1, Math.min(1, v / m)); pet.style.setProperty('--gx', f(x - b.left - b.width / 2, 260)); pet.style.setProperty('--gy', f(y - b.top - b.height / 2, 320)); }
     eyes().forEach(e => {
       const b = e.getBoundingClientRect(), dx = x - b.left - b.width / 2, dy = y - b.top - b.height / 2, d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 160);
       e.style.setProperty('--lx', (dx / d) * k); e.style.setProperty('--ly', (dy / d) * k);
@@ -123,7 +128,7 @@ const Buddy = (() => {
     clearTimeout(blinkT);
     blinkT = setTimeout(() => {
       if (!document.hidden && !calm()) {
-        eyes().forEach(e => e.animate([{ scale: '1 1' }, { scale: '1.08 .08' }, { scale: '1 1' }], { duration: 170 }));
+        if (Pets.real()) Pets.blink(eyes()); else eyes().forEach(e => e.animate([{ scale: '1 1' }, { scale: '1.08 .08' }, { scale: '1 1' }], { duration: 170 }));
         if (Math.random() < 0.35) { const x = Math.random() * 2 - 1; eyes().forEach(e => { e.style.setProperty('--lx', x); e.style.setProperty('--ly', Math.random() * 0.6 - 0.2); }); }
       }
       blink();
@@ -133,12 +138,13 @@ const Buddy = (() => {
     if (calm() || document.hidden) return;
     const big = mood === 'hype' || mood === 'angry' ? 1 : 0.55;
     brand.querySelectorAll('.eye').forEach(e => e.animate([{ translate: '0 0' }, { translate: `0 ${-3.5 * big}px` }, { translate: '0 0' }], { duration: 240, easing: 'ease-out' }));
+    if (Pets.real()) return Pets.beat(big);
     box.querySelector('.pet')?.animate([{ transform: 'none' }, { transform: `scale(${1 + .05 * big},${1 - .06 * big})` }, { transform: 'none' }], { duration: 260, easing: 'ease-out' });
   }
-  function hop() { if (!calm()) box.querySelector('.pet')?.animate([{ transform: 'none' }, { transform: 'scale(1.1,.86)', offset: .2 }, { transform: 'translateY(-22px) scale(.94,1.08)', offset: .5 }, { transform: 'scale(1.08,.9)', offset: .8 }, { transform: 'none' }], { duration: 560, easing: 'ease-in-out' }); }
+  function hop() { if (calm()) return; if (Pets.real()) return Pets.poke(); box.querySelector('.pet')?.animate([{ transform: 'none' }, { transform: 'scale(1.1,.86)', offset: .2 }, { transform: 'translateY(-22px) scale(.94,1.08)', offset: .5 }, { transform: 'scale(1.08,.9)', offset: .8 }, { transform: 'none' }], { duration: 560, easing: 'ease-in-out' }); }
 
   function speak(text, ...buttons) {
-    const p = box.querySelector('.say'); p.textContent = text;
+    const p = box.querySelector('.say'); p.textContent = text; Pets.chatter(Math.min(2600, 300 + text.length * 32));
     if (!calm()) p.animate([{ opacity: 0, translate: '0 6px' }, { opacity: 1, translate: '0 0' }], { duration: 240 });
     box.querySelector('.choices').replaceChildren(...buttons.filter(Boolean).map(([label, fn, main]) => h('button', { type: 'button', className: main ? 'primary' : '', textContent: label, onclick: fn })));
   }
@@ -146,7 +152,7 @@ const Buddy = (() => {
   function ask() {
     asked = 0; setMood('neutral');
     const m = S().moods;
-    speak(pick(S().hello(ui.buddy.name)), [m.good, () => { feel('happy', 6000); hop(); speak(pick(S().good), favs(), [S().thanks, bye, true]); }],
+    speak(pick([...S().hello(ui.buddy.name), ...(S().looks[Pets.look()] || [])]), [m.good, () => { feel('happy', 6000); hop(); speak(pick(S().good), favs(), [S().thanks, bye, true]); }],
       [m.meh, () => { feel('calm', 6000); speak(pick(S().meh), favs(), [S().thanks, bye, true]); }], [m.bad, cheer]);
   }
   function cheer() {
@@ -166,12 +172,13 @@ const Buddy = (() => {
     const name = h('input', { type: 'text', className: 'bname', value: ui.buddy.name, maxLength: 16, ariaLabel: L('Nome della mascotte'), onchange: () => { ui.buddy.name = name.value.trim() || 'Bibo'; name.value = ui.buddy.name; save(); apply(); } });
     name.onkeydown = e => { if (e.key === 'Enter') name.blur(); };
     const pet = h('button', { type: 'button', className: 'pet', ariaLabel: ui.buddy.name, onclick: poke });
-    pet.innerHTML = `<svg viewBox="0 0 120 120" aria-hidden="true"><defs><radialGradient id="pg" cx=".36" cy=".3" r=".85"><stop offset="0" class="g0"/><stop offset=".5" class="g1"/><stop offset="1" class="g2"/></radialGradient></defs>
+    if (Pets.real()) Pets.build(pet); else {
+      pet.innerHTML = `<svg viewBox="0 0 120 120" aria-hidden="true"><defs><radialGradient id="pg" cx=".36" cy=".3" r=".85"><stop offset="0" class="g0"/><stop offset=".5" class="g1"/><stop offset="1" class="g2"/></radialGradient></defs>
       <path class="skin" d="M63 9c5 13 40 30 40 63c0 25-19 40-43 40S17 97 17 72c0-30 34-42 46-63z" fill="url(#pg)"/>
       <path class="shine" d="M33 58c3-12 13-20 21-26"/><path class="shine low" d="M88 90c-6 8-14 11-20 12"/>
       <path class="band" d="M20 66C18 24 102 24 100 66"/><rect class="cup" x="9" y="56" width="15" height="27" rx="7.500"/><rect class="cup" x="96" y="56" width="15" height="27" rx="7.500"/>
       <circle class="cheek" cx="37" cy="80" r="6"/><circle class="cheek" cx="83" cy="80" r="6"/><path class="mouth" d="${MOUTH.neutral}"/></svg>`;
-    pet.append(eye('l'), eye('r'));
+      pet.append(eye('l'), eye('r')); }
     box.replaceChildren(h('div', { className: 'bcard', role: 'dialog', ariaLabel: ui.buddy.name },
       h('button', { type: 'button', className: 'bclose', ariaLabel: L('Chiudi'), innerHTML: svg('✕'), onclick: close }),
       h('div', { className: 'stage' }, pet), name, h('p', { className: 'say', ariaLive: 'polite' }), h('div', { className: 'choices' }),
@@ -182,16 +189,17 @@ const Buddy = (() => {
     const from = brand.querySelectorAll('.eye'), to = box.querySelectorAll('.eye'), o = { duration: back ? 260 : 520, easing: back ? OUT : SPRING, fill: 'both' };
     const dir = f => back ? f.reverse() : f;
     to.forEach((e, i) => { const a = from[i].getBoundingClientRect(), b = e.getBoundingClientRect(); e.animate(dir([{ transform: `translate(${a.left + a.width / 2 - b.left - b.width / 2}px,${a.top + a.height / 2 - b.top - b.height / 2}px) scale(${a.width / b.width})` }, { transform: 'none' }]), o); });
-    box.querySelector('.pet svg').animate(dir([{ transform: 'scale(.2)', opacity: 0 }, { transform: 'none', opacity: 1 }]), { ...o, delay: back ? 0 : 90 });
+    box.querySelector('.ghost')?.animate(dir([{ opacity: 1 }, { opacity: 1, offset: .7 }, { opacity: 0 }]), o);
+    box.querySelectorAll('.pet svg,.pet .part').forEach(e => e.animate(dir([{ scale: .2, opacity: 0 }, { scale: 1, opacity: getComputedStyle(e).opacity }]), { ...o, fill: back ? 'both' : 'backwards', delay: back ? 0 : 90 }));
     box.querySelectorAll('.bname,.say,.choices,.vibe,.bclose').forEach((e, i) => e.animate(dir([{ opacity: 0, translate: '0 10px' }, { opacity: 1, translate: '0 0' }]), { duration: back ? 120 : 260, delay: back ? 0 : 200 + i * 40, fill: 'both' }));
     return box.querySelector('.bcard').animate(dir([{ '--card': 0, opacity: 0 }, { opacity: 1 }]), { duration: back ? 240 : 200, fill: 'both' });
   }
-  function show() {
-    if (open || !ui.buddy.on) return;
+  function show(fresh) { // fresh: appena scelta in Personalizza, si presenta
+    if (!ui.buddy.on || (open && !fresh)) return;
     open = true; build(); box.hidden = false; brand.classList.add('away');
     const b = brand.getBoundingClientRect(), card = box.querySelector('.bcard'), w = card.offsetWidth;
     card.style.left = Math.max(12, Math.min(innerWidth - w - 12, b.left + b.width / 2 - w / 2)) + 'px';
-    card.style.top = Math.min(b.bottom + 8, innerHeight - card.offsetHeight - 12) + 'px';
+    card.style.top = Math.max(12, Math.min(b.bottom + 8, innerHeight - card.offsetHeight - 12)) + 'px';
     ask(); if (!calm()) fly(false);
     if (ui.buddy.vibe && !audio.paused && Vibe.mood) { setMood(Vibe.mood); box.querySelector('.say').textContent += ' ' + S().now(S().state[Vibe.mood]); }
     try { native?.setExpanded(true); } catch {}
@@ -200,10 +208,17 @@ const Buddy = (() => {
     if (!open) return;
     open = listening = false; asked = 0; clearTimeout(holdT);
     reach();
-    const end = () => { if (open) return; box.hidden = true; box.replaceChildren(); brand.classList.remove('away'); rest(); };
+    const end = () => { if (open) return; box.hidden = true; Pets.close(); box.replaceChildren(); brand.classList.remove('away'); rest(); };
     if (calm()) end(); else fly(true).onfinish = end;
   }
+  let worn = 'drop';
+  function dress() { // gli occhi accanto al nome sono quelli della mascotte scelta
+    if (worn === Pets.look()) return; worn = Pets.look();
+    brand.querySelectorAll('.eye').forEach((e, i) => { const n = Pets.real() ? Pets.eye(i ? 'r' : 'l') : eye(i ? 'r' : 'l'); e.replaceWith(n); });
+    setMood(mood);
+  }
   function apply() {
+    dress();
     brand.classList.toggle('alone', !ui.buddy.on); brand.disabled = !ui.buddy.on;
     brand.title = ui.buddy.on ? L('Chiama {0}', ui.buddy.name) : ''; brand.ariaLabel = brand.title || 'Bibus';
     if (ui.buddy.on && ui.buddy.vibe) Vibe.start(m => {

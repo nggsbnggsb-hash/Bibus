@@ -1,3 +1,10 @@
+## 13.2.0
+
+- Quattro mascotte nuove, modellate in 3D: Cherubino, Mercurio, Teschio e Gatto nero. Si scelgono in Personalizza, e la goccia c’è ancora.
+- Gli occhi seguono il dito, le palpebre cambiano con l’umore e le pupille si allargano quando la musica si scalda.
+- Con Vibing ognuna si muove a modo suo: ali e anelli, metallo che si increspa, mandibola a tempo, orecchie. E si mettono le cuffie.
+- Anche gli occhi accanto al nome sono quelli della mascotte scelta.
+
 ## 13.1.0
 
 - Passaggi più morbidi tra le schermate: quella vecchia esce da un lato, la nuova arriva dall’altro, e tornando indietro succede il contrario.

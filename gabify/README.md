@@ -35,7 +35,7 @@ Tutto finisce in `settings.json` (il percorso è indicato in fondo a Personalizz
 - Usare YouTube Music fuori dalle app ufficiali va contro i suoi termini di servizio: solo uso personale.
 
 ## Mascotte
-Gli occhi ai lati del nome sono la mascotte: cliccala per parlarle. Con *Vibing* il suo umore segue lo spettro del brano (`ui/buddy.js`).
+Gli occhi ai lati del nome sono la mascotte: cliccala per parlarle. In Personalizza scegli quale: Cherubino, Mercurio, Teschio, Gatto nero o la goccia (`ui/pets.js`, modelli 3D in `tools/mascotte/`). Con *Vibing* il suo umore segue lo spettro del brano (`ui/buddy.js`).
 I testi dell'interfaccia sono in `ui/i18n.js` (italiano e inglese).
 
 ## Licenza
