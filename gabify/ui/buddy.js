@@ -116,12 +116,13 @@ const Buddy = (() => {
   const rest = () => setMood((ui.buddy.vibe && !audio.paused && Vibe.mood) || 'neutral');
   function feel(m, ms = 3500) { setMood(m); clearTimeout(holdT); holdT = setTimeout(() => open ? setMood(m === 'care' ? 'care' : 'neutral') : rest(), ms); }
 
+  const aim = (e, x, y) => { if (e.eye) return Pets.aim(e, x, y); e.style.setProperty('--lx', x); e.style.setProperty('--ly', y); };
   function look(x, y) { // gli occhi seguono dito e mouse
     const pet = open && box.querySelector('.pet.real');
     if (pet) { const b = pet.getBoundingClientRect(), f = (v, m) => Math.max(-1, Math.min(1, v / m)); pet.style.setProperty('--gx', f(x - b.left - b.width / 2, 260)); pet.style.setProperty('--gy', f(y - b.top - b.height / 2, 320)); }
     eyes().forEach(e => {
       const b = e.getBoundingClientRect(), dx = x - b.left - b.width / 2, dy = y - b.top - b.height / 2, d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 160);
-      e.style.setProperty('--lx', (dx / d) * k); e.style.setProperty('--ly', (dy / d) * k);
+      aim(e, (dx / d) * k, (dy / d) * k);
     });
   }
   function blink() {
@@ -129,7 +130,7 @@ const Buddy = (() => {
     blinkT = setTimeout(() => {
       if (!document.hidden && !calm()) {
         if (Pets.real()) Pets.blink(eyes()); else eyes().forEach(e => e.animate([{ scale: '1 1' }, { scale: '1.08 .08' }, { scale: '1 1' }], { duration: 170 }));
-        if (Math.random() < 0.35) { const x = Math.random() * 2 - 1; eyes().forEach(e => { e.style.setProperty('--lx', x); e.style.setProperty('--ly', Math.random() * 0.6 - 0.2); }); }
+        if (Math.random() < 0.35) { const x = Math.random() * 2 - 1; const y = Math.random() * 0.6 - 0.2; eyes().forEach(e => aim(e, x, y)); }
       }
       blink();
     }, 2200 + Math.random() * 4200);

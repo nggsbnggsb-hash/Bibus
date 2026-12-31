@@ -13,40 +13,64 @@ const Pets = (() => {
   const real = () => look() !== 'drop';
   const pic = (n, c = '') => h('img', { src: `pets/${n}.webp`, className: c, alt: '', draggable: false });
 
-  /* ---------- palpebre ----------
+  /* ---------- occhi ----------
+     Ogni occhio e' una piccola tela disegnata dal processore, e solo quando cambia qualcosa: niente ritagli e ombre animati, che pesano sulla scheda grafica.
      Il bordo di una palpebra e' un arco che gira attorno al globo: a meta' e' dritto, sopra e sotto si incurva. */
-  const X = [0, .06, .15, .3, .5, .7, .85, .94, 1], ARC = X.map(x => 2 * Math.sqrt(x * (1 - x)));
-  const edge = (a, b) => X.map((x, i) => `${x * 100}% ${(50 + (a + (b - a) * x - 50) * ARC[i]).toFixed(1)}%`);
-  const upper = (a, b) => `polygon(0% -20%,${edge(a, b).join(',')},100% -20%)`;
-  const lower = c => `polygon(0% 120%,${edge(c, c).join(',')},100% 120%)`;
   const OPEN = [-10, -10, 110], ONE = { angry: [30, 30, 84], sad: [30, 30, 110], care: [22, 22, 110] };
   const LIDS = { happy: [8, 8, 68], hype: OPEN, calm: [47, 47, 110], angry: [18, 48, 92], sad: [42, 16, 110], care: [32, 12, 110] };
   const PUPIL = { hype: 1.4, calm: .85, care: 1.25, angry: .72, oh: .6 }, SLIT = { neutral: 1, happy: 2.2, hype: 4.6, calm: .7, care: 4, angry: .6, sad: 2.6, oh: 5.4 };
-  const lids = (m, one) => (one && ONE[m]) || LIDS[m] || OPEN;
-  function mood(root, m) {
-    const p = now(), one = p.eyes?.length === 1 && root.id === 'buddy';
-    root.querySelectorAll('.eye.real').forEach(e => {
-      let [a, b, c] = lids(m, one); if (e.classList.contains('r')) [a, b] = [b, a];
-      e.querySelector('.up').style.clipPath = upper(a, b); e.querySelector('.dn').style.clipPath = lower(c);
-      e.querySelector('.shade').style.clipPath = a > 0 || b > 0 ? upper(a + 6, b + 6) : upper(-10, -10);
-      const s = p.slit ? [SLIT[m] || 1, m === 'oh' || m === 'hype' ? .95 : 1] : [PUPIL[m] || 1, PUPIL[m] || 1];
-      e.style.setProperty('--px', s[0]); e.style.setProperty('--py', s[1]);
-    });
-  }
-  function blink(list) {
-    list.forEach(e => {
-      const u = e.querySelector('.up'), d = e.querySelector('.dn'), o = { duration: 230, easing: 'ease-in-out' };
-      u.animate([{ clipPath: u.style.clipPath }, { clipPath: upper(66, 66), offset: .42 }, { clipPath: upper(66, 66), offset: .55 }, { clipPath: u.style.clipPath }], o);
-      d.animate([{ clipPath: d.style.clipPath }, { clipPath: lower(64), offset: .42 }, { clipPath: lower(64), offset: .55 }, { clipPath: d.style.clipPath }], o);
-    });
-  }
+  const BLINK = 230, live = new Set(), art = {}; let loop = 0, lastT = 0;
+  const image = n => art[n] ||= (() => { const i = new Image(); i.onload = () => live.forEach(e => paint(e)); i.src = `pets/${n}.webp`; return i; })();
   function eye(side, file) { // senza file e' l'occhietto accanto al nome
-    const p = now(), lid = c => file === undefined ? h('i', { className: 'lid ' + c }) : pic(`${p.key}${file}-palpebra`, 'lid ' + c);
-    const e = h('i', { className: `eye real ${side} of-${look()}` }, pic(file === undefined ? 'cherubino-globo' : `${p.key}${file}-globo`),
-      h('i', { className: 'iris' }, pic('iride-' + p.iris), h('i', { className: 'pupil' + (p.slit ? ' slit' : '') })),
-      pic(file === undefined ? 'cherubino-velo' : `${p.key}${file}-velo`), h('i', { className: 'lids' }, h('i', { className: 'shade' }), lid('up'), lid('dn')));
-    e.style.setProperty('--iris', p.size + '%'); e.style.setProperty('--run', p.run + '%'); return e;
+    const p = now(), k = look(), small = file === undefined, n = small ? 60 : p.eyes.length > 1 ? 136 : 208, c = h('canvas', { className: `eye real ${side}`, width: n, height: n }), base = p.key + (file || '');
+    c.eye = { g: c.getContext('2d', { willReadFrequently: true }), n, p, k, right: side === 'r', one: !small && p.eyes.length === 1, small,
+      ball: small && p.slit ? null : image(small ? 'cherubino-globo' : base + '-globo'), veil: image(small ? 'cherubino-velo' : base + '-velo'), lid: small ? null : image(base + '-palpebra'), iris: image('iride-' + p.iris),
+      at: [0, 0, ...OPEN, 1, 1], to: [0, 0, ...OPEN, 1, 1], shut: 0 };
+    if (small) { const g = c.eye.g, f = g.createLinearGradient(0, 0, 0, n), t = k === 'cherub' ? ['#f7e2a4', '#c08a35', '#6d4514', '#e2b562'] : k === 'cat' ? ['#25252b', '#17171b', '#101013', '#1c1c21'] : ['#ffffff', '#8d98ad', '#2a303c', '#c4ccd9']; [0, .45, .6, 1].forEach((x, i) => f.addColorStop(x, t[i])); c.eye.paint = f; }
+    live.add(c); paint(c); return c;
   }
+  function lidPath(g, n, a, b, up) {
+    g.beginPath(); g.moveTo(0, up ? -2 : n + 2);
+    for (let i = 0; i <= 20; i++) { const x = i / 20; g.lineTo(x * n, n * (.5 + ((a + (b - a) * x) / 100 - .5) * 2 * Math.sqrt(x * (1 - x)))); }
+    g.lineTo(n, up ? -2 : n + 2); g.closePath();
+  }
+  const ready = i => i && i.complete && i.naturalWidth;
+  function paint(c) {
+    const e = c.eye, { g, n, p } = e, [lx, ly, a0, b0, c0, px, py] = e.at, s = e.shut, a = a0 + (66 - a0) * s, b = b0 + (66 - b0) * s, d = c0 + (64 - c0) * s;
+    g.clearRect(0, 0, n, n); g.save();
+    if (e.small) { g.beginPath(); g.arc(n / 2, n / 2, n / 2 - .5, 0, 7); g.clip(); if (p.slit) { g.fillStyle = '#0b0b0e'; g.fillRect(0, 0, n, n); } }
+    if (ready(e.ball)) g.drawImage(e.ball, 0, 0, n, n);
+    const w = n * p.size / 100, x = n / 2 + lx * w * p.run / 100, y = n / 2 + ly * w * p.run / 100;
+    if (ready(e.iris)) g.drawImage(e.iris, x - w / 2, y - w / 2, w, w);
+    g.fillStyle = '#010102'; g.beginPath(); g.ellipse(x, y, Math.min(w * .44, w * (p.slit ? .062 : .19) * px), w * (p.slit ? .4 : .19) * py, 0, 0, 7); g.fill();
+    if (ready(e.veil)) g.drawImage(e.veil, 0, 0, n, n);
+    const lid = up => { g.save(); lidPath(g, n, up ? a : d, up ? b : d, up); g.clip(); if (e.paint) { g.fillStyle = e.paint; g.fillRect(0, 0, n, n); } else if (ready(e.lid)) g.drawImage(e.lid, 0, 0, n, n); g.restore(); };
+    if (a > 0 || b > 0) { g.save(); g.beginPath(); g.arc(n / 2, n / 2, n * .465, 0, 7); g.clip(); g.fillStyle = 'rgba(0,0,0,.4)'; lidPath(g, n, a + 6, b + 6, true); g.fill(); g.restore(); lid(true); }
+    if (d < 100) lid(false);
+    g.restore();
+  }
+  function run(t) {
+    loop = 0; const dt = Math.min(50, t - lastT); lastT = t; let busy = false;
+    live.forEach(c => {
+      const e = c.eye; if (!c.isConnected && e.seen) return live.delete(c); if (c.isConnected) e.seen = true;
+      let moved = false;
+      e.at.forEach((v, i) => { const d = e.to[i] - v; if (!d) return; moved = true; e.at[i] = Math.abs(d) < (i > 1 && i < 5 ? .3 : .004) ? e.to[i] : v + d * (1 - Math.exp(-dt / (i < 2 ? 70 : 95))); });
+      if (e.start) { const k = (t - e.start) / BLINK; moved = true; if (k >= 1) e.start = e.shut = 0; else e.shut = k < .42 ? k / .42 : k < .56 ? 1 : 1 - (k - .56) / .44; }
+      if (moved) { paint(c); busy = true; }
+    });
+    if (busy) wake();
+  }
+  function wake() { if (!loop) { if (!lastT || performance.now() - lastT > 60) lastT = performance.now() - 16; loop = requestAnimationFrame(run); } }
+  function settle(c) { if (calm()) { c.eye.at = [...c.eye.to]; c.eye.shut = 0; paint(c); } else wake(); }
+  function aim(c, x, y) { const t = c.eye.to; if (Math.abs(t[0] - x) + Math.abs(t[1] - y) < .01) return; t[0] = x; t[1] = y; settle(c); }
+  function mood(root, m) {
+    root.querySelectorAll('.eye.real').forEach(c => {
+      const e = c.eye; let [a, b, d] = (e.one && ONE[m]) || LIDS[m] || OPEN; if (e.right) [a, b] = [b, a];
+      const s = e.p.slit ? [SLIT[m] || 1, m === 'oh' || m === 'hype' ? .95 : 1] : [PUPIL[m] || 1, PUPIL[m] || 1];
+      e.to = [e.to[0], e.to[1], a, b, d, ...s]; settle(c);
+    });
+  }
+  function blink(list) { const t = performance.now(); list.forEach(c => { if (c.eye) c.eye.start = t; }); wake(); }
 
   /* ---------- montaggio ---------- */
   let spins = [], frame = 0, gl = null, amp = 0, jawT = 0, rate = 1, root = null;
@@ -57,7 +81,7 @@ const Pets = (() => {
     const g = (c, ...x) => h('span', { className: c }, ...x);
     let body;
     if (k === 'cherub') {
-      const ghost = eyes[0].cloneNode(true); ghost.classList.replace('l', 'r'); ghost.classList.add('ghost'); // i due occhi del nome diventano uno
+      const ghost = eye('r', ''); ghost.style.cssText = eyes[0].style.cssText; ghost.classList.add('ghost'); // i due occhi del nome diventano uno
       body = [g('pinion up', part('cherubino-ala-su', '')), g('pinion up flip', part('cherubino-ala-su', '')), g('pinion low', part('cherubino-ala-giu', '')), g('pinion low flip', part('cherubino-ala-giu', '')),
         part('cherubino-anello2', 'ring two'), part('cherubino-anello1', 'ring one'), ghost, eyes[0]];
     } else if (k === 'mercury') body = [...eyes, part('mercurio-corpo', 'skin'), part('mercurio-cuffie', 'cans'), ...[1, 2, 3].map(() => pic('mercurio-goccia', 'part bead'))];
@@ -150,5 +174,5 @@ const Pets = (() => {
     }));
     return row;
   }
-  return { look, now, real, eye, mood, blink, build, beat, poke, chatter, close: drop, picker, pace: m => speed(RATE[m] || 1) };
+  return { look, now, real, eye, aim, mood, blink, build, beat, poke, chatter, close: drop, picker, pace: m => speed(RATE[m] || 1) };
 })();
