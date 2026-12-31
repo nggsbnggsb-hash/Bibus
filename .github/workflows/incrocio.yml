@@ -5,9 +5,10 @@ on:
     branches: [v13.2]
 permissions:
   contents: read
+  actions: read
 jobs:
   apk:
-    if: ${{ contains(github.event.head_commit.message, '[incrocio]') }}
+    if: ${{ contains(github.event.head_commit.message, '[incrocio]') && !contains(github.event.head_commit.message, 'riuso:') }}
     runs-on: ubuntu-24.04
     defaults: { run: { working-directory: gabify, shell: bash } }
     steps:
@@ -40,16 +41,20 @@ jobs:
         with: { name: apk-prova, path: gabify/prova.apk, retention-days: 3 }
   emu:
     needs: apk
+    if: ${{ always() && contains(github.event.head_commit.message, '[incrocio]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        caso: ['drop off', 'cherub off', 'drop wings', 'cherub wings', 'mercury off', 'cat off']
+        caso: ['drop off true', 'drop wings true', 'drop off false', 'cherub off true', 'cherub off false', 'mercury off false']
     steps:
       - uses: actions/checkout@v4
+      - id: da
+        env: { M: '${{ github.event.head_commit.message }}' }
+        run: N=$(grep -oP 'riuso:\K[0-9]+' <<<"$M" || true); echo "run=${N:-$GITHUB_RUN_ID}" >> "$GITHUB_OUTPUT"   # riuso:NUMERO prende l'app gia' compilata da un'altra corsa
       - uses: actions/download-artifact@v4
-        with: { name: apk-prova, path: gabify }
+        with: { name: apk-prova, path: gabify, run-id: '${{ steps.da.outputs.run }}', github-token: '${{ github.token }}' }
       - run: |
           sudo apt-get update >/dev/null; sudo apt-get install -y imagemagick >/dev/null
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules; sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
