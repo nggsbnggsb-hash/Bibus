@@ -1,1 +1,22 @@
 __pycache__/
+
+# segreti: mai nella repo
+.env
+.env.*
+!.env.example
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.pem
+*.key
+firma/
+*-firma.txt
+
+# roba compilata e di sistema
+*.apk
+*.log
+node_modules/
+.DS_Store
+.vscode/
+.idea/
