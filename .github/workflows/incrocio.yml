@@ -47,7 +47,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        caso: ['drop off true 1', 'drop off true 2', 'cherub off true 1', 'cherub off true 2', 'cherub off true 3', 'cherub off true 4', 'cherub off true 5', 'cherub off true 6']
+        caso: ['drop wings true', 'cherub wings true', 'mercury off true', 'skull off true', 'cat off true']
     steps:
       - uses: actions/checkout@v4
       - id: da

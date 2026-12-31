@@ -125,9 +125,7 @@ jobs:
           profile: pixel_6
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated
           working-directory: gabify
-          script: |
-            if ${{ contains(github.event.head_commit.message, '[mascotte]') }}; then bash android/prova/mascotte.sh prova.apk && adb uninstall com.gabibbus.bibus; fi
-            bash android/prova/prova.sh prova.apk
+          script: bash android/prova/prova.sh prova.apk
       - if: always()
         uses: actions/upload-artifact@v4
         with:
