@@ -29,7 +29,6 @@ jobs:
       - run: BIBUS_CODICE=$(printf '%012d' "$GITHUB_RUN_ID") timeout 2100 cargo test --lib amico_per_la_prova -- --ignored --nocapture
   emulatore:
     if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[prova]') }}
-    timeout-minutes: 60
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     defaults:
