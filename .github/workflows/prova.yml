@@ -29,6 +29,7 @@ jobs:
       - run: BIBUS_CODICE=$(printf '%012d' "$GITHUB_RUN_ID") timeout 2100 cargo test --lib amico_per_la_prova -- --ignored --nocapture
   emulatore:
     if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[prova]') }}
+    timeout-minutes: 60
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     defaults:
@@ -125,7 +126,9 @@ jobs:
           profile: pixel_6
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated
           working-directory: gabify
-          script: bash android/prova/prova.sh prova.apk
+          script: |
+            if ${{ contains(github.event.head_commit.message, '[mascotte]') }}; then bash android/prova/mascotte.sh prova.apk && adb uninstall com.gabibbus.bibus; fi
+            bash android/prova/prova.sh prova.apk
       - if: always()
         uses: actions/upload-artifact@v4
         with:

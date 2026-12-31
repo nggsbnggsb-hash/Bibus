@@ -44,7 +44,7 @@ side=np.abs(x-.5); base=.245+(.33-.245)*st(side,.10,.25)      # linea dove l'ore
 wr('gatto-orecchio',part((1-st(y,base+.05,base+.075))*st(x,.56,.585)))
 wr('gatto-orecchios',part((1-st(y,base+.05,base+.075))*(1-st(x,.415,.44))))
 neck=.695-.05*st(side,.08,.24)
-wr('gatto-testa',part(st(y,base-.012,base+.02)*(1-st(y,neck-.02,neck+.035)*(side<.215))))
+wr('gatto-testa',part(st(y,base-.012,base+.02)*(1-st(y,neck-.02,neck+.035)*(side<.215))*(1-st(y,.755,.775))))
 wr('gatto-busto',part(st(y,neck-.075,neck-.05)*(1-st(side,.27,.285)*(y<.75))*(1-st(side,.10,.14)*(1-st(y,.655,.69)))))
 mini('cat','gatto','gialla',['gatto-busto'],['gatto-orecchio','gatto-orecchios','gatto-testa'],slit=True)
 json.dump(info,open(out+'/../../tools/mascotte/info.json','w'),indent=1)

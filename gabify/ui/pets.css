@@ -7,14 +7,17 @@
 .iris img{display:block;width:100%;height:100%}
 .pupil{position:absolute;left:30%;top:30%;width:40%;height:40%;border-radius:50%;background:radial-gradient(closest-side,#010102 88%,transparent);transform:scale(var(--px,1),var(--py,1));transition:transform .4s cubic-bezier(.3,1.2,.5,1)}
 .pupil.slit{left:43%;top:8%;width:14%;height:84%}
-.eye.real>.lids{left:0;top:0;width:100%;height:100%;filter:drop-shadow(0 1px 1.500px rgba(0,0,0,.75))}
+.eye.real>.lids{left:0;top:0;width:100%;height:100%}
+.shade{position:absolute;left:3%;top:3%;width:94%;height:94%;border-radius:50%;background:#000;opacity:.42;transition:clip-path .34s cubic-bezier(.3,1.2,.5,1)}
+#brand .shade{display:none}
 .lid{position:absolute;inset:0;width:100%;height:100%;transition:clip-path .34s cubic-bezier(.3,1.2,.5,1)}
 /* accanto al nome */
-#brand .eye.real{--w:19px;filter:drop-shadow(0 0 1px rgba(0,0,0,.7))}
+#brand .eye.real{--w:19px;border-radius:50%;box-shadow:0 0 2px rgba(0,0,0,.7)}
 #brand .lid{border-radius:50%;background:linear-gradient(#f7e2a4,#c08a35 45%,#6d4514 60%,#e2b562)}
 #brand .of-mercury .lid,#brand .of-skull .lid{background:linear-gradient(#fff,#8d98ad 42%,#2a303c 58%,#c4ccd9)}
 #brand .of-cat .lid{background:radial-gradient(#25252b,#0b0b0e)}
-#brand .of-cat>img:first-child{filter:brightness(.12)}
+#brand .of-cat>img:first-child{visibility:hidden}
+#brand .of-cat{background:#0b0b0e}
 
 /* ===== corpo ===== */
 .stage:has(.pet.real){height:min(232px,34vh)}

@@ -28,6 +28,7 @@ const Pets = (() => {
     root.querySelectorAll('.eye.real').forEach(e => {
       let [a, b, c] = lids(m, one); if (e.classList.contains('r')) [a, b] = [b, a];
       e.querySelector('.up').style.clipPath = upper(a, b); e.querySelector('.dn').style.clipPath = lower(c);
+      e.querySelector('.shade').style.clipPath = a > 0 || b > 0 ? upper(a + 6, b + 6) : upper(-10, -10);
       const s = p.slit ? [SLIT[m] || 1, m === 'oh' || m === 'hype' ? .95 : 1] : [PUPIL[m] || 1, PUPIL[m] || 1];
       e.style.setProperty('--px', s[0]); e.style.setProperty('--py', s[1]);
     });
@@ -43,7 +44,7 @@ const Pets = (() => {
     const p = now(), lid = c => file === undefined ? h('i', { className: 'lid ' + c }) : pic(`${p.key}${file}-palpebra`, 'lid ' + c);
     const e = h('i', { className: `eye real ${side} of-${look()}` }, pic(file === undefined ? 'cherubino-globo' : `${p.key}${file}-globo`),
       h('i', { className: 'iris' }, pic('iride-' + p.iris), h('i', { className: 'pupil' + (p.slit ? ' slit' : '') })),
-      pic(file === undefined ? 'cherubino-velo' : `${p.key}${file}-velo`), h('i', { className: 'lids' }, lid('up'), lid('dn')));
+      pic(file === undefined ? 'cherubino-velo' : `${p.key}${file}-velo`), h('i', { className: 'lids' }, h('i', { className: 'shade' }), lid('up'), lid('dn')));
     e.style.setProperty('--iris', p.size + '%'); e.style.setProperty('--run', p.run + '%'); return e;
   }
 
